@@ -22,7 +22,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from app.config import APP_NAME, TAGLINE
+from app.config import APP_NAME, STATIC_DIR, TAGLINE
 from app.core.constants import MEDIA_TYPES
 from app.models import Item
 
@@ -36,6 +36,8 @@ INK = colors.HexColor("#14231b")
 MUTED = colors.HexColor(MUTED_HEX)
 BORDER = colors.HexColor("#e1e6df")
 ROW_ALT = colors.HexColor("#f5f4ee")
+
+LOGO_PATH = STATIC_DIR / "img" / "logo-mark.png"
 
 PAGE_WIDTH, PAGE_HEIGHT = A4
 MARGIN = 18 * mm
@@ -81,7 +83,13 @@ def _decorate_page(canvas, doc) -> None:  # pragma: no cover - drawing callback
     canvas.rect(0, PAGE_HEIGHT - 12.8 * mm, PAGE_WIDTH, 0.8 * mm, stroke=0, fill=1)
     canvas.setFillColor(colors.white)
     canvas.setFont("Helvetica-Bold", 12)
-    canvas.drawString(MARGIN, PAGE_HEIGHT - 8 * mm, APP_NAME)
+    text_x = MARGIN
+    if LOGO_PATH.exists():
+        logo_height = 8 * mm
+        canvas.drawImage(str(LOGO_PATH), MARGIN, PAGE_HEIGHT - 10 * mm, width=logo_height * 171 / 160,
+                         height=logo_height, mask="auto")
+        text_x += logo_height * 171 / 160 + 2.5 * mm
+    canvas.drawString(text_x, PAGE_HEIGHT - 8 * mm, APP_NAME)
     canvas.setFont("Helvetica-Oblique", 8.5)
     canvas.drawRightString(PAGE_WIDTH - MARGIN, PAGE_HEIGHT - 7.6 * mm, TAGLINE)
     # Footer

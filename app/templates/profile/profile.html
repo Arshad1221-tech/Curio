@@ -68,20 +68,29 @@
         <div class="row g-3">
           <div class="col-12">
             <label class="form-label" for="current_password">Current password</label>
-            <input class="form-control{{ ui.invalid(password_errors, 'current_password') }}" id="current_password"
+            <div class="password-field">
+              <input class="form-control{{ ui.invalid(password_errors, 'current_password') }}" id="current_password"
                    name="current_password" type="password" autocomplete="current-password" required>
+              {{ ui.password_toggle('current_password') }}
+            </div>
             {{ ui.field_error(password_errors, 'current_password') }}
           </div>
           <div class="col-md-6">
             <label class="form-label" for="new_password">New password</label>
-            <input class="form-control{{ ui.invalid(password_errors, 'new_password') }}" id="new_password" name="new_password"
+            <div class="password-field">
+              <input class="form-control{{ ui.invalid(password_errors, 'new_password') }}" id="new_password" name="new_password"
                    type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+              {{ ui.password_toggle('new_password') }}
+            </div>
             {{ ui.field_error(password_errors, 'new_password') }}
           </div>
           <div class="col-md-6">
             <label class="form-label" for="confirm_password">Confirm new password</label>
-            <input class="form-control{{ ui.invalid(password_errors, 'confirm_password') }}" id="confirm_password"
+            <div class="password-field">
+              <input class="form-control{{ ui.invalid(password_errors, 'confirm_password') }}" id="confirm_password"
                    name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+              {{ ui.password_toggle('confirm_password') }}
+            </div>
             {{ ui.field_error(password_errors, 'confirm_password') }}
           </div>
         </div>
@@ -98,8 +107,11 @@
         {{ ui.csrf_field() }}
         <div class="col-sm-8">
           <label class="form-label" for="delete_password">Confirm with your password</label>
-          <input class="form-control{{ ui.invalid(delete_errors, 'delete_password') }}" id="delete_password" name="delete_password"
+          <div class="password-field">
+            <input class="form-control{{ ui.invalid(delete_errors, 'delete_password') }}" id="delete_password" name="delete_password"
                  type="password" autocomplete="current-password" required>
+            {{ ui.password_toggle('delete_password') }}
+          </div>
         </div>
         <div class="col-sm-4"><button class="btn btn-outline-danger w-100" type="submit">Delete account</button></div>
         <div class="col-12">{{ ui.field_error(delete_errors, 'delete_password') }}</div>

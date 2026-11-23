@@ -19,6 +19,7 @@ os.environ["CURIO_DATABASE_URL"] = f"sqlite:///{(_TMP_DIR / 'test.db').as_posix(
 os.environ["CURIO_SECRET_KEY"] = "test-secret-key-not-for-production"
 os.environ["TMDB_API_KEY"] = ""
 os.environ["TMDB_READ_ACCESS_TOKEN"] = ""
+os.environ["CURIO_AUTO_COVERS"] = "false"  # tests never call the real metadata APIs
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

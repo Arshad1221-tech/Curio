@@ -6,7 +6,7 @@
 #}
 {% import "partials/_macros.html" as ui with context %}
 <article class="item-card">
-  {{ ui.cover(item) }}
+  {{ ui.cover(item, lookup=None if readonly else 'item') }}
   <span class="item-type-badge"><i class="bi {{ item.media_icon }} me-1"></i>{{ item.media_label }}</span>
   {% if not readonly %}
   <button type="button" class="fav-toggle {{ 'is-active' if item.is_favourite }}" data-favourite-toggle

@@ -14,7 +14,7 @@
 
 <div class="row g-4 g-lg-5">
   <div class="col-md-5 col-lg-4">
-    <div class="detail-cover">{{ ui.cover(item) }}</div>
+    <div class="detail-cover">{{ ui.cover(item, lookup='item') }}</div>
     <div class="d-grid gap-2 mt-4 detail-actions">
       <button type="button" class="btn btn-light-subtle {{ 'is-active' if item.is_favourite }}" data-favourite-toggle
               data-item-id="{{ item.id }}" aria-pressed="{{ 'true' if item.is_favourite else 'false' }}">

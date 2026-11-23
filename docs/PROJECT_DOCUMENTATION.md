@@ -314,7 +314,7 @@ All provider calls are made **server-side** through `app/clients/*`, so API keys
 
 ## 10. Testing
 
-`tests/` contains 45 pytest tests:
+`tests/` contains 50 pytest tests:
 
 * `test_security_and_text.py`: password hashing, genre canonicalisation, list cleaning and keyword extraction.
 * `test_recommendation_engine.py`: ranking order, exclusion of owned items, negative ratings, media-type filtering, profile requirements and cold-start picks.

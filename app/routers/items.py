@@ -20,7 +20,8 @@ from app.core.templating import flash, redirect, render
 from app.database import get_db
 from app.models import Item, User
 from app.schemas.item import FavouriteOut, ItemIn, ItemOut
-from app.services import collection_service, item_service, metadata_service
+from app.schemas.metadata import CoverOut
+from app.services import collection_service, cover_service, item_service, metadata_service
 from app.services.item_service import ItemFilters
 
 router = APIRouter(include_in_schema=False)
@@ -268,3 +269,12 @@ def api_toggle_favourite(
     """Toggle the favourite flag (used by the heart buttons in the interface)."""
     item = item_service.toggle_favourite(db, user, item_id)
     return FavouriteOut(id=item.id, is_favourite=item.is_favourite)
+
+
+@api_router.post("/{item_id}/cover", response_model=CoverOut, dependencies=[Depends(verify_csrf)])
+def api_fill_cover(
+    item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+) -> CoverOut:
+    """Find and save cover art for an item that has none (called by the page as covers load)."""
+    item = cover_service.ensure_item_cover(db, user, item_id)
+    return CoverOut(image_url=item.image_url)

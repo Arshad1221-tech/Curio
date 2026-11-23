@@ -11,8 +11,9 @@ from app.core.constants import MEDIA_TYPE_KEYS
 from app.core.dependencies import get_current_user
 from app.core.errors import CurioError
 from app.models import User
-from app.schemas.metadata import MetadataResult, MetadataSearchResponse, MetadataSourceStatus
-from app.services import metadata_service
+from app.core.params import parse_int
+from app.schemas.metadata import CoverOut, MetadataResult, MetadataSearchResponse, MetadataSourceStatus
+from app.services import cover_service, metadata_service
 
 router = APIRouter(prefix="/api/metadata", tags=["metadata"])
 
@@ -39,6 +40,18 @@ def search_metadata(
         query=q,
         results=results,
     )
+
+
+@router.get("/cover", response_model=CoverOut)
+def find_cover(
+    media_type: str = Query(..., alias="type"),
+    title: str = Query(..., min_length=1, max_length=255),
+    creator: str = Query("", max_length=255),
+    year: str = Query("", max_length=4),
+    _user: User = Depends(get_current_user),
+) -> CoverOut:
+    """Cover art for a title that is not in the library (e.g. a recommendation)."""
+    return CoverOut(image_url=cover_service.find_cover(media_type, title, creator or None, parse_int(year, maximum=2100)))
 
 
 @router.get("/details", response_model=MetadataResult)

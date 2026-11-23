@@ -3,7 +3,7 @@
 {% set c = rec.item %}
 <article class="item-card">
   <div class="position-relative">
-    {{ ui.cover(c) }}
+    {{ ui.cover(c, lookup='search') }}
     {% if rec.match_percent %}<span class="match-badge" title="Relative match compared with your other suggestions">{{ rec.match_percent }}% match</span>{% endif %}
   </div>
   <span class="item-type-badge"><i class="bi {{ media_meta(c.media_type).icon }} me-1"></i>{{ media_meta(c.media_type).label }}</span>

@@ -6,6 +6,7 @@
 {% block content %}
 <div class="auth-wrapper">
   <div class="text-center mb-4">
+    <img class="auth-logo" src="/static/img/logo-tile.png" alt="" width="72" height="72">
     <div class="auth-brand">{{ app_name }}</div>
     <p class="text-muted fst-italic mb-0">{{ tagline }}</p>
   </div>
@@ -40,14 +41,20 @@
       <div class="row g-3 mb-4">
         <div class="col-sm-6">
           <label class="form-label" for="password">Password</label>
-          <input class="form-control{{ ui.invalid(errors, 'password') }}" id="password" name="password" type="password"
+          <div class="password-field">
+            <input class="form-control{{ ui.invalid(errors, 'password') }}" id="password" name="password" type="password"
                  autocomplete="new-password" required minlength="8" maxlength="128" aria-describedby="passwordHelp">
+            {{ ui.password_toggle('password') }}
+          </div>
           {{ ui.field_error(errors, 'password') }}
         </div>
         <div class="col-sm-6">
           <label class="form-label" for="confirm_password">Confirm password</label>
-          <input class="form-control{{ ui.invalid(errors, 'confirm_password') }}" id="confirm_password" name="confirm_password"
+          <div class="password-field">
+            <input class="form-control{{ ui.invalid(errors, 'confirm_password') }}" id="confirm_password" name="confirm_password"
                  type="password" autocomplete="new-password" required minlength="8" maxlength="128">
+            {{ ui.password_toggle('confirm_password') }}
+          </div>
           {{ ui.field_error(errors, 'confirm_password') }}
         </div>
         <div id="passwordHelp" class="form-text mt-1">At least 8 characters, including a letter and a number.</div>

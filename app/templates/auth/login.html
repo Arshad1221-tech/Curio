@@ -6,6 +6,7 @@
 {% block content %}
 <div class="auth-wrapper">
   <div class="text-center mb-4">
+    <img class="auth-logo" src="/static/img/logo-tile.png" alt="" width="72" height="72">
     <div class="auth-brand">{{ app_name }}</div>
     <p class="text-muted fst-italic mb-0">{{ tagline }}</p>
   </div>
@@ -25,8 +26,11 @@
       </div>
       <div class="mb-4">
         <label class="form-label" for="password">Password</label>
-        <input class="form-control{{ ' is-invalid' if errors }}" id="password" name="password" type="password"
+        <div class="password-field">
+          <input class="form-control{{ ' is-invalid' if errors }}" id="password" name="password" type="password"
                autocomplete="current-password" required>
+          {{ ui.password_toggle('password') }}
+        </div>
       </div>
       <button class="btn btn-primary w-100 py-2" type="submit">Log in</button>
     </form>

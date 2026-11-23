@@ -255,7 +255,7 @@
       <ul class="mini-list">
         {% for item in stats.recent_items %}
         <li>
-          <div class="mini-cover">{{ ui.cover(item, mini=True) }}</div>
+          <div class="mini-cover">{{ ui.cover(item, mini=True, lookup='item') }}</div>
           <div class="min-w-0 flex-grow-1">
             <a class="mini-title d-block text-truncate" href="/items/{{ item.id }}">{{ item.title }}</a>
             <div class="small text-muted text-truncate">{{ item.media_label }} · {{ item.created_at|datefmt }}</div>
@@ -274,7 +274,7 @@
       <ul class="mini-list">
         {% for item in stats.top_rated %}
         <li>
-          <div class="mini-cover">{{ ui.cover(item, mini=True) }}</div>
+          <div class="mini-cover">{{ ui.cover(item, mini=True, lookup='item') }}</div>
           <div class="min-w-0 flex-grow-1">
             <a class="mini-title d-block text-truncate" href="/items/{{ item.id }}">{{ item.title }}</a>
             <div class="small text-muted text-truncate">{{ item.media_label }}{% if item.release_year %} · {{ item.release_year }}{% endif %}</div>

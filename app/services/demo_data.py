@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.schemas.collection import CollectionIn
 from app.schemas.item import ItemIn
 from app.schemas.user import UserCreate
-from app.services import collection_service, item_service, sharing_service, user_service
+from app.services import collection_service, cover_service, item_service, sharing_service, user_service
 from app.services.recommendation_service import load_catalogue
 
 DEMO_USERNAME = "demo"
@@ -83,10 +83,16 @@ def create_demo_account(db: Session) -> tuple[bool, str]:
         )
         created[title] = item.id
 
+    # Cover art from Google Books / TMDB / iTunes (skipped quietly when offline).
+    covers = cover_service.fill_missing_covers(db, item_service.all_items(db, user))
+
     for name, description, titles, shared in DEMO_COLLECTIONS:
         collection = collection_service.create_collection(db, user, CollectionIn(name=name, description=description))
         collection_service.add_items(db, user, collection.id, [created[t] for t in titles if t in created])
         if shared:
             sharing_service.enable_sharing(db, user, collection.id)
 
-    return True, f"Demo account created - username: {DEMO_USERNAME} / password: {DEMO_PASSWORD}"
+    return True, (
+        f"Demo account created - username: {DEMO_USERNAME} / password: {DEMO_PASSWORD} "
+        f"({covers} of {len(created)} covers found online)"
+    )

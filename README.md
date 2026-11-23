@@ -145,6 +145,7 @@ All configuration comes from environment variables, which are normally kept in a
 | `TMDB_API_KEY` | For movie/TV lookup | – | TMDB v3 API key (alternative to the token) |
 | `GOOGLE_BOOKS_API_KEY` | No | – | Optional; without it Google Books uses a small shared quota |
 | `ITUNES_COUNTRY` | No | `US` | Two-letter iTunes store country |
+| `CURIO_AUTO_COVERS` | No | `true` | Find cover art automatically for items and recommendations that have none |
 
 ### Getting the API credentials
 
@@ -168,7 +169,9 @@ To create a **demo account** with sample items, ratings, tags and two collection
 python -m scripts.init_db --demo
 ```
 
-Demo login: username **`demo`**, password **`CurioDemo123`**. Use the demo account only locally; do not create it on a public deployment.
+Demo login: username **`demo`**, password **`CurioDemo123`**.
+
+**Cover art:** items without an image get a cover automatically while you browse (books from Google Books with Open Library as a keyless fallback, movies and TV from TMDB, music from iTunes); found covers are saved. To fill every missing cover at once, run `python -m scripts.fetch_covers`. Use the demo account only locally; do not create it on a public deployment.
 
 By default the database is a single SQLite file at `data/curio.db`. To start again from scratch, stop the server and delete that file.
 
@@ -228,7 +231,7 @@ Every page is server-rendered, but the main data is also available as JSON for t
 
 ## Verification status
 
-* The automated test suite (45 tests covering authentication, sessions, CSRF, items, search and filters, collections, sharing, PDF export, statistics and the dashboard charts, recommendations, the metadata endpoints, malformed input and production configuration) passed in an isolated virtual environment with Python 3.14, FastAPI 0.163, SQLAlchemy 2.0.58, Pydantic 2.14 and ReportLab 5.1.
+* The automated test suite (50 tests covering authentication, sessions, CSRF, items, search and filters, collections, sharing, PDF export, statistics and the dashboard charts, recommendations, the metadata endpoints, malformed input and production configuration) passed in an isolated virtual environment with Python 3.14, FastAPI 0.163, SQLAlchemy 2.0.58, Pydantic 2.14 and ReportLab 5.1.
 * A smoke test using the demo account loaded every main page and PDF export successfully through FastAPI's test client, and a probe of malformed ids and numbers (huge ids, Unicode digits) returned no server errors.
 * The landing page, dashboard (desktop and a 390px phone width), library, item, collection and Discover pages were rendered in headless Chrome and checked visually.
 * The chart colours were checked with a colour-vision-deficiency validator (adjacent colours stay distinguishable, all marks have at least 3:1 contrast).

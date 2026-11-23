@@ -31,6 +31,10 @@ class MetadataSearchResponse(BaseModel):
     results: list[MetadataResult]
 
 
+class CoverOut(BaseModel):
+    image_url: str | None
+
+
 class MetadataSourceStatus(BaseModel):
     key: MetadataSource
     name: str

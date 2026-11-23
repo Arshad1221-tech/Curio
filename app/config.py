@@ -76,6 +76,7 @@ class Settings:
     tmdb_read_access_token: str
     google_books_api_key: str
     itunes_country: str
+    auto_covers: bool = True
     app_name: str = APP_NAME
     tagline: str = TAGLINE
 
@@ -120,4 +121,5 @@ def get_settings() -> Settings:
         tmdb_read_access_token=_env_str("TMDB_READ_ACCESS_TOKEN"),
         google_books_api_key=_env_str("GOOGLE_BOOKS_API_KEY"),
         itunes_country=(_env_str("ITUNES_COUNTRY", "US") or "US").upper()[:2],
+        auto_covers=_env_bool("CURIO_AUTO_COVERS", True),
     )

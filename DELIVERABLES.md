@@ -27,7 +27,7 @@ This document lists every file in the submission and what it does, followed by t
 | Responsive interface for desktop and mobile | Implemented with Bootstrap 5 in a forest-green theme (checked at desktop and 390px phone width) | `app/templates/`, `app/static/css/curio.css` |
 | Curio name and tagline on the landing page and README | Implemented | `app/templates/landing.html`, `README.md` |
 | Error handling and input validation | Implemented (HTML error pages, JSON errors for `/api`, field-level form errors, safe parsing of ids and numbers) | `app/core/errors.py`, `app/core/forms.py`, `app/core/params.py`, `app/schemas/` |
-| Automated tests | 45 tests, all passing in the verification environment (see README) | `tests/` |
+| Automated tests | 50 tests, all passing in the verification environment (see README) | `tests/` |
 
 ## 2. Files and their purposes
 
@@ -100,6 +100,7 @@ This document lists every file in the submission and what it does, followed by t
 | `pdf_export.py` | ReportLab PDF generation |
 | `text_utils.py` | Genre canonicalisation, list cleaning, keyword extraction |
 | `demo_data.py` | Optional demo account for presentations |
+| `cover_service.py` | Automatic cover art for items and recommendations without an image |
 
 ### External API clients (`app/clients/`)
 
@@ -109,6 +110,7 @@ This document lists every file in the submission and what it does, followed by t
 | `tmdb.py` | TMDB search, details (credits, keywords), genres, discover |
 | `google_books.py` | Google Books search, details, subject discovery |
 | `itunes.py` | iTunes song/album search, lookup, genre search |
+| `open_library.py` | Open Library book-cover search (keyless fallback for covers) |
 
 ### Routes (`app/routers/`)
 
@@ -145,17 +147,19 @@ This document lists every file in the submission and what it does, followed by t
 | `app/static/css/curio.css` | Curio forest-green theme: palette tokens, validated chart colours, typography, components, dashboard charts and responsive rules |
 | `app/static/js/curio.js` | Favourite toggles, toasts, confirmations, copy link, filters, image preview, chart tooltips and chart/table toggles |
 | `app/static/js/lookup.js` | "Find it online" metadata lookup on the item form |
-| `app/static/img/favicon.svg` | Curio icon |
+| `app/static/img/logo-mark.png`, `logo-tile.png`, `favicon.png`, `apple-touch-icon.png` | Curio logo (mark for dark backgrounds, tile for light ones) and icons |
 
 ### Scripts and tests
 
 | File | Purpose |
 |------|---------|
 | `scripts/init_db.py` | Creates tables; `--demo` adds a demo account |
+| `scripts/fetch_covers.py` | Fills in missing cover art for all items |
 | `tests/conftest.py` | Test configuration with a temporary database and fixtures |
 | `tests/test_security_and_text.py` | Hashing and text-utility unit tests |
 | `tests/test_recommendation_engine.py` | Recommendation engine unit tests |
 | `tests/test_app_flows.py` | End-to-end application flow tests |
+| `tests/test_covers_and_ui.py` | Cover matching/endpoints and password show/hide tests |
 | `tests/test_regressions.py` | Regression tests for the bugs fixed during code review, plus dashboard chart tests |
 
 ## 3. Submission archive

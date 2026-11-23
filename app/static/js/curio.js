@@ -186,6 +186,74 @@
   });
 
   /* ------------------------------------------------------------------------
+     Automatic cover art for items and recommendations without an image
+     ------------------------------------------------------------------------ */
+  function addCoverImage(cover, url) {
+    if (!url || cover.querySelector(".cover-img")) { return; }
+    var img = document.createElement("img");
+    img.className = "cover-img";
+    img.alt = "";
+    img.loading = "lazy";
+    img.referrerPolicy = "no-referrer";
+    img.src = url;
+    cover.appendChild(img);
+    // A recommendation saved to the wishlist keeps the cover that was found.
+    var card = cover.closest(".item-card");
+    var field = card && card.querySelector('input[name="image_url"]');
+    if (field && !field.value) { field.value = url; }
+  }
+
+  async function fetchCover(cover) {
+    var url;
+    if (cover.getAttribute("data-cover-auto") === "item") {
+      url = "/api/items/" + cover.getAttribute("data-item-id") + "/cover";
+      var saved = await postJSON(url);
+      return saved.image_url;
+    }
+    var params = new URLSearchParams({
+      type: cover.getAttribute("data-type"),
+      title: cover.getAttribute("data-cover-title") || "",
+      creator: cover.getAttribute("data-cover-creator") || "",
+      year: cover.getAttribute("data-cover-year") || "",
+    });
+    var found = await getJSON("/api/metadata/cover?" + params.toString());
+    return found.image_url;
+  }
+
+  (function loadMissingCovers() {
+    var queue = Array.prototype.slice.call(document.querySelectorAll(".cover[data-cover-auto]"));
+    if (!queue.length) { return; }
+    // A few requests at a time keeps the metadata providers' rate limits happy.
+    function next() {
+      var cover = queue.shift();
+      if (!cover) { return; }
+      fetchCover(cover)
+        .then(function (url) { addCoverImage(cover, url); })
+        .catch(function () { /* keep the styled placeholder */ })
+        .then(next);
+    }
+    for (var i = 0; i < 3; i++) { next(); }
+  })();
+
+  /* ------------------------------------------------------------------------
+     Show / hide password: <button data-password-toggle="#password">
+     ------------------------------------------------------------------------ */
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-password-toggle]");
+    if (!button) { return; }
+    var input = document.querySelector(button.getAttribute("data-password-toggle"));
+    if (!input) { return; }
+    var show = input.type === "password";
+    input.type = show ? "text" : "password";
+    button.setAttribute("aria-pressed", show ? "true" : "false");
+    button.setAttribute("aria-label", show ? "Hide password" : "Show password");
+    button.setAttribute("title", show ? "Hide password" : "Show password");
+    var icon = button.querySelector("i");
+    if (icon) { icon.className = show ? "bi bi-eye-slash" : "bi bi-eye"; }
+    input.focus();
+  });
+
+  /* ------------------------------------------------------------------------
      Charts: tooltip layer, table-view toggle, in-segment label fitting
      ------------------------------------------------------------------------ */
 

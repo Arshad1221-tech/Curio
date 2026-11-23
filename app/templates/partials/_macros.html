@@ -4,6 +4,13 @@
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 {%- endmacro %}
 
+{% macro password_toggle(target_id) -%}
+<button type="button" class="password-toggle" data-password-toggle="#{{ target_id }}"
+        aria-label="Show password" aria-pressed="false" title="Show password">
+  <i class="bi bi-eye" aria-hidden="true"></i>
+</button>
+{%- endmacro %}
+
 {% macro invalid(errors, name) -%}
 {% if errors and errors.get(name) %} is-invalid{% endif %}
 {%- endmacro %}
@@ -20,9 +27,16 @@
 {% endif %}
 {%- endmacro %}
 
-{% macro cover(obj, mini=False) -%}
+{# lookup='item'   -> missing cover is found and saved for this library item
+   lookup='search' -> missing cover is found for a title outside the library (recommendations) #}
+{% macro cover(obj, mini=False, lookup=None) -%}
 {% set mtype = obj.media_type or "other" %}
-<div class="cover{% if mtype in SQUARE_ARTWORK_TYPES %} cover--square{% endif %}" data-type="{{ mtype }}">
+{% set auto = lookup and user and not obj.image_url and mtype in ('book', 'movie', 'tv', 'song', 'album') %}
+<div class="cover{% if mtype in SQUARE_ARTWORK_TYPES %} cover--square{% endif %}" data-type="{{ mtype }}"
+     {%- if auto %} data-cover-auto="{{ lookup }}"
+       {%- if lookup == 'item' %} data-item-id="{{ obj.id }}"
+       {%- else %} data-cover-title="{{ obj.title }}" data-cover-creator="{{ obj.creator or '' }}" data-cover-year="{{ obj.release_year or '' }}"{% endif %}
+     {%- endif %}>
   <div class="cover-placeholder" aria-hidden="true">
     <i class="bi {{ media_meta(mtype).icon }}"></i>
     {% if not mini %}<span>{{ obj.title }}</span>{% endif %}
