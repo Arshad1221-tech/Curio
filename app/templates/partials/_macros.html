@@ -55,6 +55,50 @@
 </div>
 {%- endmacro %}
 
+{% macro view_toggle() -%}
+<button type="button" class="view-toggle" data-view-toggle aria-pressed="false" title="Switch between the chart and a data table">
+  <i class="bi bi-table" aria-hidden="true"></i><span>Table</span>
+</button>
+{%- endmacro %}
+
+{% macro chart_head(id, title, subtitle=None, toggle=True, link_url=None, link_label=None) -%}
+<div class="chart-head">
+  <div>
+    <h2 id="{{ id }}" class="chart-title">{{ title }}</h2>
+    {% if subtitle %}<p class="chart-sub">{{ subtitle }}</p>{% endif %}
+  </div>
+  {% if link_url or toggle %}
+  <div class="chart-actions">
+    {% if link_url %}<a href="{{ link_url }}">{{ link_label }}</a>{% endif %}
+    {% if toggle %}{{ view_toggle() }}{% endif %}
+  </div>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{# One ranked bar. The whole row is the hover/focus target (bigger than the mark);
+   when `href` is given the row is a link, otherwise it is focusable for the tooltip. #}
+{% macro hbar_row(label, count, percent, series=None, href=None, tip_label=None) -%}
+{% set tip = tip_label or label %}
+{% set items_text = count ~ ' item' ~ ('s' if count != 1 else '') %}
+{% set body %}
+  <span class="hbar-label">{{ label }}</span>
+  <span class="hbar-track">
+    <span class="hbar-fill{{ ' is-zero' if not count }}" style="--p: {{ percent|round(2) }}"></span>
+    <span class="hbar-value">{{ count }}</span>
+  </span>
+{% endset %}
+<li>
+  {% if href %}
+  <a class="hbar" href="{{ href }}" {% if series %}data-series="{{ series }}"{% endif %}
+     data-tip-value="{{ items_text }}" data-tip-label="{{ tip }}" aria-label="{{ tip }}: {{ items_text }}">{{ body }}</a>
+  {% else %}
+  <div class="hbar" tabindex="0" {% if series %}data-series="{{ series }}"{% endif %}
+       data-tip-value="{{ items_text }}" data-tip-label="{{ tip }}" aria-label="{{ tip }}: {{ items_text }}">{{ body }}</div>
+  {% endif %}
+</li>
+{%- endmacro %}
+
 {% macro pagination(page, pages, params) -%}
 {% if pages > 1 %}
 <nav aria-label="Pagination" class="mt-4">

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 
+{% block body_class %}landing-page{% endblock %}
 {% block main_class %}{% endblock %}
 {% block flash_class %}container pt-4{% endblock %}
 
@@ -17,11 +18,11 @@
         </p>
         <div class="d-flex flex-wrap gap-2">
           {% if user %}
-          <a class="btn btn-primary btn-lg" href="/dashboard"><i class="bi bi-grid-1x2 me-2"></i>Go to your dashboard</a>
-          <a class="btn btn-light-subtle btn-lg" href="/recommendations">Discover something new</a>
+          <a class="btn btn-accent btn-lg" href="/dashboard"><i class="bi bi-grid-1x2 me-2"></i>Go to your dashboard</a>
+          <a class="btn btn-ghost-light btn-lg" href="/recommendations">Discover something new</a>
           {% else %}
-          <a class="btn btn-primary btn-lg" href="/register">Start your collection</a>
-          <a class="btn btn-light-subtle btn-lg" href="/login">I already have an account</a>
+          <a class="btn btn-accent btn-lg" href="/register">Start your collection</a>
+          <a class="btn btn-ghost-light btn-lg" href="/login">I already have an account</a>
           {% endif %}
         </div>
       </div>
@@ -53,21 +54,21 @@
     </div>
     <div class="col-md-6 col-lg-3">
       <div class="curio-card feature-card">
-        <div class="feature-icon"><i class="bi bi-folder2-open"></i></div>
+        <div class="feature-icon gold"><i class="bi bi-folder2-open"></i></div>
         <h3 class="h5">Organise</h3>
         <p class="text-muted mb-0">Create custom collections, add ratings, tags, favourites and personal notes, then search and filter instantly.</p>
       </div>
     </div>
     <div class="col-md-6 col-lg-3">
       <div class="curio-card feature-card">
-        <div class="feature-icon"><i class="bi bi-compass"></i></div>
+        <div class="feature-icon sky"><i class="bi bi-compass"></i></div>
         <h3 class="h5">Discover</h3>
         <p class="text-muted mb-0">Personalised recommendations based on the genres, tags, themes and ratings you care about most.</p>
       </div>
     </div>
     <div class="col-md-6 col-lg-3">
       <div class="curio-card feature-card">
-        <div class="feature-icon"><i class="bi bi-share"></i></div>
+        <div class="feature-icon clay"><i class="bi bi-share"></i></div>
         <h3 class="h5">Share</h3>
         <p class="text-muted mb-0">Publish a collection with a private link, or export it as a polished PDF to keep or print.</p>
       </div>
@@ -94,7 +95,7 @@
 
 <section class="container pb-5">
   <div class="cta-band text-center">
-    <h2 class="display-6 mb-2">{{ app_name }}</h2>
+    <h2 class="display-5 mb-2">{{ app_name }}</h2>
     <p class="fs-5 fst-italic mb-4 opacity-75">{{ tagline }}</p>
     {% if user %}
     <a class="btn btn-accent btn-lg" href="/items/new"><i class="bi bi-plus-lg me-2"></i>Add your next favourite</a>

@@ -30,7 +30,7 @@
       {% if item.status != 'completed' %}<span class="badge rounded-pill text-bg-light border small fw-medium">{{ item.status_label }}</span>{% endif %}
     </div>
     {% if remove_from %}
-    <form method="post" action="/collections/{{ remove_from.id }}/items/{{ item.id }}/remove" class="position-relative mt-2" style="z-index: 2">
+    <form method="post" action="/collections/{{ remove_from.id }}/items/{{ item.id }}/remove" class="position-relative z-2 mt-2">
       {{ ui.csrf_field() }}
       <button class="btn btn-sm btn-light-subtle w-100" type="submit"><i class="bi bi-dash-circle me-1"></i>Remove</button>
     </form>

@@ -32,7 +32,7 @@
                data-unavailable="{{ lookup_unavailable|join(',') }}">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
           <h2 id="lookup-heading" class="h5 mb-0"><i class="bi bi-search me-2"></i>Find it online</h2>
-          <span class="small text-muted">Source: <strong id="lookup-source">{{ 'Google Books' }}</strong></span>
+          <span class="small text-muted">Source: <strong id="lookup-source">{{ {'book': 'Google Books', 'movie': 'TMDB', 'tv': 'TMDB', 'song': 'iTunes', 'album': 'iTunes'}.get(values.media_type, 'Not available') }}</strong></span>
         </div>
         <p class="small text-muted mb-3">Search by title and pick a result — {{ app_name }} fills in the details and artwork for you.</p>
         <div id="lookup-controls" class="input-group mb-2">
@@ -126,7 +126,7 @@
             <label class="form-label" for="tags">Tags</label>
             <input class="form-control{{ ui.invalid(errors, 'tags') }}" id="tags" name="tags" type="text" list="known-tags"
                    value="{{ values.tags or '' }}" placeholder="e.g. comfort read, rewatch, road trip" aria-describedby="tagsHelp">
-            <datalist id="known-tags">{% for tag in known_tags %}<option value="{{ tag }}">{% endfor %}</datalist>
+            <datalist id="known-tags">{% for tag in known_tags %}<option value="{{ tag }}"></option>{% endfor %}</datalist>
             <div id="tagsHelp" class="form-text">Personal labels separated by commas.{% if known_tags %} Existing: {{ known_tags[:8]|join(', ') }}{% endif %}</div>
             {{ ui.field_error(errors, 'tags') }}
           </div>

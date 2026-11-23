@@ -15,8 +15,8 @@
 <div class="row g-4 g-lg-5">
   <div class="col-md-5 col-lg-4">
     <div class="detail-cover">{{ ui.cover(item) }}</div>
-    <div class="d-grid gap-2 mt-4" style="max-width: 320px; margin-inline: auto;">
-      <button type="button" class="btn btn-light-subtle fav-inline {{ 'is-active' if item.is_favourite }}" data-favourite-toggle
+    <div class="d-grid gap-2 mt-4 detail-actions">
+      <button type="button" class="btn btn-light-subtle {{ 'is-active' if item.is_favourite }}" data-favourite-toggle
               data-item-id="{{ item.id }}" aria-pressed="{{ 'true' if item.is_favourite else 'false' }}">
         <i class="bi {{ 'bi-heart-fill' if item.is_favourite else 'bi-heart' }} text-danger me-1"></i>
         <span data-favourite-label>{{ 'Favourited' if item.is_favourite else 'Add to favourites' }}</span>
@@ -51,7 +51,7 @@
     {% if item.description %}
     <section class="mb-4">
       <h2 class="h5">About</h2>
-      <p class="mb-0" style="white-space: pre-line">{{ item.description }}</p>
+      <p class="mb-0 prewrap">{{ item.description }}</p>
     </section>
     {% endif %}
 

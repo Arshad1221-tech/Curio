@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
@@ -25,6 +27,8 @@ def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depe
         "active": "dashboard",
         "stats": stats,
         "suggestions": suggestions,
+        # Server-local date: Curio is designed to run on the user's own machine.
+        "today": datetime.now().strftime("%A, %d %B %Y"),
     }
     return render(request, "dashboard.html", context)
 

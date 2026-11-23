@@ -16,7 +16,7 @@
   <div class="col-lg-8">
     <div class="curio-card curio-card-body h-100">
       {% if result.cold_start %}
-      <h2 class="h5 mb-2"><i class="bi bi-lightbulb me-2 text-warning"></i>Let’s get to know your taste</h2>
+      <h2 class="h5 mb-2"><i class="bi bi-lightbulb me-2 text-gold"></i>Let’s get to know your taste</h2>
       <p class="text-muted mb-3">
         {% if result.library_size == 0 %}Your library is empty, so here are some well-loved starter picks.
         {% else %}You have {{ result.library_size }} item{{ 's' if result.library_size != 1 }} so far — add a few more and rate them to unlock personalised suggestions.{% endif %}
@@ -47,7 +47,7 @@
         <label class="form-check-label" for="online">Include online suggestions</label>
       </div>
       <p class="small text-muted mb-0">
-        Adds popular titles from Google Books, iTunes{{ ' and TMDB' if tmdb_enabled else '' }} for your favourite genres.
+        Adds popular titles from {{ 'Google Books, iTunes and TMDB' if tmdb_enabled else 'Google Books and iTunes' }} for your favourite genres.
         {% if not tmdb_enabled %}Add a TMDB key to include movies and TV.{% endif %}
       </p>
       <noscript><button class="btn btn-sm btn-light-subtle mt-2" type="submit">Apply</button></noscript>

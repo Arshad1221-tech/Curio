@@ -5,17 +5,28 @@
 
 {% block content %}
 {% set next_url = '/dashboard' %}
-<div class="page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
-  <div>
-    <p class="eyebrow mb-1">Your dashboard</p>
-    <h1>Welcome back, {{ user.name }}</h1>
-    <p class="lead">Here’s your collection at a glance. <em>{{ tagline }}</em></p>
+
+<section class="dash-hero" aria-labelledby="dash-heading">
+  <div class="row g-4 align-items-center">
+    <div class="col-lg-7">
+      <p class="dash-date">{{ today }}</p>
+      <h1 id="dash-heading">Welcome back, {{ user.name }}</h1>
+      <p class="dash-lead">Here’s your collection at a glance. <em>{{ tagline }}</em></p>
+      {% if stats.total_items %}
+      <div class="dash-pills">
+        <span class="dash-pill"><i class="bi bi-calendar-plus" aria-hidden="true"></i><strong>{{ stats.added_last_30_days }}</strong> added in the last 30 days</span>
+        <span class="dash-pill"><i class="bi bi-tags" aria-hidden="true"></i><strong>{{ stats.tags_count }}</strong> tag{{ 's' if stats.tags_count != 1 }}</span>
+        <span class="dash-pill"><i class="bi bi-globe2" aria-hidden="true"></i><strong>{{ stats.shared_collections_count }}</strong> shared collection{{ 's' if stats.shared_collections_count != 1 }}</span>
+      </div>
+      {% endif %}
+    </div>
+    <div class="col-lg-5 d-flex flex-wrap gap-2 justify-content-lg-end">
+      <a class="btn btn-accent" href="/items/new"><i class="bi bi-plus-lg me-1"></i>Add item</a>
+      <a class="btn btn-ghost-light" href="/recommendations"><i class="bi bi-compass me-1"></i>Discover</a>
+      {% if stats.total_items %}<a class="btn btn-ghost-light" href="/export/library.pdf"><i class="bi bi-file-earmark-pdf me-1"></i>Export PDF</a>{% endif %}
+    </div>
   </div>
-  <div class="d-flex flex-wrap gap-2">
-    <a class="btn btn-primary" href="/items/new"><i class="bi bi-plus-lg me-1"></i>Add item</a>
-    <a class="btn btn-light-subtle" href="/recommendations"><i class="bi bi-compass me-1"></i>Discover</a>
-  </div>
-</div>
+</section>
 
 {% if stats.total_items == 0 %}
 <div class="curio-card curio-card-body p-4 p-lg-5">
@@ -23,11 +34,11 @@
     <div class="col-lg-5">
       <div class="feature-icon"><i class="bi bi-stars"></i></div>
       <h2 class="h3">Let’s start your collection</h2>
-      <p class="text-muted">Your dashboard fills up with statistics and personalised suggestions as you add things you love.</p>
+      <p class="text-muted">Your dashboard fills up with charts, statistics and personalised suggestions as you add things you love.</p>
       <a class="btn btn-primary" href="/items/new">Add your first item</a>
     </div>
     <div class="col-lg-7 d-grid gap-3">
-      <div class="d-flex gap-3"><span class="step-number">1</span><div><strong>Add a favourite</strong><div class="text-muted small">Search TMDB, Google Books or iTunes and Curio fills in the details.</div></div></div>
+      <div class="d-flex gap-3"><span class="step-number">1</span><div><strong>Add a favourite</strong><div class="text-muted small">Search TMDB, Google Books or iTunes and {{ app_name }} fills in the details.</div></div></div>
       <div class="d-flex gap-3"><span class="step-number">2</span><div><strong>Rate, tag and organise</strong><div class="text-muted small">Group items into collections like “Weekend watchlist”.</div></div></div>
       <div class="d-flex gap-3"><span class="step-number">3</span><div><strong>Discover what’s next</strong><div class="text-muted small">Get recommendations ranked by your genres, tags and ratings.</div></div></div>
     </div>
@@ -35,113 +46,230 @@
 </div>
 {% else %}
 
+{# --- KPI row ------------------------------------------------------------ #}
 <div class="row g-3 mb-4">
-  <div class="col-6 col-lg-3">
-    <a class="curio-card stat-card text-decoration-none text-reset" href="/items">
-      <span class="stat-icon"><i class="bi bi-collection"></i></span>
-      <div><div class="stat-value">{{ stats.total_items }}</div><div class="stat-label">Items · {{ stats.added_last_30_days }} new this month</div></div>
-    </a>
-  </div>
-  <div class="col-6 col-lg-3">
-    <a class="curio-card stat-card text-decoration-none text-reset" href="/items?favourites=1">
-      <span class="stat-icon rose"><i class="bi bi-heart-fill"></i></span>
-      <div><div class="stat-value">{{ stats.favourites_count }}</div><div class="stat-label">Favourites</div></div>
-    </a>
-  </div>
-  <div class="col-6 col-lg-3">
-    <a class="curio-card stat-card text-decoration-none text-reset" href="/collections">
-      <span class="stat-icon teal"><i class="bi bi-folder2-open"></i></span>
-      <div><div class="stat-value">{{ stats.collections_count }}</div><div class="stat-label">Collections · {{ stats.shared_collections_count }} shared</div></div>
-    </a>
-  </div>
-  <div class="col-6 col-lg-3">
-    <a class="curio-card stat-card text-decoration-none text-reset" href="/items?sort=rating">
-      <span class="stat-icon amber"><i class="bi bi-star-fill"></i></span>
-      <div>
-        <div class="stat-value">{{ '%.1f'|format(stats.average_rating) if stats.average_rating is not none else '–' }}</div>
-        <div class="stat-label">Average rating · {{ stats.rated_count }} rated</div>
+  <div class="col-6 col-xl-3">
+    <a class="curio-card kpi" href="/items">
+      <div class="kpi-top"><span class="kpi-label">Items in library</span><span class="kpi-icon" aria-hidden="true"><i class="bi bi-collection"></i></span></div>
+      <div class="kpi-value">{{ stats.total_items }}</div>
+      <div class="kpi-sub">
+        {% if stats.added_this_month %}<span class="kpi-delta"><i class="bi bi-arrow-up-short" aria-hidden="true"></i>+{{ stats.added_this_month }}</span> this month
+        {% else %}No new items this month{% endif %}
       </div>
+    </a>
+  </div>
+  <div class="col-6 col-xl-3">
+    <a class="curio-card kpi is-clay" href="/items?favourites=1">
+      <div class="kpi-top"><span class="kpi-label">Favourites</span><span class="kpi-icon clay" aria-hidden="true"><i class="bi bi-heart-fill"></i></span></div>
+      <div class="kpi-value">{{ stats.favourites_count }}</div>
+      <div class="kpi-sub">{{ stats.favourite_share }}% of your library</div>
+    </a>
+  </div>
+  <div class="col-6 col-xl-3">
+    <a class="curio-card kpi is-sky" href="/collections">
+      <div class="kpi-top"><span class="kpi-label">Collections</span><span class="kpi-icon sky" aria-hidden="true"><i class="bi bi-folder2-open"></i></span></div>
+      <div class="kpi-value">{{ stats.collections_count }}</div>
+      <div class="kpi-sub">{{ stats.shared_collections_count }} shared publicly</div>
+    </a>
+  </div>
+  <div class="col-6 col-xl-3">
+    <a class="curio-card kpi is-gold" href="/items?sort=rating">
+      <div class="kpi-top"><span class="kpi-label">Average rating</span><span class="kpi-icon gold" aria-hidden="true"><i class="bi bi-star-fill"></i></span></div>
+      {% if stats.average_rating is not none %}
+      <div class="kpi-value">{{ '%.1f'|format(stats.average_rating) }} <small>/ 5</small></div>
+      <div class="kpi-sub">From {{ stats.rated_count }} rated item{{ 's' if stats.rated_count != 1 }} ({{ stats.rated_share }}%)</div>
+      {% else %}
+      <div class="kpi-value">–</div>
+      <div class="kpi-sub">No ratings yet</div>
+      {% endif %}
     </a>
   </div>
 </div>
 
+{# --- Library mix + progress -------------------------------------------- #}
 <div class="row g-4 mb-4">
-  <div class="col-lg-4">
-    <section class="curio-card curio-card-body h-100" aria-labelledby="types-heading">
-      <h2 id="types-heading" class="section-title h5">By type</h2>
-      {% for key, meta in MEDIA_TYPES.items() %}
-        {% set count = stats.type_counts[key] %}
-        {% if count %}
-        <a class="bar-row text-decoration-none" href="/items?type={{ key }}">
-          <span class="bar-label"><i class="bi {{ meta.icon }} me-1"></i>{{ meta.plural }}</span>
-          <span class="bar-track" role="presentation"><span class="bar-fill d-block" style="width: {{ (100 * count / stats.max_type_count)|round(1) }}%"></span></span>
-          <span class="bar-value">{{ count }}</span>
-        </a>
-        {% endif %}
-      {% endfor %}
+  <div class="col-lg-7">
+    <section class="curio-card chart-card" aria-labelledby="mix-title" data-chart>
+      {{ ui.chart_head("mix-title", "Library mix", stats.total_items ~ " items across " ~ stats.type_segments|length ~ " type" ~ ('s' if stats.type_segments|length != 1 else '')) }}
+      <div data-view="chart">
+        <div class="segbar" role="group" aria-label="Library split by type">
+          {% for seg in stats.type_segments %}
+          <a class="seg" href="/items?type={{ seg.key }}" data-series="{{ seg.key }}" style="--w: {{ seg.count }}"
+             data-tip-value="{{ seg.count }} item{{ 's' if seg.count != 1 }} · {{ seg.share }}%" data-tip-label="{{ seg.label }}"
+             aria-label="{{ seg.label }}: {{ seg.count }} item{{ 's' if seg.count != 1 }}, {{ seg.share }}%">
+            <span class="seg-label" data-fit aria-hidden="true">{{ seg.share }}%</span>
+          </a>
+          {% endfor %}
+        </div>
+        <ul class="legend" aria-label="Legend">
+          {% for seg in stats.type_segments %}
+          <li data-series="{{ seg.key }}"><span class="swatch" aria-hidden="true"></span>{{ seg.label }} <span class="count">{{ seg.count }}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div data-view="table" hidden>
+        <table class="viz-table">
+          <caption class="visually-hidden">Items by type</caption>
+          <thead><tr><th scope="col">Type</th><th scope="col" class="num">Items</th><th scope="col" class="num">Share</th></tr></thead>
+          <tbody>
+            {% for seg in stats.type_segments %}<tr><td>{{ seg.label }}</td><td class="num">{{ seg.count }}</td><td class="num">{{ seg.share }}%</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
     </section>
   </div>
-  <div class="col-lg-4">
-    <section class="curio-card curio-card-body h-100" aria-labelledby="genres-heading">
-      <h2 id="genres-heading" class="section-title h5">Top genres</h2>
-      {% if stats.top_genres %}
-        {% for name, count in stats.top_genres %}
-        <a class="bar-row text-decoration-none" href="/items?genre={{ name|urlencode }}">
-          <span class="bar-label">{{ name }}</span>
-          <span class="bar-track" role="presentation"><span class="bar-fill amber d-block" style="width: {{ (100 * count / stats.max_genre_count)|round(1) }}%"></span></span>
-          <span class="bar-value">{{ count }}</span>
-        </a>
-        {% endfor %}
-      {% else %}
-      <p class="text-muted small mb-0">Add genres to your items to see your favourite genres here.</p>
-      {% endif %}
+
+  <div class="col-lg-5">
+    <section class="curio-card chart-card" aria-labelledby="progress-title" data-chart>
+      {{ ui.chart_head("progress-title", "Progress", "Where everything in your library stands") }}
+      <div data-view="chart">
+        <div class="meter-row"><span>Completed</span><strong>{{ stats.completed_share }}%</strong></div>
+        <div class="thinbar" role="group" aria-label="Items by status">
+          {% for seg in stats.status_segments %}
+          <span data-series="{{ seg.key }}" style="--w: {{ seg.count }}" tabindex="0"
+                data-tip-value="{{ seg.count }} item{{ 's' if seg.count != 1 }} · {{ seg.share }}%" data-tip-label="{{ seg.label }}"
+                aria-label="{{ seg.label }}: {{ seg.count }} item{{ 's' if seg.count != 1 }}, {{ seg.share }}%"></span>
+          {% endfor %}
+        </div>
+        <ul class="split-list">
+          {% for seg in stats.status_rows %}
+          <li data-series="{{ seg.key }}">
+            <span class="swatch" aria-hidden="true"></span>
+            <a class="text-reset text-decoration-none" href="/items?status={{ seg.key }}">{{ seg.label }}</a>
+            <span class="value">{{ seg.count }}</span>
+            <span class="share">{{ seg.share }}%</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div data-view="table" hidden>
+        <table class="viz-table">
+          <caption class="visually-hidden">Items by status</caption>
+          <thead><tr><th scope="col">Status</th><th scope="col" class="num">Items</th><th scope="col" class="num">Share</th></tr></thead>
+          <tbody>
+            {% for seg in stats.status_rows %}<tr><td>{{ seg.label }}</td><td class="num">{{ seg.count }}</td><td class="num">{{ seg.share }}%</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
     </section>
   </div>
-  <div class="col-lg-4">
-    <section class="curio-card curio-card-body h-100" aria-labelledby="ratings-heading">
-      <h2 id="ratings-heading" class="section-title h5">Ratings</h2>
+</div>
+
+{# --- Activity + ratings ------------------------------------------------- #}
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <section class="curio-card chart-card" aria-labelledby="activity-title" data-chart>
+      {{ ui.chart_head("activity-title", "Activity", "Items added per month · last " ~ stats.activity|length ~ " months") }}
+      {% set top = stats.activity_top %}
+      <div data-view="chart">
+        <div class="colchart">
+          <div class="colchart-axis" aria-hidden="true">
+            {% for tick in stats.activity_ticks %}<span style="--p: {{ (100 * tick / top)|round(2) }}">{{ tick }}</span>{% endfor %}
+          </div>
+          <div class="colchart-plot" role="group" aria-label="Items added per month">
+            {% for tick in stats.activity_ticks if tick > 0 %}<div class="colchart-grid" style="--p: {{ (100 * tick / top)|round(2) }}"></div>{% endfor %}
+            {% for bucket in stats.activity %}
+            <div class="colchart-slot" tabindex="0" style="--h: {{ (100 * bucket.count / top)|round(2) }}"
+                 data-tip-value="{{ bucket.count }} item{{ 's' if bucket.count != 1 }} added" data-tip-label="{{ bucket.long_label }}"
+                 aria-label="{{ bucket.long_label }}: {{ bucket.count }} item{{ 's' if bucket.count != 1 }} added">
+              <div class="colchart-bar"></div>
+              {% if bucket.is_current and bucket.count %}<span class="colchart-value">{{ bucket.count }}</span>{% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          <div class="colchart-x" aria-hidden="true">
+            {% for bucket in stats.activity %}<span class="{{ 'is-current' if bucket.is_current }}">{{ bucket.label }}</span>{% endfor %}
+          </div>
+        </div>
+      </div>
+      <div data-view="table" hidden>
+        <table class="viz-table">
+          <caption class="visually-hidden">Items added per month</caption>
+          <thead><tr><th scope="col">Month</th><th scope="col" class="num">Items added</th></tr></thead>
+          <tbody>
+            {% for bucket in stats.activity %}<tr><td>{{ bucket.long_label }}</td><td class="num">{{ bucket.count }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-5">
+    <section class="curio-card chart-card" aria-labelledby="ratings-title" data-chart>
       {% if stats.rated_count %}
-        {% for star, count in stats.rating_distribution.items() %}
-        <a class="bar-row text-decoration-none" href="/items?rating={{ star }}">
-          <span class="bar-label">{{ star }} <i class="bi bi-star-fill text-warning"></i></span>
-          <span class="bar-track" role="presentation"><span class="bar-fill d-block" style="width: {{ (100 * count / stats.max_rating_count)|round(1) if count else 0 }}%"></span></span>
-          <span class="bar-value">{{ count }}</span>
-        </a>
-        {% endfor %}
-      {% else %}
-      <p class="text-muted small mb-0">Rate items to see how your ratings are distributed.</p>
-      {% endif %}
-      <hr>
-      <div class="d-flex flex-wrap gap-2">
-        {% for key, label in STATUSES.items() %}
-        <a class="tag-pill" href="/items?status={{ key }}">{{ label }} <strong>{{ stats.status_counts[key] }}</strong></a>
-        {% endfor %}
+      {{ ui.chart_head("ratings-title", "Ratings", "Average " ~ ('%.1f'|format(stats.average_rating)) ~ " from " ~ stats.rated_count ~ " rated item" ~ ('s' if stats.rated_count != 1 else '')) }}
+      <div data-view="chart">
+        <ul class="hbars" aria-label="Items per star rating">
+          {% for star, count in stats.rating_distribution.items() %}
+          {{ ui.hbar_row(star ~ (' stars' if star != 1 else ' star'), count, 100 * count / stats.max_rating_count, series='r' ~ star, tip_label=star ~ '-star ratings') }}
+          {% endfor %}
+        </ul>
       </div>
+      <div data-view="table" hidden>
+        <table class="viz-table">
+          <caption class="visually-hidden">Items per star rating</caption>
+          <thead><tr><th scope="col">Rating</th><th scope="col" class="num">Items</th></tr></thead>
+          <tbody>
+            {% for star, count in stats.rating_distribution.items() %}<tr><td>{{ star }} star{{ 's' if star != 1 }}</td><td class="num">{{ count }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      {{ ui.chart_head("ratings-title", "Ratings", None, toggle=False) }}
+      <p class="chart-empty">Rate a few items to see how your ratings are spread. Open any item and give it some stars.</p>
+      {% endif %}
     </section>
   </div>
 </div>
 
+{# --- Genres, recent, top rated ----------------------------------------- #}
 <div class="row g-4 mb-4">
-  <div class="col-lg-6">
-    <section class="curio-card curio-card-body h-100" aria-labelledby="recent-heading">
-      <h2 id="recent-heading" class="section-title h5">Recently added <a href="/items">View all</a></h2>
+  <div class="col-lg-4">
+    <section class="curio-card chart-card" aria-labelledby="genres-title" data-chart>
+      {% if stats.top_genres %}
+      {{ ui.chart_head("genres-title", "Top genres", "Most common across your library") }}
+      <div data-view="chart">
+        <ul class="hbars" aria-label="Items per genre">
+          {% for name, count in stats.top_genres %}
+          {{ ui.hbar_row(name, count, 100 * count / stats.max_genre_count, href='/items?genre=' ~ name|urlencode) }}
+          {% endfor %}
+        </ul>
+      </div>
+      <div data-view="table" hidden>
+        <table class="viz-table">
+          <caption class="visually-hidden">Items per genre</caption>
+          <thead><tr><th scope="col">Genre</th><th scope="col" class="num">Items</th></tr></thead>
+          <tbody>{% for name, count in stats.top_genres %}<tr><td>{{ name }}</td><td class="num">{{ count }}</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      {% else %}
+      {{ ui.chart_head("genres-title", "Top genres", None, toggle=False) }}
+      <p class="chart-empty">Add genres to your items to see your favourite genres here.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="col-lg-4">
+    <section class="curio-card chart-card" aria-labelledby="recent-title">
+      {{ ui.chart_head("recent-title", "Recently added", None, toggle=False, link_url="/items", link_label="View all") }}
       <ul class="mini-list">
         {% for item in stats.recent_items %}
         <li>
           <div class="mini-cover">{{ ui.cover(item, mini=True) }}</div>
           <div class="min-w-0 flex-grow-1">
             <a class="mini-title d-block text-truncate" href="/items/{{ item.id }}">{{ item.title }}</a>
-            <div class="small text-muted text-truncate">{{ item.media_label }}{% if item.creator %} · {{ item.creator }}{% endif %} · {{ item.created_at|datefmt }}</div>
+            <div class="small text-muted text-truncate">{{ item.media_label }} · {{ item.created_at|datefmt }}</div>
           </div>
-          {% if item.is_favourite %}<i class="bi bi-heart-fill text-danger" title="Favourite"></i>{% endif %}
+          {% if item.is_favourite %}<i class="bi bi-heart-fill text-danger" title="Favourite" aria-label="Favourite"></i>{% endif %}
         </li>
         {% endfor %}
       </ul>
     </section>
   </div>
-  <div class="col-lg-6">
-    <section class="curio-card curio-card-body h-100" aria-labelledby="top-heading">
-      <h2 id="top-heading" class="section-title h5">Your top rated <a href="/items?sort=rating">See more</a></h2>
+
+  <div class="col-lg-4">
+    <section class="curio-card chart-card" aria-labelledby="top-title">
+      {{ ui.chart_head("top-title", "Top rated", None, toggle=False, link_url="/items?sort=rating", link_label="See more") }}
       {% if stats.top_rated %}
       <ul class="mini-list">
         {% for item in stats.top_rated %}
@@ -156,13 +284,48 @@
         {% endfor %}
       </ul>
       {% else %}
-      <p class="text-muted small mb-0">You haven't rated anything yet. Open an item and give it a few stars!</p>
+      <p class="chart-empty">You haven't rated anything yet.</p>
       {% endif %}
+    </section>
+  </div>
+</div>
+
+{# --- Collections + tags -------------------------------------------------- #}
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <section class="curio-card chart-card" aria-labelledby="collections-title" data-chart>
+      {% if stats.collections_overview %}
+      {{ ui.chart_head("collections-title", "Your largest collections", "By number of items", link_url="/collections", link_label="Manage") }}
+      <div data-view="chart">
+        <ul class="hbars" aria-label="Items per collection">
+          {% for collection, count in stats.collections_overview %}
+          {{ ui.hbar_row(collection.name, count, 100 * count / stats.max_collection_count, href='/collections/' ~ collection.id, tip_label=collection.name ~ (' (shared)' if collection.is_shared else '')) }}
+          {% endfor %}
+        </ul>
+      </div>
+      <div data-view="table" hidden>
+        <table class="viz-table">
+          <caption class="visually-hidden">Items per collection</caption>
+          <thead><tr><th scope="col">Collection</th><th scope="col">Shared</th><th scope="col" class="num">Items</th></tr></thead>
+          <tbody>{% for collection, count in stats.collections_overview %}<tr><td>{{ collection.name }}</td><td>{{ 'Yes' if collection.is_shared else 'No' }}</td><td class="num">{{ count }}</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      {% else %}
+      {{ ui.chart_head("collections-title", "Collections", None, toggle=False) }}
+      <p class="chart-empty">Group your items into collections like “Summer reads”. <a href="/collections">Create your first collection</a>.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="col-lg-6">
+    <section class="curio-card chart-card" aria-labelledby="tags-title">
+      {{ ui.chart_head("tags-title", "Your tags", stats.tags_count ~ " personal label" ~ ('s' if stats.tags_count != 1 else ''), toggle=False) }}
       {% if stats.top_tags %}
-      <h3 class="h6 mt-4 mb-2">Your tags</h3>
       <div class="d-flex flex-wrap gap-2">
         {% for name, count in stats.top_tags %}<a class="tag-pill" href="/items?tag={{ name|urlencode }}">#{{ name }} <span class="opacity-75">{{ count }}</span></a>{% endfor %}
       </div>
+      {% else %}
+      <p class="chart-empty">Tag items with labels like “comfort read” or “rewatch” to find them in a click.</p>
       {% endif %}
     </section>
   </div>

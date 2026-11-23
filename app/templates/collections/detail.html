@@ -36,7 +36,7 @@
   {% if collection.is_shared %}
   <div class="d-flex flex-wrap align-items-end gap-3">
     <div class="flex-grow-1 min-w-0">
-      <h2 id="share-heading" class="h6 mb-1"><i class="bi bi-globe2 me-1"></i>Public link is on</h2>
+      <h2 id="share-heading" class="h6 mb-1"><i class="bi bi-globe2 me-1"></i>Public link is on{% if collection.shared_at %} <span class="fw-normal text-muted small">· since {{ collection.shared_at|datefmt }}</span>{% endif %}</h2>
       <p class="small text-muted mb-2">Anyone with this link can view the titles, covers and ratings in this collection — never your notes or tags.</p>
       <div class="input-group">
         <input id="share-url" class="form-control" type="text" readonly value="{{ share_url }}" aria-label="Public share link">
@@ -109,7 +109,7 @@
           {% for candidate in available_items %}
           <label class="lookup-result" data-filter-text="{{ (candidate.title ~ ' ' ~ (candidate.creator or ''))|lower }}">
             <input class="form-check-input flex-shrink-0 m-0" type="checkbox" name="item_ids" value="{{ candidate.id }}">
-            <div style="width: 2.6rem" class="flex-shrink-0">{{ ui.cover(candidate, mini=True) }}</div>
+            <div class="lookup-thumb">{{ ui.cover(candidate, mini=True) }}</div>
             <div class="min-w-0">
               <div class="fw-semibold text-truncate">{{ candidate.title }}</div>
               <div class="small text-muted text-truncate">{{ candidate.media_label }}{% if candidate.creator %} · {{ candidate.creator }}{% endif %}</div>
