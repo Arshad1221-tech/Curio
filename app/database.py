@@ -27,12 +27,29 @@ def _ensure_sqlite_directory(database_url: str) -> None:
     Path(path).expanduser().parent.mkdir(parents=True, exist_ok=True)
 
 
+def normalise_database_url(database_url: str) -> str:
+    """Use the psycopg 3 driver for PostgreSQL URLs (e.g. the ones Neon provides).
+
+    ``postgres://`` and plain ``postgresql://`` would otherwise make SQLAlchemy
+    look for the older psycopg2 package.
+    """
+    for prefix in ("postgres://", "postgresql://"):
+        if database_url.startswith(prefix):
+            return "postgresql+psycopg://" + database_url[len(prefix):]
+    return database_url
+
+
 def build_engine(database_url: str) -> Engine:
-    """Create an engine; SQLite connections get foreign-key enforcement."""
+    """Create an engine for SQLite (local default) or PostgreSQL (e.g. Neon)."""
+    database_url = normalise_database_url(database_url)
     is_sqlite = database_url.startswith("sqlite")
     _ensure_sqlite_directory(database_url)
-    connect_args = {"check_same_thread": False} if is_sqlite else {}
-    new_engine = create_engine(database_url, connect_args=connect_args)
+    if is_sqlite:
+        new_engine = create_engine(database_url, connect_args={"check_same_thread": False})
+    else:
+        # Hosted Postgres (Neon) closes idle connections: test each pooled
+        # connection before use and recycle it after five minutes.
+        new_engine = create_engine(database_url, pool_pre_ping=True, pool_recycle=300)
 
     if is_sqlite:
 

@@ -44,7 +44,7 @@ Curio is a web application for organising your favourite **books, movies, TV sho
 |-------|------------|
 | Frontend | HTML5, CSS3, **Bootstrap 5.3**, Bootstrap Icons, vanilla **JavaScript**; Jinja2 server-side templates |
 | Backend | **Python** with **FastAPI**, served by Uvicorn |
-| Database | **SQLite** |
+| Database | **SQLite** (default) or **PostgreSQL**, e.g. a hosted Neon database |
 | ORM | **SQLAlchemy 2.0** (typed `Mapped[...]` models) |
 | Validation | Pydantic v2 schemas |
 | PDF export | **ReportLab** |
@@ -135,7 +135,7 @@ All configuration comes from environment variables, which are normally kept in a
 | Variable | Required | Default | Purpose |
 |----------|----------|---------|---------|
 | `CURIO_SECRET_KEY` | Recommended | random per start-up | Signs session cookies. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. If empty, everyone is logged out whenever the server restarts. |
-| `CURIO_DATABASE_URL` | No | `sqlite:///<project>/data/curio.db` | SQLAlchemy database URL |
+| `CURIO_DATABASE_URL` | No | `sqlite:///<project>/data/curio.db` | SQLAlchemy database URL. For Neon/PostgreSQL paste the `postgresql://…?sslmode=require` connection string as given; Curio uses the psycopg driver automatically |
 | `CURIO_ENV` | No | `development` | `production` refuses to start without `CURIO_SECRET_KEY`, turns Secure cookies on by default and ignores `CURIO_DEBUG` |
 | `CURIO_DEBUG` | No | `false` | FastAPI debug mode (development only; ignored in production) |
 | `CURIO_SESSION_MAX_AGE` | No | `1209600` (14 days) | Session lifetime in seconds |
@@ -170,7 +170,9 @@ python -m scripts.init_db --demo
 
 Demo login: username **`demo`**, password **`CurioDemo123`**. Use the demo account only locally; do not create it on a public deployment.
 
-The database is a single SQLite file at `data/curio.db`. To start again from scratch, stop the server and delete that file.
+By default the database is a single SQLite file at `data/curio.db`. To start again from scratch, stop the server and delete that file.
+
+**Using Neon (PostgreSQL):** put your Neon connection string in `CURIO_DATABASE_URL`, run `pip install -r requirements.txt` (it includes the `psycopg` driver), then `python -m scripts.init_db` to create the tables in Neon. The automated tests always use a temporary SQLite database and never touch Neon.
 
 ## Running the application
 
