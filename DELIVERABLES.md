@@ -21,13 +21,13 @@ This document lists every file in the submission and what it does, followed by t
 | iTunes song and album information and artwork | Implemented (no key needed) | `app/clients/itunes.py` |
 | API credentials in environment variables + `.env.example` | Implemented | `app/config.py`, `.env.example` |
 | Content-based recommendations (genres, tags, keywords, ratings, favourites) | Implemented in pure Python, with explanations and cold start | `app/services/recommendation_engine.py`, `app/services/recommendation_service.py` |
-| Dashboard with counts and personal statistics | Implemented | `app/services/stats_service.py`, `app/templates/dashboard.html` |
+| Dashboard with counts and personal statistics | Implemented: forest-green dashboard with KPI tiles and charts (library mix, progress, activity, ratings, genres, collections), each with tooltips and a table view | `app/services/stats_service.py`, `app/services/chart_utils.py`, `app/templates/dashboard.html` |
 | Public sharing links for collections | Implemented (create, copy, revoke; read-only public page) | `app/services/sharing_service.py`, `app/routers/sharing.py` |
 | Export collections to PDF (ReportLab) | Implemented (collection, shared collection, whole library) | `app/services/pdf_export.py`, `app/routers/export.py` |
-| Responsive interface for desktop and mobile | Implemented with Bootstrap 5 | `app/templates/`, `app/static/css/curio.css` |
+| Responsive interface for desktop and mobile | Implemented with Bootstrap 5 in a forest-green theme (checked at desktop and 390px phone width) | `app/templates/`, `app/static/css/curio.css` |
 | Curio name and tagline on the landing page and README | Implemented | `app/templates/landing.html`, `README.md` |
-| Error handling and input validation | Implemented (HTML error pages, JSON errors for `/api`, field-level form errors) | `app/core/errors.py`, `app/core/forms.py`, `app/schemas/` |
-| Automated tests | 28 tests, all passing in the verification environment (see README) | `tests/` |
+| Error handling and input validation | Implemented (HTML error pages, JSON errors for `/api`, field-level form errors, safe parsing of ids and numbers) | `app/core/errors.py`, `app/core/forms.py`, `app/core/params.py`, `app/schemas/` |
+| Automated tests | 45 tests, all passing in the verification environment (see README) | `tests/` |
 
 ## 2. Files and their purposes
 
@@ -58,6 +58,7 @@ This document lists every file in the submission and what it does, followed by t
 | `app/core/rate_limit.py` | Failed-login throttling |
 | `app/core/errors.py` | Domain exceptions and global exception handlers |
 | `app/core/forms.py` | Converts validation errors into form messages |
+| `app/core/params.py` | Safe parsing of ids and numbers from paths, query strings and forms |
 | `app/core/templating.py` | Jinja2 configuration, flash messages, render/redirect helpers, safe `next` URLs |
 
 ### Models (`app/models/`)
@@ -93,7 +94,8 @@ This document lists every file in the submission and what it does, followed by t
 | `metadata_service.py` | Chooses the right provider and converts errors |
 | `recommendation_engine.py` | Pure-Python content-based recommender (features, profile, IDF, cosine, explanations) |
 | `recommendation_service.py` | Builds catalogue, community and online candidates and runs the engine |
-| `stats_service.py` | Dashboard statistics |
+| `stats_service.py` | Dashboard statistics (counts, shares, monthly activity, largest collections) |
+| `chart_utils.py` | Axis ticks and whole-number percentages for the dashboard charts |
 | `sharing_service.py` | Share tokens and public lookup |
 | `pdf_export.py` | ReportLab PDF generation |
 | `text_utils.py` | Genre canonicalisation, list cleaning, keyword extraction |
@@ -140,8 +142,8 @@ This document lists every file in the submission and what it does, followed by t
 | `app/templates/errors/error.html` | Friendly error page |
 | `app/templates/partials/_macros.html` | Reusable UI macros (covers, stars, errors, empty states, pagination) |
 | `app/templates/partials/_item_card.html`, `_recommendation_card.html`, `_logo.html` | Card components and logo |
-| `app/static/css/curio.css` | Curio theme (palette, typography, components, responsive rules) |
-| `app/static/js/curio.js` | Favourite toggles, toasts, confirmations, copy link, filters, image preview |
+| `app/static/css/curio.css` | Curio forest-green theme: palette tokens, validated chart colours, typography, components, dashboard charts and responsive rules |
+| `app/static/js/curio.js` | Favourite toggles, toasts, confirmations, copy link, filters, image preview, chart tooltips and chart/table toggles |
 | `app/static/js/lookup.js` | "Find it online" metadata lookup on the item form |
 | `app/static/img/favicon.svg` | Curio icon |
 
@@ -154,6 +156,7 @@ This document lists every file in the submission and what it does, followed by t
 | `tests/test_security_and_text.py` | Hashing and text-utility unit tests |
 | `tests/test_recommendation_engine.py` | Recommendation engine unit tests |
 | `tests/test_app_flows.py` | End-to-end application flow tests |
+| `tests/test_regressions.py` | Regression tests for the bugs fixed during code review, plus dashboard chart tests |
 
 ## 3. Submission archive
 

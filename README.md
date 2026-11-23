@@ -26,17 +26,17 @@ Curio is a web application for organising your favourite **books, movies, TV sho
 
 | Area | What Curio provides |
 |------|---------------------|
-| **Accounts** | Registration, login and logout; PBKDF2-SHA256 password hashing; session cookies; profile editing (display name, email, bio); password change; account deletion |
+| **Accounts** | Registration, login and logout; PBKDF2-SHA256 password hashing; session cookies; profile editing (display name, email, bio); password change (which signs out every other device); account deletion |
 | **Library** | Add, view, edit and delete books, movies, TV shows, songs, albums and "other" interests |
 | **Personalisation** | 1–5 star ratings, favourites, personal tags, personal notes and a status (Wishlist / In progress / Completed) |
 | **Collections** | Create, rename, describe and delete custom collections; add or remove items; an item can belong to many collections |
 | **Search and filters** | Full-text search over title, creator, description, notes, genres and tags; filters by type, genre, tag, status, minimum rating and favourites; four sort orders; pagination |
 | **Metadata lookup** | Search **TMDB** (movies and TV), **Google Books** (books) and the **iTunes Search API** (songs and albums) from the add-item form to fill in details, genres, keywords and cover art |
 | **Recommendations** | Content-based ranking from genres, tags, creators, keywords, ratings and favourites, with a readable reason for every suggestion; starter picks for new users; optional online suggestions; one-click "Add to wishlist" |
-| **Dashboard** | Item counts per type, favourites, collections, average rating, rating distribution, top genres, tags, status breakdown, recently added, top rated and suggested items |
+| **Dashboard** | A forest-green dashboard with KPI tiles (items, favourites, collections, average rating), a library-mix bar by type, progress by status, monthly activity, rating distribution, top genres, largest collections, tags, recently added, top rated and suggested items. Every chart has hover/keyboard tooltips and a **Table** view of its numbers |
 | **Sharing** | Public, read-only share links for collections using unguessable tokens; links can be revoked; private notes and tags are never shown publicly |
 | **PDF export** | Download one collection, a shared collection or your whole library as a styled PDF generated with ReportLab |
-| **Interface** | Responsive Bootstrap 5 layout for desktop and mobile, consistent Curio branding, clear validation messages, empty states and friendly error pages |
+| **Interface** | Responsive Bootstrap 5 layout for desktop and mobile in a forest-green theme with warm gold accents, consistent Curio branding, clear validation messages, empty states and friendly error pages |
 
 ## Technology stack
 
@@ -70,6 +70,7 @@ Curio/
 │   │   ├── rate_limit.py          # Failed-login throttling
 │   │   ├── errors.py              # Domain exceptions + global HTML/JSON error handlers
 │   │   ├── forms.py               # Validation error → form message mapping
+│   │   ├── params.py              # Safe parsing of ids and numbers from requests
 │   │   └── templating.py          # Jinja2 setup, flash messages, render/redirect helpers
 │   ├── models/                    # SQLAlchemy models: User, Item, Tag, Collection + association tables
 │   ├── schemas/                   # Pydantic schemas: user, item, collection, metadata, recommendation, stats
@@ -81,6 +82,7 @@ Curio/
 │   │   ├── recommendation_engine.py   # Pure-Python content-based recommender
 │   │   ├── recommendation_service.py  # Builds candidate pool and runs the engine
 │   │   ├── stats_service.py       # Dashboard statistics
+│   │   ├── chart_utils.py         # Axis ticks and percentages for dashboard charts
 │   │   ├── sharing_service.py     # Public share tokens
 │   │   ├── pdf_export.py          # ReportLab PDF generation
 │   │   ├── text_utils.py          # Genre normalisation, keyword extraction
@@ -134,10 +136,10 @@ All configuration comes from environment variables, which are normally kept in a
 |----------|----------|---------|---------|
 | `CURIO_SECRET_KEY` | Recommended | random per start-up | Signs session cookies. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. If empty, everyone is logged out whenever the server restarts. |
 | `CURIO_DATABASE_URL` | No | `sqlite:///<project>/data/curio.db` | SQLAlchemy database URL |
-| `CURIO_ENV` | No | `development` | Environment label |
-| `CURIO_DEBUG` | No | `false` | FastAPI debug mode (development only) |
+| `CURIO_ENV` | No | `development` | `production` refuses to start without `CURIO_SECRET_KEY`, turns Secure cookies on by default and ignores `CURIO_DEBUG` |
+| `CURIO_DEBUG` | No | `false` | FastAPI debug mode (development only; ignored in production) |
 | `CURIO_SESSION_MAX_AGE` | No | `1209600` (14 days) | Session lifetime in seconds |
-| `CURIO_SECURE_COOKIES` | No | `false` | Set to `true` when served over HTTPS |
+| `CURIO_SECURE_COOKIES` | No | `false` (`true` in production) | Marks cookies Secure; use `true` whenever Curio is served over HTTPS |
 | `CURIO_HTTP_TIMEOUT` | No | `8` | Timeout (seconds) for external API calls |
 | `TMDB_READ_ACCESS_TOKEN` | For movie/TV lookup | – | TMDB v4 read access token (preferred) |
 | `TMDB_API_KEY` | For movie/TV lookup | – | TMDB v3 API key (alternative to the token) |
@@ -224,6 +226,8 @@ Every page is server-rendered, but the main data is also available as JSON for t
 
 ## Verification status
 
-* The automated test suite (28 tests covering authentication, CSRF, items, search and filters, collections, sharing, PDF export, statistics, recommendations and the metadata endpoints) passed in an isolated virtual environment with Python 3.14, FastAPI 0.163, SQLAlchemy 2.0.58, Pydantic 2.14 and ReportLab 5.1.
-* A smoke test using the demo account loaded every main page and PDF export successfully through FastAPI's test client.
+* The automated test suite (45 tests covering authentication, sessions, CSRF, items, search and filters, collections, sharing, PDF export, statistics and the dashboard charts, recommendations, the metadata endpoints, malformed input and production configuration) passed in an isolated virtual environment with Python 3.14, FastAPI 0.163, SQLAlchemy 2.0.58, Pydantic 2.14 and ReportLab 5.1.
+* A smoke test using the demo account loaded every main page and PDF export successfully through FastAPI's test client, and a probe of malformed ids and numbers (huge ids, Unicode digits) returned no server errors.
+* The landing page, dashboard (desktop and a 390px phone width), library, item, collection and Discover pages were rendered in headless Chrome and checked visually.
+* The chart colours were checked with a colour-vision-deficiency validator (adjacent colours stay distinguishable, all marks have at least 3:1 contrast).
 * The **live** TMDB, Google Books and iTunes APIs were **not** called during verification (no credentials were available, and the tests stub these calls). Check the lookup feature with your own keys before a demonstration.

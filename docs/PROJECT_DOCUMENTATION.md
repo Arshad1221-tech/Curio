@@ -40,7 +40,7 @@ Out of scope for this version: native mobile apps, social features (following, c
 | FR-11 | A user can look up item details online: movies/TV via TMDB, books via Google Books, songs/albums via iTunes. | `clients/*`, `services/metadata_service.py`, `routers/metadata.py`, `static/js/lookup.js` |
 | FR-12 | The system recommends items using the user's genres, tags, keywords, creators, ratings and favourites, and explains each recommendation. | `services/recommendation_engine.py`, `services/recommendation_service.py` |
 | FR-13 | A user can save a recommendation to their library as a wishlist item. | `POST /recommendations/save` |
-| FR-14 | A dashboard shows collection counts and personal statistics. | `services/stats_service.py`, `templates/dashboard.html` |
+| FR-14 | A dashboard shows collection counts and personal statistics as KPI tiles and charts (library mix, progress, monthly activity, ratings, genres, collections), each with a table view. | `services/stats_service.py`, `services/chart_utils.py`, `templates/dashboard.html` |
 | FR-15 | A user can create, copy and revoke a public read-only link for a collection. | `services/sharing_service.py`, `routers/sharing.py` |
 | FR-16 | Anyone with a valid share link can view the shared collection and download it as a PDF without logging in. | `GET /shared/{token}`, `GET /shared/{token}/export.pdf` |
 | FR-17 | A user can export a collection or the whole library to PDF. | `services/pdf_export.py`, `routers/export.py` |
@@ -50,10 +50,10 @@ Out of scope for this version: native mobile apps, social features (following, c
 
 | ID | Category | Requirement and how it is met |
 |----|----------|-------------------------------|
-| NFR-1 | Usability | A consistent Bootstrap 5 theme, clear navigation, empty states, inline validation messages, confirmation prompts for destructive actions and toast feedback for asynchronous actions. |
+| NFR-1 | Usability | A consistent forest-green Bootstrap 5 theme with warm gold accents, clear navigation, empty states, inline validation messages, confirmation prompts for destructive actions and toast feedback for asynchronous actions. |
 | NFR-2 | Responsiveness | Layouts use the Bootstrap grid and CSS grid with mobile breakpoints; the navigation collapses on small screens; the item grid becomes two columns on phones. |
-| NFR-3 | Accessibility | Semantic headings and landmarks, a skip link, `aria-label`s on icon buttons, visible focus states, `role="status"` live regions and a `prefers-reduced-motion` override. |
-| NFR-4 | Security | Hashed passwords, CSRF protection, signed session cookies, ownership checks on every query, unguessable share tokens, login throttling and security headers (see §7). |
+| NFR-3 | Accessibility | Semantic headings and landmarks, a skip link, `aria-label`s on icon buttons, visible focus states, `role="status"` live regions and a `prefers-reduced-motion` override. Dashboard charts use a colour palette checked for colour-vision deficiency, never rely on colour alone (legends, labels), show the same tooltip on keyboard focus as on hover, and offer a **Table** view of every chart's numbers. |
+| NFR-4 | Security | Hashed passwords, CSRF protection, signed session cookies revoked on password change, ownership checks on every query, unguessable share tokens, login throttling, safe numeric input parsing and security headers (see §8). |
 | NFR-5 | Maintainability | Layered architecture (routers → services → models), typed SQLAlchemy 2.0 models, Pydantic schemas, small focused modules and an automated test suite. |
 | NFR-6 | Configurability | All secrets and settings are read from environment variables; `.env.example` documents every variable. |
 | NFR-7 | Resilience | External API failures, time-outs, rate limits and missing credentials are caught and shown as friendly messages; the rest of the application keeps working. |
@@ -88,12 +88,13 @@ Cross-cutting concerns (configuration, security, CSRF, error handling, templatin
 | `app/core/rate_limit.py` | Sliding-window limiter for failed logins |
 | `app/core/errors.py` | Domain exceptions (`NotFoundError`, `ConflictError`, …) and global handlers that return HTML pages or JSON |
 | `app/core/templating.py` | Jinja2 environment, globals and filters, flash messages, `render`, safe redirects |
+| `app/core/params.py` | Safe parsing of ids and numbers from paths, query strings and forms (`EntityId`, `parse_int`, `parse_id_list`) |
 | **Authentication and profile** — `routers/auth.py`, `routers/profile.py`, `services/user_service.py` | Registration, login and logout, profile updates, password change, account deletion |
 | **Item management** — `routers/items.py`, `services/item_service.py` | CRUD, tagging, keyword extraction, search, filters, sorting, pagination, facets |
 | **Collection management** — `routers/collections.py`, `services/collection_service.py` | CRUD, membership, unique names per user |
 | **External metadata** — `clients/*`, `services/metadata_service.py`, `routers/metadata.py` | Provider selection, normalisation into `MetadataResult`, error mapping, caching |
 | **Recommendations** — `services/recommendation_engine.py`, `services/recommendation_service.py`, `routers/recommendations.py` | Candidate pool, scoring, explanations, cold start, saving suggestions |
-| **Dashboard** — `services/stats_service.py`, `routers/dashboard.py` | Aggregated statistics and the dashboard page |
+| **Dashboard** — `services/stats_service.py`, `services/chart_utils.py`, `routers/dashboard.py` | Aggregated statistics, chart geometry (axis ticks, shares that add up to 100%) and the dashboard page |
 | **Sharing** — `services/sharing_service.py`, `routers/sharing.py` | Share tokens and the public read-only page |
 | **PDF export** — `services/pdf_export.py`, `routers/export.py` | ReportLab document generation and downloads |
 | **Text utilities** — `services/text_utils.py` | Genre canonicalisation, list cleaning, keyword extraction |
@@ -269,7 +270,8 @@ All provider calls are made **server-side** through `app/clients/*`, so API keys
 | Password theft from the database | PBKDF2-HMAC-SHA256 with 600,000 iterations and a 16-byte random salt per password (standard library). Hashes record their iteration count and are transparently upgraded on login if the work factor increases. |
 | User enumeration through timing | Failed logins for unknown usernames still run a dummy hash verification; the error message does not reveal which part was wrong. |
 | Brute-force login | At most 5 failed attempts per client IP and identifier in 10 minutes (HTTP 429). |
-| Session tampering or fixation | Sessions are signed with `itsdangerous` using `CURIO_SECRET_KEY`. Cookies are `HttpOnly` and `SameSite=Lax`, and `Secure` when `CURIO_SECURE_COOKIES=true`. The session is cleared and the CSRF token rotated on every login and logout. |
+| Session tampering or fixation | Sessions are signed with `itsdangerous` using `CURIO_SECRET_KEY`. Cookies are `HttpOnly` and `SameSite=Lax`, and `Secure` when `CURIO_SECURE_COOKIES=true` (the default when `CURIO_ENV=production`, which also refuses to start without a secret key). The session is cleared and the CSRF token rotated on every login and logout. |
+| Stolen or forgotten sessions after a password change | Each session stores a fingerprint of the password hash it was created with. Changing the password changes the fingerprint, so every other signed-in device is logged out; the current session is refreshed and stays signed in. |
 | Cross-site request forgery | Every state-changing request needs a per-session CSRF token, either a hidden form field or the `X-CSRF-Token` header for `fetch` calls, compared in constant time. |
 | Unauthorised data access (IDOR) | Every item and collection lookup checks `user_id`; other users' records return 404. |
 | Open redirects | The `next` parameter after login only accepts local paths. |
@@ -279,7 +281,7 @@ All provider calls are made **server-side** through `app/clients/*`, so API keys
 | Privacy of personal data | Public pages and public PDFs never include notes, tags or the owner's email address. |
 | Clickjacking and content sniffing | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` and `Permissions-Policy` headers. |
 | Secret leakage | Secrets are only read from environment variables. `.env` is git-ignored, `.env.example` contains no secrets, and API keys stay on the server. |
-| Input abuse | Pydantic schemas enforce types, lengths and ranges (e.g. rating 1–5, year 1000–2100, URL format), and the database adds a CHECK constraint on rating. |
+| Input abuse | Pydantic schemas enforce types, lengths and ranges (e.g. rating 1–5, year 1000–2100, URL format, 40 characters per tag, genre or keyword), and the database adds a CHECK constraint on rating. Ids and numbers from the URL or forms are parsed by `core/params.py`: out-of-range ids (beyond SQLite's 64-bit integers) and Unicode "digits" such as `²` become a 404 page or are ignored instead of causing a server error. |
 
 ---
 
@@ -301,20 +303,22 @@ All provider calls are made **server-side** through `app/clients/*`, so API keys
 * The bundled catalogue is small (65 titles).
 * There is no email verification, password reset by email or administrator interface.
 * Cover images are loaded directly from third-party servers.
+* The dashboard groups activity by calendar month in UTC, because timestamps are stored in UTC.
 
 ### To be decided
 
-* **Production hosting and deployment:** the target platform, HTTPS termination, process manager and backup strategy need a decision from the project owner. Once decided, set `CURIO_SECURE_COOKIES=true`, provide a strong `CURIO_SECRET_KEY`, and consider moving from SQLite to PostgreSQL by changing `CURIO_DATABASE_URL`.
+* **Production hosting and deployment:** the target platform, HTTPS termination, process manager and backup strategy need a decision from the project owner. Once decided, set `CURIO_ENV=production` (which requires a strong `CURIO_SECRET_KEY` and enables Secure cookies), and consider moving from SQLite to PostgreSQL by changing `CURIO_DATABASE_URL`.
 * **Licence:** choose a licence if the source code will be published.
 
 ---
 
 ## 10. Testing
 
-`tests/` contains 28 pytest tests:
+`tests/` contains 45 pytest tests:
 
 * `test_security_and_text.py`: password hashing, genre canonicalisation, list cleaning and keyword extraction.
 * `test_recommendation_engine.py`: ranking order, exclusion of owned items, negative ratings, media-type filtering, profile requirements and cold-start picks.
 * `test_app_flows.py`: end-to-end flows through FastAPI's `TestClient`, covering the landing page and branding, the authentication redirect, CSRF rejection, registration validation, the login and logout cycle, item create, edit, search, filter, favourite and delete, form validation, collections, sharing and the public view, PDF exports, statistics, recommendations and saving them, metadata endpoints with a stubbed provider, and profile update and deletion.
+* `test_regressions.py`: fixes from the code review: malformed and out-of-range ids or numbers never cause server errors, genre length limits, collections' "updated" dates, other sessions signed out after a password change, account deletion removing all data, production configuration, chart helpers and the dashboard charts with their table views.
 
 Run them with `python -m pytest` after installing `requirements-dev.txt`. The external providers are never called live in tests.
