@@ -55,7 +55,3 @@ def get_shared_collection(db: Session, token: str) -> Collection:
     if collection is None:
         raise not_found
     return collection
-
-
-def sorted_items(collection: Collection) -> list[Item]:
-    return sorted(collection.items, key=lambda i: (i.media_type, i.title.lower()))

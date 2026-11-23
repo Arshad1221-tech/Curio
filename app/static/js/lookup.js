@@ -46,26 +46,33 @@
     setStatus("");
   }
 
-  function setField(id, value) {
+  // Fields that a search result fills in (the user's rating, tags and notes are never touched).
+  var LOOKUP_FIELDS = {
+    title: "title", creator: "creator", release_year: "release_year", description: "description",
+    genres: "genres", image_url: "image_url", external_source: "source", external_id: "external_id",
+    external_url: "external_url", keywords: "keywords",
+  };
+
+  function setField(id, value, overwriteWithEmpty) {
     var field = document.getElementById(id);
-    if (!field || value === null || value === undefined) { return; }
+    if (!field) { return; }
+    if (value === null || value === undefined) { value = ""; }
     if (Array.isArray(value)) { value = value.join(", "); }
-    if (String(value).trim() === "") { return; }
+    if (String(value).trim() === "" && !overwriteWithEmpty) { return; }
     field.value = value;
     field.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
-  function fillForm(result) {
-    setField("title", result.title);
-    setField("creator", result.creator);
-    setField("release_year", result.release_year);
-    setField("description", result.description);
-    setField("genres", result.genres);
-    setField("image_url", result.image_url);
-    setField("external_source", result.source);
-    setField("external_id", result.external_id);
-    setField("external_url", result.external_url);
-    setField("keywords", result.keywords);
+  /**
+   * replace=true  (a result was picked): every lookup field is replaced, so nothing
+   *               from a previously picked result is left behind.
+   * replace=false (extra details arrived): only fill in values the details provide.
+   */
+  function fillForm(result, replace) {
+    Object.keys(LOOKUP_FIELDS).forEach(function (fieldId) {
+      setField(fieldId, result[LOOKUP_FIELDS[fieldId]], replace);
+    });
+    if (replace && !result.source) { setField("external_source", "manual", true); }
   }
 
   function buildResult(result) {
@@ -111,18 +118,27 @@
     return button;
   }
 
+  var latestSelection = 0;
+
   async function chooseResult(result, button) {
-    fillForm(result);
-    resultsBox.querySelectorAll(".lookup-result").forEach(function (el) { el.classList.remove("border-primary"); });
-    button.classList.add("border-primary");
+    var selection = ++latestSelection;
+    fillForm(result, true);
+    resultsBox.querySelectorAll(".lookup-result").forEach(function (el) {
+      el.classList.remove("is-selected");
+      el.setAttribute("aria-pressed", "false");
+    });
+    button.classList.add("is-selected");
+    button.setAttribute("aria-pressed", "true");
     setStatus("Filled in from " + SOURCES[result.media_type] + ". Fetching extra details…");
     try {
       var url = "/api/metadata/details?type=" + encodeURIComponent(result.media_type) +
         "&source=" + encodeURIComponent(result.source) + "&id=" + encodeURIComponent(result.external_id);
       var detailed = await window.Curio.getJSON(url);
-      fillForm(detailed);
+      if (selection !== latestSelection) { return; }  // another result was picked meanwhile
+      fillForm(detailed, false);
       setStatus("Details filled in. Review them, then add your rating, tags and notes.", "success");
     } catch (error) {
+      if (selection !== latestSelection) { return; }
       setStatus("Basic details filled in. Extra details were unavailable: " + error.message, "warning");
     }
   }

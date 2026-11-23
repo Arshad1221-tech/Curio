@@ -130,12 +130,12 @@ def canonical_genres(values: Iterable[str] | str | None) -> list[str]:
         label = normalise_label(raw)
         if not label:
             continue
-        parts = [GENRE_SYNONYMS[label]] if label in GENRE_SYNONYMS else re.split(r"\s*/\s*|\s+&\s+", label)
-        for part in parts:
-            part = normalise_label(part)
-            part = GENRE_SYNONYMS.get(part, part)
-            if part and part not in DROPPED_GENRES and part not in result:
-                result.append(part)
+        pieces = [GENRE_SYNONYMS[label]] if label in GENRE_SYNONYMS else re.split(r"\s*/\s*|\s+&\s+", label)
+        for piece in pieces:
+            cleaned = normalise_label(piece)
+            genre = GENRE_SYNONYMS.get(cleaned, cleaned)
+            if genre and genre not in DROPPED_GENRES and genre not in result:
+                result.append(genre)
     return result
 
 
@@ -144,10 +144,9 @@ def display_genre(genre: str) -> str:
     key = normalise_label(genre)
     if key in GENRE_DISPLAY_OVERRIDES:
         return GENRE_DISPLAY_OVERRIDES[key]
-    words = []
-    for word in key.split(" "):
-        words.append("-".join(piece[:1].upper() + piece[1:] for piece in word.split("-")))
-    return " ".join(words)
+    return " ".join(
+        "-".join(piece[:1].upper() + piece[1:] for piece in word.split("-")) for word in key.split(" ")
+    )
 
 
 def extract_keywords(*texts: str | None, limit: int = 12) -> list[str]:

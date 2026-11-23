@@ -66,10 +66,8 @@ def _default_database_url() -> str:
 class Settings:
     """Typed, immutable view of the runtime configuration."""
 
-    environment: str
     debug: bool
     secret_key: str
-    secret_key_is_temporary: bool
     database_url: str
     session_max_age: int
     secure_cookies: bool
@@ -85,31 +83,38 @@ class Settings:
     def tmdb_enabled(self) -> bool:
         return bool(self.tmdb_api_key or self.tmdb_read_access_token)
 
-    @property
-    def is_sqlite(self) -> bool:
-        return self.database_url.startswith("sqlite")
-
 
 @lru_cache
 def get_settings() -> Settings:
-    """Return the cached application settings."""
+    """Return the cached application settings.
+
+    ``CURIO_ENV=production`` hardens the defaults: a real ``CURIO_SECRET_KEY`` is
+    required, cookies are marked Secure unless explicitly disabled, and debug
+    mode (which shows tracebacks) is never enabled.
+    """
+    production = _env_str("CURIO_ENV", "development").lower() == "production"
+
     secret = _env_str("CURIO_SECRET_KEY")
-    temporary = secret.lower() in _PLACEHOLDER_SECRETS
-    if temporary:
+    if secret.lower() in _PLACEHOLDER_SECRETS:
+        if production:
+            raise RuntimeError("CURIO_SECRET_KEY must be set to a long random value when CURIO_ENV=production.")
         secret = secrets.token_urlsafe(48)
         logger.warning(
             "CURIO_SECRET_KEY is not set. A temporary key was generated; "
             "users will be logged out when the server restarts."
         )
 
+    debug = _env_bool("CURIO_DEBUG", False)
+    if debug and production:
+        logger.warning("CURIO_DEBUG is ignored when CURIO_ENV=production.")
+        debug = False
+
     return Settings(
-        environment=_env_str("CURIO_ENV", "development") or "development",
-        debug=_env_bool("CURIO_DEBUG", False),
+        debug=debug,
         secret_key=secret,
-        secret_key_is_temporary=temporary,
         database_url=_env_str("CURIO_DATABASE_URL") or _default_database_url(),
         session_max_age=_env_int("CURIO_SESSION_MAX_AGE", 60 * 60 * 24 * 14),
-        secure_cookies=_env_bool("CURIO_SECURE_COOKIES", False),
+        secure_cookies=_env_bool("CURIO_SECURE_COOKIES", production),
         http_timeout=_env_float("CURIO_HTTP_TIMEOUT", 8.0),
         tmdb_api_key=_env_str("TMDB_API_KEY"),
         tmdb_read_access_token=_env_str("TMDB_READ_ACCESS_TOKEN"),

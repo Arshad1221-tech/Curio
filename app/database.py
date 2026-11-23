@@ -32,7 +32,7 @@ def build_engine(database_url: str) -> Engine:
     is_sqlite = database_url.startswith("sqlite")
     _ensure_sqlite_directory(database_url)
     connect_args = {"check_same_thread": False} if is_sqlite else {}
-    new_engine = create_engine(database_url, connect_args=connect_args, future=True)
+    new_engine = create_engine(database_url, connect_args=connect_args)
 
     if is_sqlite:
 

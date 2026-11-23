@@ -38,7 +38,8 @@ def _query_string(params: dict[str, Any] | None = None, **overrides: Any) -> str
     """Build ``?a=1&b=2`` from current filter values, dropping empty entries."""
     merged: dict[str, Any] = dict(params or {})
     merged.update(overrides)
-    clean = {k: v for k, v in merged.items() if v not in (None, "", False, [])}
+    # Explicit checks: `v not in (None, "", False)` would also drop the number 0 (0 == False).
+    clean = {k: v for k, v in merged.items() if v is not None and v is not False and v != "" and v != []}
     return f"?{urlencode(clean, doseq=True)}" if clean else ""
 
 

@@ -22,7 +22,7 @@ class RecommendationOut(BaseModel):
     reasons: list[str]
 
     @classmethod
-    def from_recommendation(cls, rec: Recommendation) -> "RecommendationOut":
+    def from_recommendation(cls, rec: Recommendation) -> RecommendationOut:
         item = rec.item
         return cls(
             media_type=item.media_type,

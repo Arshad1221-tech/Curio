@@ -79,10 +79,15 @@ class Recommendation:
     match_percent: int = 0
 
 
-def _creator_names(creator: str | None) -> list[str]:
+def split_creators(creator: str | None) -> list[str]:
+    """'Lana Wachowski, Lilly Wachowski' -> ['Lana Wachowski', 'Lilly Wachowski']."""
     if not creator:
         return []
-    return [normalise_label(name) for name in creator.replace("&", ",").split(",") if name.strip()]
+    return [name.strip() for name in creator.replace("&", ",").split(",") if name.strip()]
+
+
+def _creator_names(creator: str | None) -> list[str]:
+    return [normalise_label(name) for name in split_creators(creator)]
 
 
 def feature_vector(item: ContentItem) -> dict[str, float]:
@@ -171,7 +176,7 @@ def explain(item: ContentItem, contributions: dict[str, float], max_reasons: int
             grouped[kind].append((value, name))
 
     order = sorted(grouped, key=lambda kind: -max(v for v, _ in grouped[kind]))
-    original_creators = {normalise_label(n): n.strip() for n in (item.creator or "").replace("&", ",").split(",")}
+    original_creators = {normalise_label(n): n for n in split_creators(item.creator)}
     reasons: list[str] = []
     for kind in order:
         names = [name for _, name in sorted(grouped[kind], reverse=True)][:2]
@@ -223,7 +228,7 @@ def recommend(
     idf = inverse_document_frequency(vectors + [feature_vector(i) for i in library])
 
     recommendations: list[Recommendation] = []
-    for candidate, vector in zip(pool, vectors):
+    for candidate, vector in zip(pool, vectors, strict=True):
         score, contributions = cosine_similarity(profile, vector, idf)
         meaningful = {f: v for f, v in contributions.items() if v > 0 and not f.startswith("type:")}
         if score <= 0 or not meaningful:
@@ -249,15 +254,35 @@ def starter_picks(candidates: Iterable[ContentItem], *, limit: int = 12, media_t
     ]
 
 
-def top_preferences(profile: dict[str, float], limit: int = 8) -> list[tuple[str, str]]:
-    """Strongest positive genre/creator/tag features as ``(kind, display_name)`` pairs."""
+def top_preferences(
+    profile: dict[str, float], library: Iterable[ContentItem] = (), limit: int = 8
+) -> list[tuple[str, str]]:
+    """Strongest positive genre/creator/tag features as ``(kind, display_name)`` pairs.
+
+    Creator names are shown exactly as the user saved them ("Bong Joon-ho"),
+    not re-capitalised from the normalised feature key.
+    """
+    creator_names: dict[str, str] = {}
+    for item in library:
+        for name in split_creators(item.creator):
+            creator_names.setdefault(normalise_label(name), name)
+
     ranked = sorted(
-        ((value, feature) for feature, value in profile.items() if value > 0 and feature.split(":", 1)[0] in {"genre", "creator", "tag"}),
+        (
+            (value, feature)
+            for feature, value in profile.items()
+            if value > 0 and feature.split(":", 1)[0] in {"genre", "creator", "tag"}
+        ),
         reverse=True,
     )
     result: list[tuple[str, str]] = []
     for _, feature in ranked[:limit]:
         kind, _, name = feature.partition(":")
-        label = display_genre(name) if kind == "genre" else (f"#{name}" if kind == "tag" else name.title())
+        if kind == "genre":
+            label = display_genre(name)
+        elif kind == "tag":
+            label = f"#{name}"
+        else:
+            label = creator_names.get(name, name.title())
         result.append((kind, label))
     return result

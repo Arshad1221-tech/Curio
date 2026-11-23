@@ -26,10 +26,11 @@ class MetadataNotConfiguredError(MetadataClientError):
     """The API needs credentials that are not configured."""
 
 
-def parse_year(value: str | None) -> int | None:
-    if not value:
+def parse_year(value: object) -> int | None:
+    """First 4-digit year in a provider date ("2014-11-05", 1999, "c. 1937")."""
+    if value is None or value == "":
         return None
-    match = _YEAR_RE.search(value)
+    match = _YEAR_RE.search(str(value))
     if not match:
         return None
     year = int(match.group(1))

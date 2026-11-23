@@ -6,11 +6,13 @@ from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import Response
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
+from starlette.datastructures import FormData
 
 from app.core.csrf import verify_csrf
 from app.core.dependencies import get_current_user
 from app.core.errors import ConflictError
 from app.core.forms import domain_error, validation_errors
+from app.core.params import EntityId, form_data, parse_id_list
 from app.core.templating import flash, redirect, render
 from app.database import get_db
 from app.models import Collection, User
@@ -92,7 +94,7 @@ def create_collection(
 @router.get("/collections/{collection_id}")
 def collection_detail(
     request: Request,
-    collection_id: int,
+    collection_id: EntityId,
     media_type: str = Query("", alias="type"),
     sort: str = "",
     page: str = "",
@@ -106,7 +108,7 @@ def collection_detail(
 @router.post("/collections/{collection_id}/edit", dependencies=[Depends(verify_csrf)])
 def edit_collection(
     request: Request,
-    collection_id: int,
+    collection_id: EntityId,
     name: str = Form(""),
     description: str = Form(""),
     db: Session = Depends(get_db),
@@ -130,7 +132,7 @@ def edit_collection(
 
 @router.post("/collections/{collection_id}/delete", dependencies=[Depends(verify_csrf)])
 def delete_collection(
-    request: Request, collection_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+    request: Request, collection_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
     name = collection_service.delete_collection(db, user, collection_id)
     flash(request, f"Collection “{name}” was deleted. Its items are still in your library.", "info")
@@ -138,12 +140,14 @@ def delete_collection(
 
 
 @router.post("/collections/{collection_id}/items", dependencies=[Depends(verify_csrf)])
-async def add_items_to_collection(
-    request: Request, collection_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+def add_items_to_collection(
+    request: Request,
+    collection_id: EntityId,
+    form: FormData = Depends(form_data),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ) -> Response:
-    form = await request.form()
-    ids = [int(v) for v in form.getlist("item_ids") if isinstance(v, str) and v.isdigit()]
-    added = collection_service.add_items(db, user, collection_id, ids)
+    added = collection_service.add_items(db, user, collection_id, parse_id_list(form.getlist("item_ids")))
     if added:
         flash(request, f"Added {added} item{'s' if added != 1 else ''} to the collection.")
     else:
@@ -154,8 +158,8 @@ async def add_items_to_collection(
 @router.post("/collections/{collection_id}/items/{item_id}/remove", dependencies=[Depends(verify_csrf)])
 def remove_item_from_collection(
     request: Request,
-    collection_id: int,
-    item_id: int,
+    collection_id: EntityId,
+    item_id: EntityId,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:

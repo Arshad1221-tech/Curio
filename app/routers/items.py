@@ -9,11 +9,13 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
+from starlette.datastructures import FormData
 
 from app.core.constants import MEDIA_TYPE_KEYS
 from app.core.csrf import verify_csrf
 from app.core.dependencies import get_current_user
 from app.core.forms import validation_errors
+from app.core.params import EntityId, form_data, form_text, parse_id_list, parse_int
 from app.core.templating import flash, redirect, render
 from app.database import get_db
 from app.models import Item, User
@@ -36,17 +38,11 @@ class ItemFormData:
     collection_ids: list[int]
 
 
-async def read_item_form(request: Request) -> ItemFormData:
+def read_item_form(form: FormData = Depends(form_data)) -> ItemFormData:
     """Collect the raw item form fields (kept as strings so the form can be re-displayed)."""
-    form = await request.form()
-    values: dict[str, Any] = {}
-    for name in ITEM_TEXT_FIELDS:
-        raw = form.get(name)
-        values[name] = raw if isinstance(raw, str) else ""
-    favourite = form.get("is_favourite")
-    values["is_favourite"] = isinstance(favourite, str) and favourite.strip().lower() in {"1", "true", "on", "yes"}
-    collection_ids = [int(v) for v in form.getlist("collection_ids") if isinstance(v, str) and v.isdigit()]
-    return ItemFormData(values=values, collection_ids=collection_ids)
+    values: dict[str, Any] = {name: form_text(form, name) for name in ITEM_TEXT_FIELDS}
+    values["is_favourite"] = form_text(form, "is_favourite").strip().lower() in {"1", "true", "on", "yes"}
+    return ItemFormData(values=values, collection_ids=parse_id_list(form.getlist("collection_ids")))
 
 
 def _values_from_item(item: Item) -> dict[str, Any]:
@@ -139,7 +135,8 @@ def new_item_page(
     user: User = Depends(get_current_user),
 ) -> Response:
     values = {"media_type": media_type if media_type in MEDIA_TYPE_KEYS else "book", "status": "completed"}
-    selected = [int(collection)] if collection.isdigit() else []
+    collection_id = parse_int(collection)
+    selected = [collection_id] if collection_id is not None else []
     return _render_form(request, db, user, values=values, selected_collections=selected)
 
 
@@ -169,7 +166,7 @@ def create_item(
 # --- Read / update / delete ------------------------------------------------------
 @router.get("/items/{item_id}")
 def item_detail(
-    request: Request, item_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+    request: Request, item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
     item = item_service.get_item(db, user, item_id)
     context = {
@@ -183,7 +180,7 @@ def item_detail(
 
 @router.get("/items/{item_id}/edit")
 def edit_item_page(
-    request: Request, item_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+    request: Request, item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
     item = item_service.get_item(db, user, item_id)
     return _render_form(
@@ -195,7 +192,7 @@ def edit_item_page(
 @router.post("/items/{item_id}/edit", dependencies=[Depends(verify_csrf)])
 def update_item(
     request: Request,
-    item_id: int,
+    item_id: EntityId,
     form: ItemFormData = Depends(read_item_form),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -215,7 +212,7 @@ def update_item(
 
 @router.post("/items/{item_id}/delete", dependencies=[Depends(verify_csrf)])
 def delete_item(
-    request: Request, item_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+    request: Request, item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
     title = item_service.delete_item(db, user, item_id)
     flash(request, f"“{title}” was removed from your library.", "info")
@@ -223,11 +220,14 @@ def delete_item(
 
 
 @router.post("/items/{item_id}/collections", dependencies=[Depends(verify_csrf)])
-async def update_item_collections(
-    request: Request, item_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+def update_item_collections(
+    request: Request,
+    item_id: EntityId,
+    form: FormData = Depends(form_data),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ) -> Response:
-    form = await request.form()
-    ids = [int(v) for v in form.getlist("collection_ids") if isinstance(v, str) and v.isdigit()]
+    ids = parse_id_list(form.getlist("collection_ids"))
     item = item_service.set_item_collections(db, user, item_id, ids)
     flash(request, f"Collections updated for “{item.title}”.")
     return redirect(f"/items/{item.id}")
@@ -240,7 +240,9 @@ def api_list_items(
     media_type: str = Query("", alias="type"),
     tag: str = "",
     genre: str = "",
+    status: str = "",
     favourites: str = "",
+    rating: str = "",
     sort: str = "",
     page: str = "",
     db: Session = Depends(get_db),
@@ -248,19 +250,20 @@ def api_list_items(
 ) -> list[Item]:
     """List the signed-in user's items with optional search and filters."""
     filters = ItemFilters.from_params(
-        q=q, media_type=media_type, tag=tag, genre=genre, favourites=favourites, sort=sort, page=page
+        q=q, media_type=media_type, tag=tag, genre=genre, status=status,
+        favourites=favourites, rating=rating, sort=sort, page=page,
     )
     return item_service.list_items(db, user, filters).items
 
 
 @api_router.get("/{item_id}", response_model=ItemOut)
-def api_get_item(item_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Item:
+def api_get_item(item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Item:
     return item_service.get_item(db, user, item_id)
 
 
 @api_router.post("/{item_id}/favourite", response_model=FavouriteOut, dependencies=[Depends(verify_csrf)])
 def api_toggle_favourite(
-    item_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+    item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> FavouriteOut:
     """Toggle the favourite flag (used by the heart buttons in the interface)."""
     item = item_service.toggle_favourite(db, user, item_id)

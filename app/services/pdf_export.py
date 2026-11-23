@@ -26,12 +26,16 @@ from app.config import APP_NAME, TAGLINE
 from app.core.constants import MEDIA_TYPES
 from app.models import Item
 
-PLUM = colors.HexColor("#3d2c6e")
-AMBER = colors.HexColor("#d98d1c")
-INK = colors.HexColor("#1d1a2b")
-MUTED = colors.HexColor("#6b6780")
-BORDER = colors.HexColor("#e7e3ee")
-ROW_ALT = colors.HexColor("#f8f6f2")
+# Curio forest-green theme (mirrors the CSS tokens in app/static/css/curio.css).
+FOREST_HEX = "#1d5c3d"
+GOLD_HEX = "#8a6014"
+MUTED_HEX = "#5c6b62"
+FOREST = colors.HexColor(FOREST_HEX)
+GOLD_LIGHT = colors.HexColor("#e0b45c")
+INK = colors.HexColor("#14231b")
+MUTED = colors.HexColor(MUTED_HEX)
+BORDER = colors.HexColor("#e1e6df")
+ROW_ALT = colors.HexColor("#f5f4ee")
 
 PAGE_WIDTH, PAGE_HEIGHT = A4
 MARGIN = 18 * mm
@@ -52,7 +56,7 @@ def _styles() -> dict[str, ParagraphStyle]:
     base = getSampleStyleSheet()
     return {
         "title": ParagraphStyle("CurioTitle", parent=base["Title"], fontName="Helvetica-Bold", fontSize=22,
-                                leading=26, textColor=PLUM, alignment=TA_LEFT, spaceAfter=4),
+                                leading=26, textColor=FOREST, alignment=TA_LEFT, spaceAfter=4),
         "subtitle": ParagraphStyle("CurioSubtitle", parent=base["Normal"], fontName="Helvetica", fontSize=11,
                                    leading=15, textColor=INK, spaceAfter=4),
         "meta": ParagraphStyle("CurioMeta", parent=base["Normal"], fontName="Helvetica", fontSize=9,
@@ -62,7 +66,7 @@ def _styles() -> dict[str, ParagraphStyle]:
         "cell_small": ParagraphStyle("CurioCellSmall", parent=base["Normal"], fontName="Helvetica", fontSize=7.5,
                                      leading=10, textColor=MUTED),
         "heading": ParagraphStyle("CurioHeading", parent=base["Heading2"], fontName="Helvetica-Bold", fontSize=13,
-                                  leading=16, textColor=PLUM, spaceBefore=14, spaceAfter=6),
+                                  leading=16, textColor=FOREST, spaceBefore=14, spaceAfter=6),
         "note": ParagraphStyle("CurioNote", parent=base["Normal"], fontName="Helvetica", fontSize=9,
                                leading=12.5, textColor=INK, spaceAfter=6),
     }
@@ -71,8 +75,10 @@ def _styles() -> dict[str, ParagraphStyle]:
 def _decorate_page(canvas, doc) -> None:  # pragma: no cover - drawing callback
     canvas.saveState()
     # Header
-    canvas.setFillColor(PLUM)
+    canvas.setFillColor(FOREST)
     canvas.rect(0, PAGE_HEIGHT - 12 * mm, PAGE_WIDTH, 12 * mm, stroke=0, fill=1)
+    canvas.setFillColor(GOLD_LIGHT)
+    canvas.rect(0, PAGE_HEIGHT - 12.8 * mm, PAGE_WIDTH, 0.8 * mm, stroke=0, fill=1)
     canvas.setFillColor(colors.white)
     canvas.setFont("Helvetica-Bold", 12)
     canvas.drawString(MARGIN, PAGE_HEIGHT - 8 * mm, APP_NAME)
@@ -88,6 +94,11 @@ def _decorate_page(canvas, doc) -> None:  # pragma: no cover - drawing callback
     canvas.restoreState()
 
 
+def _type_name(media_type: str, count: int) -> str:
+    meta = MEDIA_TYPES.get(media_type, MEDIA_TYPES["other"])
+    return meta["label"] if count == 1 else meta["plural"]
+
+
 def _rating_text(rating: int | None) -> str:
     return f"{rating}/5" if rating else "-"
 
@@ -99,6 +110,7 @@ def build_items_pdf(
     items: Sequence[Item],
     description: str | None = None,
     include_private: bool = True,
+    empty_message: str = "There are no items to show yet.",
 ) -> bytes:
     """Render a list of items as a styled A4 PDF and return the bytes.
 
@@ -125,8 +137,7 @@ def build_items_pdf(
 
     counts = Counter(item.media_type for item in items)
     breakdown = ", ".join(
-        f"{count} {MEDIA_TYPES.get(t, MEDIA_TYPES['other'])['plural'].lower() if count != 1 else MEDIA_TYPES.get(t, MEDIA_TYPES['other'])['label'].lower()}"
-        for t, count in counts.most_common()
+        f"{count} {_type_name(media_type, count)}" for media_type, count in counts.most_common()
     )
     meta = f"Curated by {_text(owner_name)} · {len(items)} item{'s' if len(items) != 1 else ''}"
     if breakdown:
@@ -135,7 +146,7 @@ def build_items_pdf(
     story += [Paragraph(meta, styles["meta"]), Spacer(1, 8 * mm)]
 
     if not items:
-        story.append(Paragraph("This collection doesn't contain any items yet.", styles["subtitle"]))
+        story.append(Paragraph(_text(empty_message), styles["subtitle"]))
         doc.build(story, onFirstPage=_decorate_page, onLaterPages=_decorate_page)
         return buffer.getvalue()
 
@@ -144,9 +155,9 @@ def build_items_pdf(
     for index, item in enumerate(items, start=1):
         title_markup = f"<b>{_text(item.title)}</b>"
         if item.creator:
-            title_markup += f"<br/><font size='7.5' color='#6b6780'>{_text(item.creator)}</font>"
+            title_markup += f"<br/><font size='7.5' color='{MUTED_HEX}'>{_text(item.creator)}</font>"
         if item.is_favourite:
-            title_markup += "<br/><font size='7' color='#d98d1c'><b>FAVOURITE</b></font>"
+            title_markup += f"<br/><font size='7' color='{GOLD_HEX}'><b>FAVOURITE</b></font>"
         labels = item.tag_names if include_private else item.genre_list
         rows.append(
             [
@@ -164,7 +175,7 @@ def build_items_pdf(
     table = Table(rows, colWidths=[w * usable_width for w in widths], repeatRows=1)
     style = TableStyle(
         [
-            ("BACKGROUND", (0, 0), (-1, 0), PLUM),
+            ("BACKGROUND", (0, 0), (-1, 0), FOREST),
             ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
             ("FONTSIZE", (0, 0), (-1, -1), 8.5),

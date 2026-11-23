@@ -8,7 +8,13 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.core.constants import DEFAULT_STATUS, MAX_GENRES_PER_ITEM, MAX_KEYWORDS_PER_ITEM, MAX_TAGS_PER_ITEM
+from app.core.constants import (
+    DEFAULT_STATUS,
+    MAX_GENRES_PER_ITEM,
+    MAX_KEYWORDS_PER_ITEM,
+    MAX_LABEL_LENGTH,
+    MAX_TAGS_PER_ITEM,
+)
 from app.services.text_utils import canonical_genres, clean_list, display_genre
 
 MediaType = Literal["book", "movie", "tv", "song", "album", "other"]
@@ -99,12 +105,18 @@ class ItemIn(BaseModel):
     @classmethod
     def _genres(cls, value: object) -> list[str]:
         genres = canonical_genres(value if isinstance(value, (str, list, tuple)) else None)
-        return [display_genre(g) for g in genres[:MAX_GENRES_PER_ITEM]]
+        shortened = (display_genre(g)[:MAX_LABEL_LENGTH].strip() for g in genres)
+        return list(dict.fromkeys(g for g in shortened if g))[:MAX_GENRES_PER_ITEM]
 
     @field_validator("tags", mode="before")
     @classmethod
     def _tags(cls, value: object) -> list[str]:
-        return clean_list(value if isinstance(value, (str, list, tuple)) else None, max_items=MAX_TAGS_PER_ITEM, lower=True)
+        return clean_list(
+            value if isinstance(value, (str, list, tuple)) else None,
+            max_items=MAX_TAGS_PER_ITEM,
+            max_length=MAX_LABEL_LENGTH,
+            lower=True,
+        )
 
     @field_validator("keywords", mode="before")
     @classmethod
@@ -112,7 +124,7 @@ class ItemIn(BaseModel):
         return clean_list(
             value if isinstance(value, (str, list, tuple)) else None,
             max_items=MAX_KEYWORDS_PER_ITEM,
-            max_length=40,
+            max_length=MAX_LABEL_LENGTH,
             lower=True,
         )
 

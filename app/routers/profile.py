@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.csrf import verify_csrf
-from app.core.dependencies import get_current_user, logout_user
+from app.core.dependencies import get_current_user, logout_user, refresh_session_auth
 from app.core.errors import CurioError
 from app.core.forms import domain_error, validation_errors
 from app.core.templating import flash, redirect, render
@@ -79,7 +79,8 @@ def change_password(
         return _render_profile(request, db, user, 400, password_errors=validation_errors(exc))
     except CurioError as exc:
         return _render_profile(request, db, user, 400, password_errors=domain_error(exc))
-    flash(request, "Your password has been changed.")
+    refresh_session_auth(request, user)
+    flash(request, "Your password has been changed. Any other signed-in devices have been logged out.")
     return redirect("/profile")
 
 

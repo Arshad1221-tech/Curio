@@ -6,12 +6,15 @@ variables *before* the application modules are imported.
 
 from __future__ import annotations
 
+import atexit
 import os
 import re
+import shutil
 import tempfile
 from pathlib import Path
 
 _TMP_DIR = Path(tempfile.mkdtemp(prefix="curio-tests-"))
+atexit.register(shutil.rmtree, _TMP_DIR, ignore_errors=True)
 os.environ["CURIO_DATABASE_URL"] = f"sqlite:///{(_TMP_DIR / 'test.db').as_posix()}"
 os.environ["CURIO_SECRET_KEY"] = "test-secret-key-not-for-production"
 os.environ["TMDB_API_KEY"] = ""

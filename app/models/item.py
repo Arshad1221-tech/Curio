@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.constants import DEFAULT_STATUS, MEDIA_TYPES, SQUARE_ARTWORK_TYPES, STATUSES
+from app.core.constants import DEFAULT_STATUS, MEDIA_TYPES, STATUSES
 from app.database import Base
 from app.models.associations import collection_items, item_tags
 from app.models.base import utcnow
@@ -92,10 +92,6 @@ class Item(Base):
     @property
     def status_label(self) -> str:
         return STATUSES.get(self.status, self.status)
-
-    @property
-    def has_square_artwork(self) -> bool:
-        return self.media_type in SQUARE_ARTWORK_TYPES
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"<Item id={self.id} type={self.media_type} title={self.title!r}>"

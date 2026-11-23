@@ -42,11 +42,6 @@ class ConflictError(CurioError):
     title = "Already exists"
 
 
-class PermissionDeniedError(CurioError):
-    status_code = 403
-    title = "Access denied"
-
-
 class ExternalServiceError(CurioError):
     status_code = 502
     title = "External service unavailable"
@@ -78,6 +73,7 @@ ERROR_TITLES = {
     502: "External service unavailable",
     503: "Service unavailable",
 }
+NOT_FOUND_MESSAGE = "We couldn't find the page you were looking for."
 
 
 def wants_json(request: Request) -> bool:
@@ -127,10 +123,8 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(StarletteHTTPException)
     async def handle_http_error(request: Request, exc: StarletteHTTPException) -> Response:
         message = exc.detail if isinstance(exc.detail, str) else ERROR_TITLES.get(exc.status_code, "Error")
-        if exc.status_code == 404 and not isinstance(exc.detail, str):
-            message = "We couldn't find the page you were looking for."
-        elif exc.status_code == 404 and exc.detail == "Not Found":
-            message = "We couldn't find the page you were looking for."
+        if exc.status_code == 404 and message in ("Not Found", ERROR_TITLES[404]):
+            message = NOT_FOUND_MESSAGE
         return _respond(request, exc.status_code, message)
 
     @app.exception_handler(RequestValidationError)
@@ -138,9 +132,9 @@ def register_exception_handlers(app: FastAPI) -> None:
         errors = exc.errors()
         if wants_json(request):
             return JSONResponse({"detail": jsonable_encoder(errors)}, status_code=422)
-        # A malformed path parameter (e.g. /items/abc) is effectively a missing page.
+        # A malformed or out-of-range path id (e.g. /items/abc) is effectively a missing page.
         if any(err.get("loc", [None])[0] == "path" for err in errors):
-            return _error_page(request, 404, "We couldn't find the page you were looking for.")
+            return _error_page(request, 404, NOT_FOUND_MESSAGE)
         return _error_page(request, 400, "Some of the information sent was invalid. Please check the form and try again.")
 
     @app.exception_handler(Exception)

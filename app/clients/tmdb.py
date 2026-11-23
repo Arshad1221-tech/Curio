@@ -28,7 +28,7 @@ class TMDBClient(BaseClient):
         return self.settings.tmdb_enabled
 
     # --- Low-level request -------------------------------------------------------
-    def _request(self, path: str, params: dict[str, Any] | None = None, cache: bool = True) -> dict[str, Any]:
+    def _request(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         if not self.enabled:
             raise MetadataNotConfiguredError(
                 "Movie and TV lookup needs a TMDB API key. Add TMDB_READ_ACCESS_TOKEN or TMDB_API_KEY to your .env file."
@@ -39,10 +39,8 @@ class TMDBClient(BaseClient):
             headers["Authorization"] = f"Bearer {self.settings.tmdb_read_access_token}"
         else:
             query["api_key"] = self.settings.tmdb_api_key
-        cache_key = None
-        if cache:
-            # The key never contains credentials.
-            cache_key = "tmdb:" + path + "?" + "&".join(f"{k}={v}" for k, v in sorted(query.items()) if k != "api_key")
+        # The cache key never contains credentials.
+        cache_key = "tmdb:" + path + "?" + "&".join(f"{k}={v}" for k, v in sorted(query.items()) if k != "api_key")
         return self._get_json(f"{self.BASE_URL}{path}", params=query, headers=headers, cache_key=cache_key)
 
     # --- Public API -------------------------------------------------------------

@@ -6,11 +6,13 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
+from starlette.datastructures import FormData
 
 from app.core.constants import MEDIA_TYPE_KEYS
 from app.core.csrf import verify_csrf
 from app.core.dependencies import get_current_user
 from app.core.forms import validation_errors
+from app.core.params import form_data, form_text
 from app.core.templating import flash, redirect, render, safe_next_url
 from app.database import get_db
 from app.models import User
@@ -56,14 +58,16 @@ def recommendations_page(
 
 
 @router.post("/recommendations/save", dependencies=[Depends(verify_csrf)])
-async def save_recommendation(
-    request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+def save_recommendation(
+    request: Request,
+    form: FormData = Depends(form_data),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ) -> Response:
     """Add a recommended title to the library as a wishlist item."""
-    form = await request.form()
-    values = {name: (form.get(name) if isinstance(form.get(name), str) else "") for name in SAVE_FIELDS}
+    values = {name: form_text(form, name) for name in SAVE_FIELDS}
     values["status"] = "wishlist"
-    back = safe_next_url(form.get("next") if isinstance(form.get("next"), str) else None, "/recommendations")
+    back = safe_next_url(form_text(form, "next"), "/recommendations")
     try:
         data = ItemIn(**values)
     except ValidationError as exc:

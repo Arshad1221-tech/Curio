@@ -30,6 +30,7 @@ from app.services.recommendation_engine import (
     ContentItem,
     Recommendation,
     build_profile,
+    preference_weight,
     recommend,
     starter_picks,
     top_preferences,
@@ -50,7 +51,6 @@ class RecommendationResult:
     cold_start: bool
     library_size: int
     preferences: list[tuple[str, str]] = field(default_factory=list)
-    online_requested: bool = False
     online_used: bool = False
     online_errors: list[str] = field(default_factory=list)
 
@@ -140,7 +140,7 @@ def community_content(db: Session, user: User, limit: int = 400) -> list[Content
         select(Item)
         .join(collection_items, collection_items.c.item_id == Item.id)
         .join(Collection, Collection.id == collection_items.c.collection_id)
-        .where(Collection.share_token.is_not(None), Collection.user_id != user.id, Item.user_id != user.id)
+        .where(Collection.share_token.is_not(None), Collection.user_id != user.id)
         .options(selectinload(Item.tags))
         .distinct()
         .limit(limit)
@@ -149,23 +149,26 @@ def community_content(db: Session, user: User, limit: int = 400) -> list[Content
 
 
 def _online_queries(library: list[ContentItem]) -> list[tuple[str, str]]:
-    """Pick (media_type, genre) pairs from the user's strongest preferences."""
-    profile = build_profile(library)
+    """Pick (media_type, genre) pairs from the user's strongest preferences.
+
+    Each liked item adds its preference weight to its media type and to each of
+    its genres *within that type*, so "favourite sci-fi films" drives a sci-fi
+    film search rather than a sci-fi song search.
+    """
     type_weight: dict[str, float] = defaultdict(float)
     genre_weight: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
     for item in library:
-        if item.media_type not in metadata_service.SOURCE_FOR_TYPE:
+        weight = preference_weight(item.rating, item.is_favourite)
+        if item.media_type not in metadata_service.SOURCE_FOR_TYPE or weight <= 0:
             continue
-        type_weight[item.media_type] += max(0.0, profile.get(f"type:{item.media_type}", 0.0))
+        type_weight[item.media_type] += weight
         for genre in canonical_genres(item.genres):
-            genre_weight[item.media_type][genre] += max(0.0, profile.get(f"genre:{genre}", 0.0))
+            genre_weight[item.media_type][genre] += weight
 
     queries: list[tuple[str, str]] = []
     for media_type, _ in sorted(type_weight.items(), key=lambda pair: -pair[1])[:MAX_ONLINE_TYPES]:
-        genres = sorted(genre_weight[media_type].items(), key=lambda pair: -pair[1])
-        for genre, weight in genres[:GENRES_PER_TYPE]:
-            if weight > 0:
-                queries.append((media_type, display_genre(genre)))
+        genres = sorted(genre_weight[media_type].items(), key=lambda pair: (-pair[1], pair[0]))
+        queries.extend((media_type, display_genre(genre)) for genre, _ in genres[:GENRES_PER_TYPE])
     return queries
 
 
@@ -218,8 +221,7 @@ def get_recommendations(
         recommendations=recommendations,
         cold_start=cold_start,
         library_size=len(library),
-        preferences=top_preferences(profile),
-        online_requested=include_online,
+        preferences=top_preferences(profile, library),
         online_used=online_used,
         online_errors=online_errors,
     )

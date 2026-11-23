@@ -59,6 +59,15 @@ def needs_rehash(stored_hash: str, iterations: int = DEFAULT_ITERATIONS) -> bool
         return True
 
 
+def session_fingerprint(password_hash: str) -> str:
+    """Short digest of the stored hash, kept in the session.
+
+    When the password changes the fingerprint changes too, so every other
+    session that was signed in with the old password stops being accepted.
+    """
+    return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:24]
+
+
 @lru_cache(maxsize=1)
 def dummy_hash() -> str:
     """Hash used to equalise login timing when a username does not exist."""

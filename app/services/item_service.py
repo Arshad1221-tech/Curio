@@ -13,7 +13,9 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.constants import ITEMS_PER_PAGE, MAX_KEYWORDS_PER_ITEM, MEDIA_TYPE_KEYS, SORT_OPTIONS, STATUS_KEYS
 from app.core.errors import NotFoundError
+from app.core.params import parse_int
 from app.models import Collection, Item, Tag, User, item_tags
+from app.models.base import utcnow
 from app.schemas.item import ItemIn
 from app.services.text_utils import extract_keywords, merge_unique, to_csv
 
@@ -56,10 +58,8 @@ class ItemFilters:
         page: str = "",
         collection_id: int | None = None,
         per_page: int = ITEMS_PER_PAGE,
-    ) -> "ItemFilters":
+    ) -> ItemFilters:
         """Build filters from raw query parameters, discarding invalid values."""
-        min_rating = int(rating) if rating.strip().isdigit() and 1 <= int(rating) <= 5 else None
-        page_number = int(page) if page.strip().isdigit() and int(page) > 0 else 1
         return cls(
             q=q.strip()[:100],
             media_type=media_type if media_type in MEDIA_TYPE_KEYS else "",
@@ -67,10 +67,10 @@ class ItemFilters:
             genre=genre.strip()[:60],
             status=status if status in STATUS_KEYS else "",
             favourites_only=favourites.strip().lower() in {"1", "true", "on", "yes"},
-            min_rating=min_rating,
+            min_rating=parse_int(rating, minimum=1, maximum=5),
             collection_id=collection_id,
             sort=sort if sort in SORT_OPTIONS else "recent",
-            page=page_number,
+            page=parse_int(page) or 1,
             per_page=per_page,
         )
 
@@ -201,11 +201,22 @@ def prune_unused_tags(db: Session, user: User) -> None:
 
 
 def owned_collections(db: Session, user: User, collection_ids: Iterable[int]) -> list[Collection]:
-    ids = list({int(cid) for cid in collection_ids})
+    ids = list(set(collection_ids))
     if not ids:
         return []
     stmt = select(Collection).where(Collection.user_id == user.id, Collection.id.in_(ids))
     return list(db.scalars(stmt).all())
+
+
+def _assign_collections(db: Session, user: User, item: Item, collection_ids: Iterable[int]) -> None:
+    """Set an item's collections and bump ``updated_at`` on every collection that changed."""
+    new_collections = owned_collections(db, user, collection_ids)
+    changed = {c.id for c in item.collections} ^ {c.id for c in new_collections}
+    now = utcnow()
+    for collection in [*item.collections, *new_collections]:
+        if collection.id in changed:
+            collection.updated_at = now
+    item.collections = new_collections
 
 
 def _apply_data(db: Session, user: User, item: Item, data: ItemIn) -> None:
@@ -232,7 +243,7 @@ def _apply_data(db: Session, user: User, item: Item, data: ItemIn) -> None:
 def create_item(db: Session, user: User, data: ItemIn, collection_ids: Iterable[int] = ()) -> Item:
     item = Item(user_id=user.id)
     _apply_data(db, user, item, data)
-    item.collections = owned_collections(db, user, collection_ids)
+    _assign_collections(db, user, item, collection_ids)
     db.add(item)
     db.commit()
     db.refresh(item)
@@ -245,7 +256,7 @@ def update_item(
     item = get_item(db, user, item_id)
     _apply_data(db, user, item, data)
     if collection_ids is not None:
-        item.collections = owned_collections(db, user, collection_ids)
+        _assign_collections(db, user, item, collection_ids)
     db.commit()
     prune_unused_tags(db, user)
     db.refresh(item)
@@ -270,7 +281,7 @@ def toggle_favourite(db: Session, user: User, item_id: int) -> Item:
 
 def set_item_collections(db: Session, user: User, item_id: int, collection_ids: Iterable[int]) -> Item:
     item = get_item(db, user, item_id)
-    item.collections = owned_collections(db, user, collection_ids)
+    _assign_collections(db, user, item, collection_ids)
     db.commit()
     db.refresh(item)
     return item
