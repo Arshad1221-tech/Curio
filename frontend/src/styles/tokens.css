@@ -1,0 +1,124 @@
+/* ==========================================================================
+   Curio design tokens — Navy · Sand · Tangerine
+   Colours sampled from the design/ references, then adjusted for contrast:
+   - primary buttons use navy text on tangerine (7.9:1) instead of white (2.4:1)
+   - accent text is #ffa24a on navy (9.4:1) and #b9520a on sand (4.8:1)
+   ========================================================================== */
+
+:root {
+  /* Brand ramps */
+  --navy-950: #070b16;
+  --navy-900: #0b1120;
+  --navy-850: #0f1628;
+  --navy-800: #131c31;
+  --navy-750: #18233b;
+  --navy-700: #1e2a45;
+  --navy-600: #2a3858;
+  --navy-500: #3c4a66;
+
+  --sand-50: #fffdfa;
+  --sand-100: #fbf5ef;
+  --sand-200: #f7efe7;
+  --sand-300: #f1e3d5;
+  --sand-400: #e7d2bd;
+
+  --tangerine-200: #ffd6a8;
+  --tangerine-300: #ffb766;
+  --tangerine-400: #ffa24a;
+  --tangerine-500: #f68e29;
+  --tangerine-600: #ea6f0e;
+  --tangerine-700: #b9520a;
+
+  /* Media type accents (icons/badges only, never body text) */
+  --type-book: #f68e29;
+  --type-movie: #ff7a59;
+  --type-tv: #5b9bff;
+  --type-song: #f5b83d;
+  --type-album: #c58bff;
+  --type-other: #4cc9a6;
+
+  /* Shape & type */
+  --radius-xs: 8px;
+  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --font: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sidebar-w: 244px;
+  --topbar-h: 72px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --t-fast: 140ms var(--ease);
+  --t: 220ms var(--ease);
+
+  --button-text: var(--navy-900);
+  --accent: var(--tangerine-500);
+  --accent-hover: var(--tangerine-400);
+  --accent-gradient: linear-gradient(135deg, #ffad57 0%, #f68e29 55%, #ef7a17 100%);
+}
+
+/* ---------------------------- Dark (navy) ---------------------------- */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: var(--navy-900);
+  --bg-sidebar: var(--navy-850);
+  --surface: var(--navy-800);
+  --surface-2: var(--navy-750);
+  --surface-3: var(--navy-700);
+  --surface-glass: rgba(19, 28, 49, 0.72);
+  --border: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text: #f4f1ec;
+  --text-2: #c9cfdb;
+  --muted: #97a0b4;
+  --accent-text: var(--tangerine-400);
+  --accent-soft: rgba(246, 142, 41, 0.16);
+  --accent-soft-2: rgba(246, 142, 41, 0.28);
+  --nav-active-bg: linear-gradient(90deg, rgba(246, 142, 41, 0.3), rgba(246, 142, 41, 0.12));
+  --nav-active-text: #ffffff;
+  --highlight-card: linear-gradient(135deg, rgba(246, 142, 41, 0.22), rgba(246, 142, 41, 0.06));
+  --skeleton: linear-gradient(90deg, #162038 0%, #1e2a45 50%, #162038 100%);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.5);
+  --focus: 0 0 0 3px rgba(255, 162, 74, 0.55);
+  --danger: #ff7b72;
+  --danger-soft: rgba(255, 123, 114, 0.14);
+  --success: #5ad19a;
+  --success-soft: rgba(90, 209, 154, 0.14);
+  --overlay: rgba(4, 8, 18, 0.66);
+  --hero-overlay: linear-gradient(90deg, rgba(11, 17, 32, 0.96) 0%, rgba(11, 17, 32, 0.78) 45%, rgba(11, 17, 32, 0.2) 100%);
+}
+
+/* ---------------------------- Light (sand) ---------------------------- */
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: var(--sand-200);
+  --bg-sidebar: var(--sand-100);
+  --surface: var(--sand-50);
+  --surface-2: #f8efe6;
+  --surface-3: var(--sand-300);
+  --surface-glass: rgba(255, 253, 250, 0.78);
+  --border: rgba(84, 52, 20, 0.1);
+  --border-strong: rgba(84, 52, 20, 0.18);
+  --text: #14213d;
+  --text-2: #3c4a66;
+  --muted: #5f687d;
+  --accent-text: var(--tangerine-700);
+  --accent-soft: rgba(246, 142, 41, 0.14);
+  --accent-soft-2: rgba(246, 142, 41, 0.26);
+  --nav-active-bg: linear-gradient(90deg, #fdd3a2, #fde4c6);
+  --nav-active-text: #14213d;
+  --highlight-card: linear-gradient(135deg, #fff1df, #fff8ef);
+  --skeleton: linear-gradient(90deg, #f1e6da 0%, #f8f0e8 50%, #f1e6da 100%);
+  --shadow-sm: 0 1px 2px rgba(84, 52, 20, 0.06);
+  --shadow: 0 10px 28px rgba(120, 76, 32, 0.1);
+  --shadow-lg: 0 24px 60px rgba(120, 76, 32, 0.18);
+  --focus: 0 0 0 3px rgba(234, 111, 14, 0.45);
+  --danger: #c2372b;
+  --danger-soft: rgba(194, 55, 43, 0.1);
+  --success: #1d7a4d;
+  --success-soft: rgba(29, 122, 77, 0.1);
+  --overlay: rgba(20, 33, 61, 0.45);
+  --hero-overlay: linear-gradient(90deg, rgba(255, 249, 242, 0.97) 0%, rgba(255, 249, 242, 0.85) 45%, rgba(255, 249, 242, 0.15) 100%);
+}
