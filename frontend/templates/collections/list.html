@@ -71,8 +71,10 @@
         <div>
           <label class="form-label" for="name">Name</label>
           <input class="form-control{{ ui.invalid(errors, 'name') }}" id="name" name="name" type="text" maxlength="100" required
-                 value="{{ values.name or '' }}" placeholder="e.g. Cosy winter reads">
+                 value="{{ values.name or '' }}" placeholder="e.g. Cosy winter reads" aria-describedby="name-duplicate"
+                 data-unique-name="#name-duplicate" data-taken-names='{{ taken_names|tojson }}'>
           {{ ui.field_error(errors, 'name') }}
+          <div class="invalid-feedback" id="name-duplicate" aria-live="polite"></div>
         </div>
         <div>
           <label class="form-label" for="description">Description <span class="optional">(optional)</span></label>

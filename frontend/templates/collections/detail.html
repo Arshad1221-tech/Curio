@@ -165,8 +165,11 @@
         {{ ui.form_errors(errors) }}
         <div>
           <label class="form-label" for="edit-name">Name</label>
-          <input class="form-control{{ ui.invalid(errors, 'name') }}" id="edit-name" name="name" type="text" maxlength="100" required value="{{ values.name }}">
+          <input class="form-control{{ ui.invalid(errors, 'name') }}" id="edit-name" name="name" type="text" maxlength="100" required value="{{ values.name }}"
+                 aria-describedby="edit-name-duplicate" data-unique-name="#edit-name-duplicate"
+                 data-taken-names-url="/api/collections" data-current-name="{{ collection.name }}">
           {{ ui.field_error(errors, 'name') }}
+          <div class="invalid-feedback" id="edit-name-duplicate" aria-live="polite"></div>
         </div>
         <div>
           <label class="form-label" for="edit-description">Description</label>

@@ -28,6 +28,7 @@ class Item(Base):
     __table_args__ = (
         CheckConstraint("rating IS NULL OR (rating >= 1 AND rating <= 5)", name="ck_items_rating_range"),
         Index("ix_items_user_media_type", "user_id", "media_type"),
+        Index("ix_items_user_created", "user_id", "created_at"),  # "recently added" lists
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

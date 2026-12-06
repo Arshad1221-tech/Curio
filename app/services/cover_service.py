@@ -61,6 +61,17 @@ def _best_match(
     return best[1] if best else None
 
 
+def _cache_key(media_type: str, title: str, creator: str | None, year: int | None) -> str:
+    return f"{media_type}|{_norm(title)}|{_norm(creator)}|{year or ''}"
+
+
+def known_cover(media_type: str, title: str, creator: str | None = None, year: int | None = None) -> str | None:
+    """A cover already found for this title, from memory only (never calls a provider)."""
+    if not get_settings().auto_covers:
+        return None
+    return _cache.get(_cache_key(media_type, title, creator, year)) or None
+
+
 def find_cover(media_type: str, title: str, creator: str | None = None, year: int | None = None) -> str | None:
     """Return a cover URL for a title, or ``None`` when no confident match exists."""
     if not get_settings().auto_covers or media_type not in metadata_service.SOURCE_FOR_TYPE or not _norm(title):
@@ -68,7 +79,7 @@ def find_cover(media_type: str, title: str, creator: str | None = None, year: in
     if media_type in ("movie", "tv") and not metadata_service.lookup_availability()[media_type]:
         return None  # TMDB is not configured
 
-    key = f"{media_type}|{_norm(title)}|{_norm(creator)}|{year or ''}"
+    key = _cache_key(media_type, title, creator, year)
     cached = _cache.get(key)
     if cached is not None:
         return cached or None

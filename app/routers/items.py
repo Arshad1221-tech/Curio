@@ -18,7 +18,7 @@ from app.core.forms import validation_errors
 from app.core.params import EntityId, form_data, form_text, parse_id_list, parse_int
 from app.core.templating import flash, redirect, render
 from app.database import get_db
-from app.models import Item, User
+from app.models import Collection, Item, User
 from app.schemas.item import FavouriteOut, ItemIn, ItemOut
 from app.schemas.metadata import CoverOut
 from app.services import collection_service, cover_service, item_service, metadata_service
@@ -77,6 +77,7 @@ def _render_form(
     errors: dict[str, str] | None = None,
     item: Item | None = None,
     status_code: int = 200,
+    collections: list[Collection] | None = None,
 ) -> Response:
     context = {
         "active": "items",
@@ -84,7 +85,7 @@ def _render_form(
         "errors": errors or {},
         "item": item,
         "editing": item is not None,
-        "collections": collection_service.list_collections(db, user),
+        "collections": collections if collections is not None else collection_service.collection_overview(db, user),
         "selected_collections": set(selected_collections),
         "known_tags": [name for name, _ in item_service.tag_counts(db, user)],
         "lookup_unavailable": [t for t, ok in metadata_service.lookup_availability().items() if not ok],
@@ -112,16 +113,16 @@ def library(
         q=q, media_type=media_type, tag=tag, genre=genre, status=status,
         favourites=favourites, rating=rating, sort=sort, page=page,
     )
-    counts = item_service.type_counts(db, user)
+    counts, genres = item_service.library_facets(db, user)
     context = {
         "active": "items",
         "filters": filters,
         "query": filters.as_query(),
-        "result": item_service.list_items(db, user, filters),
+        "result": item_service.list_items(db, user, filters, with_tags=False),
         "type_counts": counts,
         "library_total": sum(counts.values()),
         "tags": item_service.tag_counts(db, user),
-        "genres": item_service.genre_counts(db, user),
+        "genres": genres,
     }
     return render(request, "items/list.html", context)
 
@@ -169,12 +170,15 @@ def create_item(
 def item_detail(
     request: Request, item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
-    item = item_service.get_item(db, user, item_id)
+    item = item_service.get_item_with_tags(db, user, item_id)
+    collections = collection_service.collection_overview(db, user, member_of=item.id)
+    member_of = [c for c in collections if c.has_item]
     context = {
         "active": "items",
         "item": item,
-        "collections": collection_service.list_collections(db, user),
-        "member_ids": {c.id for c in item.collections},
+        "collections": collections,
+        "item_collections": member_of,
+        "member_ids": {c.id for c in member_of},
     }
     return render(request, "items/detail.html", context)
 
@@ -183,10 +187,11 @@ def item_detail(
 def edit_item_page(
     request: Request, item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
-    item = item_service.get_item(db, user, item_id)
+    item = item_service.get_item_with_tags(db, user, item_id)
+    collections = collection_service.collection_overview(db, user, member_of=item.id)
     return _render_form(
-        request, db, user, values=_values_from_item(item),
-        selected_collections=[c.id for c in item.collections], item=item,
+        request, db, user, values=_values_from_item(item), item=item, collections=collections,
+        selected_collections=[c.id for c in collections if c.has_item],
     )
 
 

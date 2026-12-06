@@ -25,9 +25,12 @@ api_router = APIRouter(prefix="/api/collections", tags=["collections"])
 
 
 def _render_list(request: Request, db: Session, user: User, status_code: int = 200, **extra) -> Response:
+    collections = collection_service.list_collections(db, user)
     context = {
         "active": "collections",
-        "collections": collection_service.list_collections(db, user),
+        "collections": collections,
+        # Lets the create form warn about a duplicate name before it is sent.
+        "taken_names": [c.name for c in collections],
         "values": {},
         "errors": {},
         "open_create": False,
@@ -49,12 +52,13 @@ def _render_detail(
     **extra,
 ) -> Response:
     filters = ItemFilters.from_params(media_type=media_type, sort=sort or "title", page=page, collection_id=collection.id)
+    result = item_service.list_items(db, user, filters, with_tags=False)
     context = {
         "active": "collections",
         "collection": collection,
         "filters": filters,
         "query": filters.as_query(),
-        "result": item_service.list_items(db, user, filters),
+        "result": result,
         "available_items": collection_service.items_not_in_collection(db, user, collection),
         "values": {"name": collection.name, "description": collection.description or ""},
         "errors": {},
@@ -101,7 +105,8 @@ def collection_detail(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
-    collection = collection_service.get_collection(db, user, collection_id)
+    # The header shows the item count and a cover mosaic; both come with the collection in one query.
+    collection = collection_service.get_collection_summary(db, user, collection_id)
     return _render_detail(request, db, user, collection, media_type=media_type, sort=sort, page=page)
 
 
@@ -114,7 +119,7 @@ def edit_collection(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
-    collection = collection_service.get_collection(db, user, collection_id)
+    collection = collection_service.get_collection_summary(db, user, collection_id)
     values = {"name": name, "description": description}
     try:
         collection = collection_service.update_collection(
@@ -147,11 +152,9 @@ def add_items_to_collection(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
-    added = collection_service.add_items(db, user, collection_id, parse_id_list(form.getlist("item_ids")))
-    if added:
-        flash(request, f"Added {added} item{'s' if added != 1 else ''} to the collection.")
-    else:
-        flash(request, "No new items were selected.", "info")
+    result = collection_service.add_items(db, user, collection_id, parse_id_list(form.getlist("item_ids")))
+    message, category = result.message(collection_service.get_collection(db, user, collection_id).name)
+    flash(request, message, category)
     return redirect(f"/collections/{collection_id}")
 
 

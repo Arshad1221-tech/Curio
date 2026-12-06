@@ -97,9 +97,12 @@ def delete_account(db: Session, user: User, password: str) -> None:
 
 
 def account_summary(db: Session, user: User) -> AccountSummary:
-    item_count = db.scalar(select(func.count(Item.id)).where(Item.user_id == user.id)) or 0
-    favourite_count = (
-        db.scalar(select(func.count(Item.id)).where(Item.user_id == user.id, Item.is_favourite.is_(True))) or 0
-    )
-    collection_count = db.scalar(select(func.count(Collection.id)).where(Collection.user_id == user.id)) or 0
+    """Item, favourite and collection counts in one query."""
+    item_count, favourite_count, collection_count = db.execute(
+        select(
+            select(func.count(Item.id)).where(Item.user_id == user.id).scalar_subquery(),
+            select(func.count(Item.id)).where(Item.user_id == user.id, Item.is_favourite.is_(True)).scalar_subquery(),
+            select(func.count(Collection.id)).where(Collection.user_id == user.id).scalar_subquery(),
+        )
+    ).one()
     return AccountSummary(item_count=item_count, collection_count=collection_count, favourite_count=favourite_count)

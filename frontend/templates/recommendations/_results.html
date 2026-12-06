@@ -1,0 +1,77 @@
+{# The results part of the Recommendations page. Rendered inside the page, and on its own by
+   /recommendations/results when online suggestions arrive in the background.
+   Expects: result, selected_type, next_url, online_merged. #}
+{% import "partials/_macros.html" as ui with context %}
+{% if online_merged and not result.online_errors %}
+{% set online_count = result.recommendations|selectattr("item.origin", "equalto", "online")|list|length %}
+{# Read by curio.js after a background update and shown as a toast. #}
+<span hidden data-fragment-message="{{ ('Added ' ~ online_count ~ ' online suggestion' ~ ('s' if online_count != 1 else '')) if online_count else 'No new online matches this time. Your other suggestions are unchanged.' }}" data-variant="{{ 'success' if online_count else 'info' }}"></span>
+{% endif %}
+{% if result.online_errors %}
+<div class="notice" role="alert">
+  <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+  <div>Some online suggestions couldn’t be loaded: {{ result.online_errors|join(' ') }} Showing catalogue and community picks instead.</div>
+</div>
+{% endif %}
+
+{% if result.recommendations %}
+  {% set featured = result.recommendations[0] if not result.cold_start else None %}
+  {% if featured %}
+  {% set c = featured.item %}
+  <section class="rec-feature rec-card" aria-labelledby="featured-title">
+    <div class="item-card-art">
+      {{ ui.cover(c, lookup='search') }}
+    </div>
+    <div class="min-w-0">
+      <p class="eyebrow"><i class="bi bi-trophy" aria-hidden="true"></i>Top match{% if featured.match_percent %} · {{ featured.match_percent }}%{% endif %}</p>
+      {{ ui.type_label(c.media_type) }}
+      <h2 class="rec-feature-title" id="featured-title">{{ c.title }}</h2>
+      <p class="text-muted mb-2">{{ c.creator or '' }}{% if c.creator and c.release_year %} · {% endif %}{{ c.release_year or '' }}</p>
+      {% if c.description %}<p class="clamp-3 mb-0">{{ c.description }}</p>{% endif %}
+      {% if featured.reasons %}
+      <ul class="rec-reasons" aria-label="Why it was suggested">
+        {% for reason in featured.reasons %}<li><i class="bi bi-stars" aria-hidden="true"></i><span>{{ reason }}</span></li>{% endfor %}
+      </ul>
+      {% endif %}
+      <div class="rec-feature-actions">
+        <form method="post" action="/recommendations/save" data-ajax-save>
+          {{ ui.csrf_field() }}
+          <input type="hidden" name="next" value="{{ next_url }}">
+          <input type="hidden" name="media_type" value="{{ c.media_type }}">
+          <input type="hidden" name="title" value="{{ c.title }}">
+          <input type="hidden" name="creator" value="{{ c.creator or '' }}">
+          <input type="hidden" name="release_year" value="{{ c.release_year or '' }}">
+          <input type="hidden" name="description" value="{{ c.description or '' }}">
+          <input type="hidden" name="genres" value="{{ c.genres|join(',') }}">
+          <input type="hidden" name="keywords" value="{{ c.keywords|join(',') }}">
+          <input type="hidden" name="image_url" value="{{ c.image_url or '' }}">
+          <input type="hidden" name="external_source" value="{{ c.source if c.source in EXTERNAL_SOURCES else 'manual' }}">
+          <input type="hidden" name="external_id" value="{{ c.external_id or '' }}">
+          <input type="hidden" name="external_url" value="{{ c.external_url or '' }}">
+          <button class="btn btn-primary rec-save-btn" type="submit"><i class="bi bi-bookmark-plus" aria-hidden="true"></i><span>Add to wishlist</span></button>
+        </form>
+        {% if c.external_url %}<a class="btn btn-secondary" href="{{ c.external_url }}" target="_blank" rel="noopener noreferrer">View details<i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>{% endif %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <section aria-labelledby="more-heading">
+    <div class="section-head">
+      <h2 class="section-title" id="more-heading">{{ 'Starter picks' if result.cold_start else 'More for you' }}</h2>
+    </div>
+    <div class="rec-grid">
+      {% for rec in result.recommendations[(1 if featured else 0):] %}{% include "partials/_recommendation_card.html" %}{% endfor %}
+    </div>
+  </section>
+{% else %}
+  {% if selected_type %}
+  {{ ui.empty_state("bi-compass", "No " ~ media_meta(selected_type).plural|lower ~ " to suggest yet",
+     "Save and rate a few " ~ media_meta(selected_type).plural|lower ~ " — or switch on online suggestions — to see matches here.",
+     "/items/new?type=" ~ selected_type, "Add " ~ media_meta(selected_type).label|lower, "/recommendations", "Show everything") }}
+  {% else %}
+  {{ ui.empty_state("bi-compass", "No new suggestions right now",
+     "You already own most of what matches your taste in the catalogue. Switch on online suggestions to search further, or add and rate more items.",
+     "/items/new", "Add an item", "/discover", "Browse Discover") }}
+  {% endif %}
+{% endif %}

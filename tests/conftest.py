@@ -38,8 +38,11 @@ def extract_csrf(html: str) -> str:
 
 @pytest.fixture()
 def client():
+    from app.services import recommendation_service
+
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
+    recommendation_service.reset_caches()  # ids restart with every fresh database
     with TestClient(app) as test_client:
         yield test_client
 

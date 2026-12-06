@@ -15,7 +15,7 @@ from app.core.csrf import verify_csrf
 from app.core.dependencies import get_current_user
 from app.core.forms import validation_errors
 from app.core.params import form_data, form_text
-from app.core.templating import flash, redirect, render, safe_next_url
+from app.core.templating import flash, query_string, redirect, render, safe_next_url
 from app.database import get_db
 from app.models import User
 from app.schemas.item import ItemIn
@@ -36,28 +36,71 @@ def _truthy(value: str) -> bool:
     return value.strip().lower() in {"1", "true", "on", "yes"}
 
 
+def _results_context(
+    db: Session, user: User, selected_type: str, include_online: bool
+) -> dict[str, object]:
+    """What the results part of the Recommendations page needs (full page and background update)."""
+    result = recommendation_service.get_recommendations(
+        db, user, media_type=selected_type or None, include_online=include_online
+    )
+    result.recommendations = recommendation_service.with_known_covers(result.recommendations)
+    query = {"type": selected_type, "online": "1" if include_online else ""}
+    return {
+        "result": result,
+        "selected_type": selected_type,
+        "online": include_online,
+        "online_merged": include_online,  # the results include online suggestions
+        "query": query,
+        # Saving a suggestion returns to the page, not to the background request's URL.
+        "next_url": "/recommendations" + query_string(query),
+    }
+
+
 @router.get("/recommendations")
 def recommendations_page(
+    request: Request,
+    media_type: str = Query("", alias="type"),
+    online: str = "",
+    wait: str = "",
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Response:
+    """Personal recommendations.
+
+    Online suggestions mean waiting for TMDB, Google Books and iTunes, so by
+    default the page is sent straight away with the catalogue and community
+    matches, and the browser then fetches ``/recommendations/results`` with the
+    online ones merged in. ``wait=1`` (the link offered when JavaScript is off)
+    renders everything in one go instead.
+    """
+    selected_type = media_type if media_type in MEDIA_TYPE_KEYS else ""
+    wants_online = _truthy(online)
+    in_background = wants_online and not _truthy(wait)
+    context = _results_context(db, user, selected_type, include_online=wants_online and not in_background)
+    statuses = metadata_service.source_statuses()
+    context.update(
+        active="recommendations",
+        online=wants_online,
+        online_pending=in_background and context["result"].library_size > 0,
+        query={"type": selected_type, "online": "1" if wants_online else ""},
+        tmdb_enabled=any(s.key == "tmdb" and s.enabled for s in statuses),
+    )
+    context["next_url"] = "/recommendations" + query_string(context["query"])
+    return render(request, "recommendations/index.html", context)
+
+
+@router.get("/recommendations/results")
+def recommendations_results(
     request: Request,
     media_type: str = Query("", alias="type"),
     online: str = "",
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
+    """Just the results part of the Recommendations page (fetched in the background)."""
     selected_type = media_type if media_type in MEDIA_TYPE_KEYS else ""
-    result = recommendation_service.get_recommendations(
-        db, user, media_type=selected_type or None, include_online=_truthy(online)
-    )
-    statuses = metadata_service.source_statuses()
-    context = {
-        "active": "recommendations",
-        "result": result,
-        "selected_type": selected_type,
-        "online": _truthy(online),
-        "tmdb_enabled": any(s.key == "tmdb" and s.enabled for s in statuses),
-        "query": {"type": selected_type, "online": "1" if _truthy(online) else ""},
-    }
-    return render(request, "recommendations/index.html", context)
+    context = _results_context(db, user, selected_type, include_online=_truthy(online))
+    return render(request, "recommendations/_results.html", context, fragment=True)
 
 
 DISCOVER_TYPES = ("book", "movie", "tv", "song", "album")
@@ -84,7 +127,8 @@ def discover_page(
 ) -> Response:
     """Browse popular picks, media types and genres, and search the online providers."""
     personal = recommendation_service.get_recommendations(db, user, limit=48)
-    picks = recommendation_service.popular_picks(db, user, limit=12)
+    personal.recommendations = recommendation_service.with_known_covers(personal.recommendations)
+    picks = recommendation_service.with_known_covers(recommendation_service.popular_picks(db, user, limit=12))
     pool = _unique([*personal.recommendations, *picks])
 
     genre_counts = Counter(name for rec in pool for name in rec.item.genres)

@@ -2,19 +2,23 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
-from app.core.constants import MEDIA_TYPES, STATUS_KEYS, STATUSES
-from app.models import Collection, Item, Tag, User
+from app.core.constants import MEDIA_TYPE_KEYS, MEDIA_TYPES, STATUS_KEYS, STATUSES
+from app.models import Collection, Item, Tag, User, item_tags
 from app.models.base import utcnow
-from app.services import collection_service, item_service
+from app.services import collection_service
 from app.services.chart_utils import axis_ticks, percentages, share_of
 
 ACTIVITY_MONTHS = 6
+RECENT_LIMIT = 12
+IN_PROGRESS_LIMIT = 6
+TOP_RATED_LIMIT = 5
 
 
 @dataclass(frozen=True)
@@ -58,8 +62,10 @@ class DashboardStats:
     activity: list[MonthBucket]
     activity_ticks: list[int]
     collections_overview: list[tuple[Collection, int]] = field(default_factory=list)
-    recent_items: list[Item] = field(default_factory=list)
+    recent_items: list[Item] = field(default_factory=list)  # 5 newest (JSON API)
     top_rated: list[Item] = field(default_factory=list)
+    recent_list: list[Item] = field(default_factory=list)  # 12 newest ("Recently added" row)
+    in_progress: list[Item] = field(default_factory=list)  # 6 newest in progress ("Continue")
 
     @property
     def favourite_share(self) -> int:
@@ -90,10 +96,6 @@ class DashboardStats:
         return self.activity_ticks[-1] or 1
 
 
-def _count(db: Session, stmt) -> int:
-    return db.scalar(stmt) or 0
-
-
 def _segments(labels: dict[str, str], counts: dict[str, int]) -> list[Segment]:
     """Every part in a fixed order (so each part keeps its colour), zeros included."""
     keys = list(labels)
@@ -116,12 +118,8 @@ def _month_keys(now: datetime, months: int) -> list[tuple[int, int]]:
     return list(reversed(keys))
 
 
-def _monthly_activity(db: Session, user: User, now: datetime) -> list[MonthBucket]:
+def _activity(created: list[datetime], now: datetime) -> list[MonthBucket]:
     months = _month_keys(now, ACTIVITY_MONTHS)
-    first_year, first_month = months[0]
-    created = db.scalars(
-        select(Item.created_at).where(Item.user_id == user.id, Item.created_at >= datetime(first_year, first_month, 1))
-    ).all()
     counts: dict[tuple[int, int], int] = {key: 0 for key in months}
     for timestamp in created:
         key = (timestamp.year, timestamp.month)
@@ -142,57 +140,89 @@ def _monthly_activity(db: Session, user: User, now: datetime) -> list[MonthBucke
     return buckets
 
 
+def _tag_counts(db: Session, user: User) -> list[tuple[str, int]]:
+    """Every tag of the user with its number of items (unused tags included, with 0)."""
+    stmt = (
+        select(Tag.name, func.count(item_tags.c.item_id))
+        .outerjoin(item_tags, item_tags.c.tag_id == Tag.id)
+        .where(Tag.user_id == user.id)
+        .group_by(Tag.id, Tag.name)
+    )
+    return sorted(db.execute(stmt).all(), key=lambda pair: (-pair[1], pair[0]))
+
+
 def get_dashboard_stats(db: Session, user: User) -> DashboardStats:
-    owned = Item.user_id == user.id
+    """Everything the overview shows, in four queries.
+
+    One query reads a few small columns of every item and the counts, shares,
+    rating spread, activity and genres are worked out from it; a second loads the
+    items the page shows (recent, in progress, top rated); then collections and
+    tags with their counts.
+    """
     now = utcnow()
-
-    average = db.scalar(select(func.avg(Item.rating)).where(owned, Item.rating.is_not(None)))
-    rating_rows = db.execute(
-        select(Item.rating, func.count(Item.id)).where(owned, Item.rating.is_not(None)).group_by(Item.rating)
+    rows = db.execute(
+        select(
+            Item.id, Item.media_type, Item.status, Item.rating, Item.is_favourite,
+            Item.created_at, Item.updated_at, Item.genres,
+        ).where(Item.user_id == user.id)
     ).all()
-    status_rows = db.execute(select(Item.status, func.count(Item.id)).where(owned).group_by(Item.status)).all()
 
-    rating_distribution = {star: 0 for star in range(5, 0, -1)}
-    rating_distribution.update({int(r): c for r, c in rating_rows if r})
+    type_counts = {key: 0 for key in MEDIA_TYPE_KEYS}
     status_counts = {key: 0 for key in STATUS_KEYS}
-    status_counts.update({s: c for s, c in status_rows})
+    rating_distribution = {star: 0 for star in range(5, 0, -1)}
+    genres: Counter[str] = Counter()
+    favourites = added_last_30_days = rating_total = 0
+    month_cutoff = now - timedelta(days=30)
+    for row in rows:
+        type_counts[row.media_type] = type_counts.get(row.media_type, 0) + 1
+        status_counts[row.status] = status_counts.get(row.status, 0) + 1
+        if row.rating:
+            rating_distribution[row.rating] = rating_distribution.get(row.rating, 0) + 1
+            rating_total += row.rating
+        favourites += bool(row.is_favourite)
+        added_last_30_days += row.created_at >= month_cutoff
+        genres.update(g.strip() for g in (row.genres or "").split(",") if g.strip())
 
-    recent = db.scalars(
-        select(Item).where(owned).options(selectinload(Item.tags)).order_by(Item.created_at.desc(), Item.id.desc()).limit(5)
-    ).all()
-    top_rated = db.scalars(
-        select(Item)
-        .where(owned, Item.rating.is_not(None))
-        .order_by(Item.rating.desc(), Item.is_favourite.desc(), Item.updated_at.desc())
-        .limit(5)
-    ).all()
+    newest_first = sorted(rows, key=lambda r: (r.created_at, r.id), reverse=True)
+    recent_ids = [r.id for r in newest_first[:RECENT_LIMIT]]
+    in_progress_ids = [r.id for r in newest_first if r.status == "in_progress"][:IN_PROGRESS_LIMIT]
+    top_rated_ids = [
+        r.id for r in sorted(
+            (r for r in rows if r.rating), key=lambda r: (r.rating, r.is_favourite, r.updated_at), reverse=True
+        )[:TOP_RATED_LIMIT]
+    ]
+    wanted = set(recent_ids) | set(in_progress_ids) | set(top_rated_ids)
+    by_id = {item.id: item for item in db.scalars(select(Item).where(Item.id.in_(wanted)))} if wanted else {}
 
-    activity = _monthly_activity(db, user, now)
-    type_counts = item_service.type_counts(db, user)
+    rated = sum(rating_distribution.values())
+    activity = _activity([r.created_at for r in rows], now)
+    collections = collection_service.collection_sizes(db, user, limit=None)
+    tags = _tag_counts(db, user)
     status_rows = _segments(STATUSES, status_counts)
     return DashboardStats(
-        total_items=sum(type_counts.values()),
+        total_items=len(rows),
         type_counts=type_counts,
         type_segments=_non_empty(_segments({k: v["plural"] for k, v in MEDIA_TYPES.items()}, type_counts)),
-        favourites_count=_count(db, select(func.count(Item.id)).where(owned, Item.is_favourite.is_(True))),
-        rated_count=sum(rating_distribution.values()),
-        average_rating=round(float(average), 1) if average is not None else None,
-        collections_count=_count(db, select(func.count(Collection.id)).where(Collection.user_id == user.id)),
-        shared_collections_count=_count(
-            db, select(func.count(Collection.id)).where(Collection.user_id == user.id, Collection.share_token.is_not(None))
-        ),
-        tags_count=_count(db, select(func.count(Tag.id)).where(Tag.user_id == user.id)),
-        added_last_30_days=_count(db, select(func.count(Item.id)).where(owned, Item.created_at >= now - timedelta(days=30))),
+        favourites_count=favourites,
+        rated_count=rated,
+        average_rating=round(rating_total / rated, 1) if rated else None,
+        collections_count=len(collections),
+        shared_collections_count=sum(1 for collection, _ in collections if collection.is_shared),
+        tags_count=len(tags),
+        added_last_30_days=added_last_30_days,
         added_this_month=activity[-1].count,
         status_counts=status_counts,
         status_rows=status_rows,
         status_segments=_non_empty(status_rows),
         rating_distribution=rating_distribution,
-        top_genres=item_service.genre_counts(db, user)[:6],
-        top_tags=item_service.tag_counts(db, user)[:12],
+        top_genres=sorted(genres.items(), key=lambda pair: (-pair[1], pair[0]))[:6],
+        top_tags=[(name, count) for name, count in tags if count][:12],
         activity=activity,
         activity_ticks=axis_ticks(max((bucket.count for bucket in activity), default=0)),
-        collections_overview=collection_service.collection_sizes(db, user, limit=5),
-        recent_items=list(recent),
-        top_rated=list(top_rated),
+        collections_overview=collections[:5],
+        # "if i in by_id": an item deleted between the two queries is simply left out.
+        recent_items=[by_id[i] for i in recent_ids[:5] if i in by_id],
+        top_rated=[by_id[i] for i in top_rated_ids if i in by_id],
+        recent_list=[by_id[i] for i in recent_ids if i in by_id],
+        in_progress=[by_id[i] for i in in_progress_ids if i in by_id],
     )

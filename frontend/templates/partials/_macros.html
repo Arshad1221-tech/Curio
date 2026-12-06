@@ -76,7 +76,7 @@
     {% if not mini %}<span>{{ obj.title }}</span>{% endif %}
   </div>
   {% if obj.image_url %}
-  <img class="cover-img" src="{{ obj.image_url }}" alt="Cover of {{ obj.title }}" loading="lazy" referrerpolicy="no-referrer">
+  <img class="cover-img" src="{{ obj.image_url }}" alt="Cover of {{ obj.title }}" loading="lazy" decoding="async" referrerpolicy="no-referrer">
   {% endif %}
 </div>
 {%- endmacro %}
@@ -85,7 +85,7 @@
 {% set covers = collection.cover_images %}
 <div class="mosaic{{ ' mosaic-square' if square }}" data-count="{{ covers|length }}" aria-hidden="true">
   {% if covers %}
-    {% for url in covers %}<img src="{{ url }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-mosaic-img>{% endfor %}
+    {% for url in covers %}<img src="{{ url }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-mosaic-img>{% endfor %}
   {% else %}
     <div class="mosaic-empty">{{ collection.name[:1]|upper }}</div>
   {% endif %}

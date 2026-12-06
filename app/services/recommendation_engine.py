@@ -61,6 +61,8 @@ class ContentItem:
     rating: int | None = None
     is_favourite: bool = False
     starter: bool = False
+    # Memoised feature vector (see feature_vector); never compared or shown.
+    vector_cache: dict[str, float] | None = field(default=None, repr=False, compare=False)
 
     @property
     def identity_keys(self) -> set[str]:
@@ -91,7 +93,13 @@ def _creator_names(creator: str | None) -> list[str]:
 
 
 def feature_vector(item: ContentItem) -> dict[str, float]:
-    """Sparse weighted feature vector for one item."""
+    """Sparse weighted feature vector for one item (computed once per item, then reused)."""
+    if item.vector_cache is None:
+        item.vector_cache = _compute_vector(item)
+    return item.vector_cache
+
+
+def _compute_vector(item: ContentItem) -> dict[str, float]:
     vector: dict[str, float] = {}
     for genre in canonical_genres(item.genres):
         vector[f"genre:{genre}"] = FEATURE_WEIGHTS["genre"]
@@ -135,10 +143,21 @@ def inverse_document_frequency(vectors: Sequence[dict[str, float]]) -> dict[str,
     return {feature: math.log((1 + total) / (1 + count)) + 1.0 for feature, count in document_frequency.items()}
 
 
+def weighted_norm(vector: dict[str, float], idf: dict[str, float]) -> float:
+    return math.sqrt(sum((v * idf.get(f, 1.0)) ** 2 for f, v in vector.items()))
+
+
 def cosine_similarity(
-    profile: dict[str, float], vector: dict[str, float], idf: dict[str, float]
+    profile: dict[str, float],
+    vector: dict[str, float],
+    idf: dict[str, float],
+    profile_norm: float | None = None,
 ) -> tuple[float, dict[str, float]]:
-    """Cosine similarity with IDF weighting; also returns per-feature contributions."""
+    """Cosine similarity with IDF weighting; also returns per-feature contributions.
+
+    ``profile_norm`` is the same for every candidate, so ``recommend`` computes it
+    once instead of once per candidate (the profile can hold thousands of features).
+    """
     contributions: dict[str, float] = {}
     dot = 0.0
     for feature, candidate_value in vector.items():
@@ -149,8 +168,9 @@ def cosine_similarity(
         contribution = (profile_value * weight) * (candidate_value * weight)
         contributions[feature] = contribution
         dot += contribution
-    profile_norm = math.sqrt(sum((v * idf.get(f, 1.0)) ** 2 for f, v in profile.items()))
-    vector_norm = math.sqrt(sum((v * idf.get(f, 1.0)) ** 2 for f, v in vector.items()))
+    if profile_norm is None:
+        profile_norm = weighted_norm(profile, idf)
+    vector_norm = weighted_norm(vector, idf)
     if profile_norm == 0 or vector_norm == 0:
         return 0.0, {}
     return dot / (profile_norm * vector_norm), contributions
@@ -201,11 +221,17 @@ def recommend(
     library: Sequence[ContentItem],
     candidates: Iterable[ContentItem],
     *,
-    limit: int = 12,
+    limit: int | None = 12,
     media_type: str | None = None,
+    profile: dict[str, float] | None = None,
 ) -> list[Recommendation]:
-    """Rank ``candidates`` for a user whose saved items are ``library``."""
-    profile = build_profile(library)
+    """Rank ``candidates`` for a user whose saved items are ``library``.
+
+    ``limit=None`` returns every match (used to cache the full ranking). Pass a
+    ``profile`` already built from ``library`` to avoid building it twice.
+    """
+    if profile is None:
+        profile = build_profile(library)
     if not has_positive_preferences(profile):
         return []
 
@@ -226,17 +252,18 @@ def recommend(
 
     vectors = [feature_vector(c) for c in pool]
     idf = inverse_document_frequency(vectors + [feature_vector(i) for i in library])
+    profile_norm = weighted_norm(profile, idf)
 
     recommendations: list[Recommendation] = []
     for candidate, vector in zip(pool, vectors, strict=True):
-        score, contributions = cosine_similarity(profile, vector, idf)
+        score, contributions = cosine_similarity(profile, vector, idf, profile_norm)
         meaningful = {f: v for f, v in contributions.items() if v > 0 and not f.startswith("type:")}
         if score <= 0 or not meaningful:
             continue
         recommendations.append(Recommendation(item=candidate, score=score, reasons=explain(candidate, meaningful)))
 
     recommendations.sort(key=lambda r: (-r.score, r.item.title.lower()))
-    top = recommendations[:limit]
+    top = recommendations if limit is None else recommendations[:limit]
 
     # Present scores relative to the best match so the strongest suggestion reads ~95%.
     best = top[0].score if top else 0.0

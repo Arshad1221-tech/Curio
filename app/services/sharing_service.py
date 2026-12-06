@@ -11,11 +11,11 @@ from __future__ import annotations
 import re
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.errors import NotFoundError
 from app.core.security import generate_token
-from app.models import Collection, Item, User
+from app.models import Collection, User
 from app.models.base import utcnow
 from app.services.collection_service import get_collection
 
@@ -49,7 +49,8 @@ def get_shared_collection(db: Session, token: str) -> Collection:
     stmt = (
         select(Collection)
         .where(Collection.share_token == token)
-        .options(selectinload(Collection.items).selectinload(Item.tags), selectinload(Collection.owner))
+        # Shared pages and PDFs never show tags, so only the items and the owner are loaded.
+        .options(selectinload(Collection.items), joinedload(Collection.owner))
     )
     collection = db.scalar(stmt)
     if collection is None:

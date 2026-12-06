@@ -28,7 +28,7 @@
   <input type="hidden" name="external_url" value="{{ item.external_url or '' }}">
   <textarea name="notes" hidden>{{ item.notes or '' }}</textarea>
   <input type="hidden" name="is_favourite" value="{{ '1' if item.is_favourite else '' }}" data-quick-favourite>
-  {% for collection in item.collections %}<input type="hidden" name="collection_ids" value="{{ collection.id }}">{% endfor %}
+  {% for collection in item_collections %}<input type="hidden" name="collection_ids" value="{{ collection.id }}">{% endfor %}
 </form>
 
 <article class="detail">
@@ -121,9 +121,9 @@
 
       <section class="detail-section" aria-labelledby="item-collections-heading">
         <h2 class="detail-section-title" id="item-collections-heading">In your collections</h2>
-        {% if item.collections %}
+        {% if item_collections %}
         <div class="collection-links">
-          {% for collection in item.collections %}
+          {% for collection in item_collections %}
           <a class="collection-link" href="/collections/{{ collection.id }}"><span class="dot" aria-hidden="true"><i class="bi bi-folder2"></i></span>{{ collection.name }}</a>
           {% endfor %}
           <button class="btn btn-ghost btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#collectionsModal"><i class="bi bi-pencil" aria-hidden="true"></i>Manage</button>
@@ -194,4 +194,4 @@
 </div>
 {% endblock %}
 
-{% block scripts %}<script src="/static/js/item-detail.js"></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('js/item-detail.js') }}"></script>{% endblock %}

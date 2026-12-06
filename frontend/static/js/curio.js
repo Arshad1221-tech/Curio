@@ -2,7 +2,7 @@
    Curio — core helpers and shared interface behaviour (loaded on every page)
 
    window.Curio exposes: csrfToken, getJSON, postJSON, submitForm, flashesFrom,
-   showToast, confirm, cover, debounce, MEDIA.
+   showToast, confirm, cover, observeCovers, debounce, MEDIA.
    Page scripts: shell.js (app shell + global search), charts.js (dashboard),
    lookup.js (add/edit item), item-detail.js (quick rating/status), discover.js.
    ========================================================================== */
@@ -295,20 +295,71 @@
     return found.image_url;
   }
 
-  (function loadMissingCovers() {
-    var queue = Array.prototype.slice.call(document.querySelectorAll(".cover[data-cover-auto]"));
-    if (!queue.length) { return; }
-    // A few requests at a time keeps the metadata providers' rate limits happy.
-    function next() {
-      var coverEl = queue.shift();
-      if (!coverEl) { return; }
-      fetchCover(coverEl)
-        .then(function (url) { addCoverImage(coverEl, url); })
-        .catch(function () { /* keep the styled placeholder */ })
-        .then(next);
-    }
-    for (var i = 0; i < 3; i++) { next(); }
+  // Missing covers are looked up only when they scroll near the screen, a few at a time, and
+  // remembered for this browser session, so coming back to a page doesn't ask the server again.
+  var COVER_MEMORY_KEY = "curio:covers";
+  var MAX_COVER_REQUESTS = 3;
+  var coverMemory = (function () {
+    try { return JSON.parse(sessionStorage.getItem(COVER_MEMORY_KEY) || "{}") || {}; } catch (e) { return {}; }
   })();
+  var coverQueue = [];
+  var coversInFlight = 0;
+
+  function coverMemoryKey(coverEl) {
+    if (coverEl.getAttribute("data-cover-auto") === "item") { return "item:" + coverEl.getAttribute("data-item-id"); }
+    return ["type", "cover-title", "cover-creator", "cover-year"].map(function (name) {
+      return (coverEl.getAttribute("data-" + name) || "").toLowerCase();
+    }).join("|");
+  }
+
+  function rememberCover(coverEl, url) {
+    var key = coverMemoryKey(coverEl);
+    // A cover found for a library item is saved with the item, so only misses need remembering there.
+    if (!key || (url && key.indexOf("item:") === 0)) { return; }
+    coverMemory[key] = url || "";
+    try { sessionStorage.setItem(COVER_MEMORY_KEY, JSON.stringify(coverMemory)); } catch (e) { /* storage full or off */ }
+  }
+
+  function pumpCovers() {
+    while (coversInFlight < MAX_COVER_REQUESTS && coverQueue.length) {
+      var coverEl = coverQueue.shift();
+      coversInFlight += 1;
+      fetchCover(coverEl)
+        .then(function (el) {
+          return function (url) { rememberCover(el, url); addCoverImage(el, url); };
+        }(coverEl))
+        .catch(function () { /* keep the styled placeholder */ })
+        .then(function () { coversInFlight -= 1; pumpCovers(); });
+    }
+  }
+
+  var coverObserver = "IntersectionObserver" in window
+    ? new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) { return; }
+        coverObserver.unobserve(entry.target);
+        coverQueue.push(entry.target);
+      });
+      pumpCovers();
+    }, { rootMargin: "320px 320px" })
+    : null;
+
+  /** Start watching covers without art inside `root` (pages call this for content they add). */
+  function observeCovers(root) {
+    (root || document).querySelectorAll(".cover[data-cover-auto]:not([data-cover-watched])").forEach(function (coverEl) {
+      coverEl.setAttribute("data-cover-watched", "");
+      var key = coverMemoryKey(coverEl);
+      if (key && Object.prototype.hasOwnProperty.call(coverMemory, key)) {
+        addCoverImage(coverEl, coverMemory[key]);
+      } else if (coverObserver) {
+        coverObserver.observe(coverEl);
+      } else {
+        coverQueue.push(coverEl);
+      }
+    });
+    pumpCovers();
+  }
+  observeCovers(document);
 
   /* ------------------------------------------------------------------------
      Favourites: <button data-favourite-toggle data-item-id="1">
@@ -385,6 +436,136 @@
       if (button) { button.disabled = false; }
     }
   });
+
+  /* ------------------------------------------------------------------------
+     Forms that change data are sent once
+     ------------------------------------------------------------------------ */
+  // A double click (or an impatient second click) must not create two collections or add an
+  // item twice. The server refuses duplicates anyway; this keeps the second request from being sent.
+  var SUBMIT_BUTTONS = 'button[type="submit"], button:not([type]), input[type="submit"]';
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (event.defaultPrevented || !form.matches || (form.getAttribute("method") || "get").toLowerCase() !== "post") { return; }
+    if (form.matches("[data-ajax-save]")) { return; } // stays on the page; handled above
+    if (form.getAttribute("data-submitting") === "true") { event.preventDefault(); return; }
+    form.setAttribute("data-submitting", "true");
+    var submitter = event.submitter;
+    // Wait until the browser has collected the form's values: a disabled button's name would be left out.
+    setTimeout(function () {
+      var buttons = Array.prototype.filter.call(form.querySelectorAll(SUBMIT_BUTTONS), function (button) { return !button.disabled; });
+      buttons.forEach(function (button) { button.disabled = true; button.setAttribute("data-disabled-while-sending", ""); });
+      var busy = submitter && form.contains(submitter) ? submitter : buttons[buttons.length - 1];
+      if (busy) { busy.setAttribute("aria-busy", "true"); }
+    }, 0);
+  });
+  // Coming back with the Back button can restore a page from memory: give its buttons back.
+  window.addEventListener("pageshow", function (event) {
+    if (!event.persisted) { return; }
+    document.querySelectorAll("form[data-submitting]").forEach(function (form) {
+      form.removeAttribute("data-submitting");
+      form.querySelectorAll("[data-disabled-while-sending]").forEach(function (button) {
+        button.disabled = false;
+        button.removeAttribute("data-disabled-while-sending");
+        button.removeAttribute("aria-busy");
+      });
+    });
+  });
+
+  /* ------------------------------------------------------------------------
+     Collection names: warn about a duplicate before the form is sent
+     <input data-unique-name="#error-id" data-taken-names='["Movies"]' data-current-name="Movies">
+     or data-taken-names-url="/api/collections" to fetch the names when first needed.
+     ------------------------------------------------------------------------ */
+  function nameKey(value) {
+    // Same rule as the server: ignore case and extra spaces ("Movies" = " movies ").
+    var text = (value || "").normalize ? (value || "").normalize("NFKC") : (value || "");
+    return text.trim().split(/\s+/).join(" ").toUpperCase().toLowerCase();
+  }
+
+  document.querySelectorAll("input[data-unique-name]").forEach(function (input) {
+    var form = input.form;
+    var feedback = document.querySelector(input.getAttribute("data-unique-name"));
+    var current = nameKey(input.getAttribute("data-current-name") || "");
+    var taken = null;
+    var loading = null;
+
+    function load() {
+      if (taken) { return Promise.resolve(taken); }
+      if (!loading) {
+        var inline = input.getAttribute("data-taken-names");
+        var url = input.getAttribute("data-taken-names-url");
+        var names = inline ? Promise.resolve(JSON.parse(inline)) : url
+          ? getJSON(url).then(function (list) { return list.map(function (c) { return c.name; }); })
+          : Promise.resolve([]);
+        loading = names.catch(function () { return []; }).then(function (list) {
+          taken = {};
+          list.forEach(function (name) { taken[nameKey(name)] = name; });
+          return taken;
+        });
+      }
+      return loading;
+    }
+
+    function clashFor(value) {
+      var key = nameKey(value);
+      return taken && key && key !== current ? taken[key] : null;
+    }
+
+    function show(clash) {
+      input.classList.toggle("is-invalid", !!clash);
+      if (clash) { input.setAttribute("aria-invalid", "true"); } else { input.removeAttribute("aria-invalid"); }
+      if (feedback) {
+        feedback.textContent = clash ? "You already have a collection called “" + clash + "”. Choose a different name." : "";
+      }
+    }
+
+    input.addEventListener("focus", load);
+    input.addEventListener("input", debounce(function () {
+      // A message from the server described the previous value.
+      var stale = input.parentElement.querySelector(".invalid-feedback.d-block");
+      if (stale) { stale.remove(); }
+      load().then(function () { show(clashFor(input.value)); });
+    }, 120));
+    if (form) {
+      form.addEventListener("submit", function (event) {
+        var clash = clashFor(input.value);
+        if (!clash) { return; }
+        event.preventDefault();
+        show(clash);
+        input.focus();
+      });
+    }
+  });
+
+  /* ------------------------------------------------------------------------
+     Parts of a page that arrive later: <div data-fragment-src="/url"> is replaced by
+     the HTML the URL returns (e.g. recommendations that include online suggestions).
+     ------------------------------------------------------------------------ */
+  function loadFragments(root) {
+    (root || document).querySelectorAll("[data-fragment-src]").forEach(async function (slot) {
+      var src = slot.getAttribute("data-fragment-src");
+      slot.removeAttribute("data-fragment-src");
+      try {
+        var response = await fetch(src, { credentials: "same-origin", headers: { Accept: "text/html" } });
+        if (new URL(response.url, window.location.href).pathname === "/login") { window.location.href = response.url; return; }
+        if (!response.ok) { throw new Error("HTTP " + response.status); }
+        slot.innerHTML = await response.text();
+        slot.setAttribute("aria-busy", "false");
+        slot.classList.add("is-arriving"); // fades in (see curio.css)
+        observeCovers(slot);
+        var note = slot.querySelector("[data-fragment-message]");
+        if (note) { showToast(note.getAttribute("data-fragment-message"), note.getAttribute("data-variant") || "success"); }
+      } catch (error) {
+        slot.setAttribute("aria-busy", "false");
+        var status = slot.querySelector("[data-fragment-status]");
+        if (status) {
+          status.classList.add("is-error");
+          status.lastElementChild.textContent = "Online suggestions couldn’t be loaded right now. The suggestions below are still up to date.";
+        }
+      }
+    });
+  }
+  loadFragments(document);
 
   /* ------------------------------------------------------------------------
      Small behaviours
@@ -580,6 +761,7 @@
     showToast: showToast,
     confirm: confirmDialog,
     cover: cover,
+    observeCovers: observeCovers,
     debounce: debounce,
     reducedMotion: reducedMotion,
   };

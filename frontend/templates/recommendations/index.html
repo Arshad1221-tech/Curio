@@ -5,7 +5,6 @@
 {% block topbar %}{{ ui.breadcrumbs([("Recommendations", None)]) }}{% endblock %}
 
 {% block content %}
-{% set next_url = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') %}
 {% set pref_icons = {'genre': 'bi-bookmark-heart', 'creator': 'bi-person', 'tag': 'bi-tag'} %}
 
 <div class="page-head">
@@ -56,13 +55,6 @@
   </form>
 </section>
 
-{% if result.online_errors %}
-<div class="notice" role="alert">
-  <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-  <div>Some online suggestions couldn’t be loaded: {{ result.online_errors|join(' ') }} Showing catalogue and community picks instead.</div>
-</div>
-{% endif %}
-
 <nav class="type-tabs" aria-label="Filter recommendations by type">
   <a class="chip {{ 'is-active' if not selected_type }}" href="{{ query_string(query, type='') or '/recommendations' }}"{% if not selected_type %} aria-current="true"{% endif %}><i class="bi bi-grid" aria-hidden="true"></i>Everything</a>
   {% for key, meta in MEDIA_TYPES.items() if key != 'other' %}
@@ -70,65 +62,18 @@
   {% endfor %}
 </nav>
 
-{% if result.recommendations %}
-  {% set featured = result.recommendations[0] if not result.cold_start else None %}
-  {% if featured %}
-  {% set c = featured.item %}
-  <section class="rec-feature rec-card" aria-labelledby="featured-title">
-    <div class="item-card-art">
-      {{ ui.cover(c, lookup='search') }}
-    </div>
-    <div class="min-w-0">
-      <p class="eyebrow"><i class="bi bi-trophy" aria-hidden="true"></i>Top match{% if featured.match_percent %} · {{ featured.match_percent }}%{% endif %}</p>
-      {{ ui.type_label(c.media_type) }}
-      <h2 class="rec-feature-title" id="featured-title">{{ c.title }}</h2>
-      <p class="text-muted mb-2">{{ c.creator or '' }}{% if c.creator and c.release_year %} · {% endif %}{{ c.release_year or '' }}</p>
-      {% if c.description %}<p class="clamp-3 mb-0">{{ c.description }}</p>{% endif %}
-      {% if featured.reasons %}
-      <ul class="rec-reasons" aria-label="Why it was suggested">
-        {% for reason in featured.reasons %}<li><i class="bi bi-stars" aria-hidden="true"></i><span>{{ reason }}</span></li>{% endfor %}
-      </ul>
-      {% endif %}
-      <div class="rec-feature-actions">
-        <form method="post" action="/recommendations/save" data-ajax-save>
-          {{ ui.csrf_field() }}
-          <input type="hidden" name="next" value="{{ next_url }}">
-          <input type="hidden" name="media_type" value="{{ c.media_type }}">
-          <input type="hidden" name="title" value="{{ c.title }}">
-          <input type="hidden" name="creator" value="{{ c.creator or '' }}">
-          <input type="hidden" name="release_year" value="{{ c.release_year or '' }}">
-          <input type="hidden" name="description" value="{{ c.description or '' }}">
-          <input type="hidden" name="genres" value="{{ c.genres|join(',') }}">
-          <input type="hidden" name="keywords" value="{{ c.keywords|join(',') }}">
-          <input type="hidden" name="image_url" value="{{ c.image_url or '' }}">
-          <input type="hidden" name="external_source" value="{{ c.source if c.source in EXTERNAL_SOURCES else 'manual' }}">
-          <input type="hidden" name="external_id" value="{{ c.external_id or '' }}">
-          <input type="hidden" name="external_url" value="{{ c.external_url or '' }}">
-          <button class="btn btn-primary rec-save-btn" type="submit"><i class="bi bi-bookmark-plus" aria-hidden="true"></i><span>Add to wishlist</span></button>
-        </form>
-        {% if c.external_url %}<a class="btn btn-secondary" href="{{ c.external_url }}" target="_blank" rel="noopener noreferrer">View details<i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>{% endif %}
-      </div>
-    </div>
-  </section>
+<div id="rec-results" class="rec-results"
+     {%- if online_pending %} data-fragment-src="/recommendations/results{{ query_string(query) }}" aria-busy="true"{% endif %}>
+  {% if online_pending %}
+  {# Shown only with JavaScript, which fetches the online matches and replaces this whole block. #}
+  <div class="loading-banner js-only" data-fragment-status role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <span>Searching {{ 'TMDB, Google Books and iTunes' if tmdb_enabled else 'Google Books and iTunes' }} for more matches… The suggestions below are ready now.</span>
+  </div>
+  <noscript>
+    <p class="notice"><i class="bi bi-cloud" aria-hidden="true"></i><span>Online suggestions take a few seconds. <a href="/recommendations{{ query_string(query, wait='1') }}">Load them now</a>.</span></p>
+  </noscript>
   {% endif %}
-
-  <section aria-labelledby="more-heading">
-    <div class="section-head">
-      <h2 class="section-title" id="more-heading">{{ 'Starter picks' if result.cold_start else 'More for you' }}</h2>
-    </div>
-    <div class="rec-grid">
-      {% for rec in result.recommendations[(1 if featured else 0):] %}{% include "partials/_recommendation_card.html" %}{% endfor %}
-    </div>
-  </section>
-{% else %}
-  {% if selected_type %}
-  {{ ui.empty_state("bi-compass", "No " ~ media_meta(selected_type).plural|lower ~ " to suggest yet",
-     "Save and rate a few " ~ media_meta(selected_type).plural|lower ~ " — or switch on online suggestions — to see matches here.",
-     "/items/new?type=" ~ selected_type, "Add " ~ media_meta(selected_type).label|lower, "/recommendations", "Show everything") }}
-  {% else %}
-  {{ ui.empty_state("bi-compass", "No new suggestions right now",
-     "You already own most of what matches your taste in the catalogue. Switch on online suggestions to search further, or add and rate more items.",
-     "/items/new", "Add an item", "/discover", "Browse Discover") }}
-  {% endif %}
-{% endif %}
+  {% include "recommendations/_results.html" %}
+</div>
 {% endblock %}

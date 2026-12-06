@@ -28,7 +28,7 @@ def export_collection(
     collection_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
     """Download one collection as a PDF (includes your notes and tags)."""
-    collection = collection_service.get_collection(db, user, collection_id)
+    collection = collection_service.get_collection_with_items(db, user, collection_id)
     pdf = pdf_export.build_items_pdf(
         title=collection.name,
         description=collection.description,

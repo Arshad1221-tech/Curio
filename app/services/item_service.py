@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
 from sqlalchemy import String, delete, func, literal, or_, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.core.constants import ITEMS_PER_PAGE, MAX_KEYWORDS_PER_ITEM, MEDIA_TYPE_KEYS, SORT_OPTIONS, STATUS_KEYS
 from app.core.errors import NotFoundError
@@ -147,18 +149,29 @@ _SORTS = {
 }
 
 
-def list_items(db: Session, user: User, filters: ItemFilters) -> ItemPage:
-    """Search, filter, sort and paginate the user's items."""
-    stmt = _filtered_statement(user, filters)
-    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-    page = min(filters.page, max(1, math.ceil(total / filters.per_page))) if total else 1
-    stmt = (
-        stmt.options(selectinload(Item.tags))
-        .order_by(*_SORTS.get(filters.sort, _SORTS["recent"]))
-        .offset((page - 1) * filters.per_page)
-        .limit(filters.per_page)
-    )
-    return ItemPage(items=list(db.scalars(stmt).all()), total=total, page=page, per_page=filters.per_page)
+def _fetch_page(db: Session, stmt, page: int, per_page: int, with_tags: bool) -> tuple[int, list[Item]]:
+    """One page of items plus the total number of matches, in a single query (``count(*) OVER ()``)."""
+    stmt = stmt.add_columns(func.count().over().label("total")).offset((page - 1) * per_page).limit(per_page)
+    if with_tags:
+        stmt = stmt.options(selectinload(Item.tags))
+    rows = db.execute(stmt).all()
+    return (rows[0].total if rows else 0), [row[0] for row in rows]
+
+
+def list_items(db: Session, user: User, filters: ItemFilters, *, with_tags: bool = True) -> ItemPage:
+    """Search, filter, sort and paginate the user's items.
+
+    Item cards don't show tags, so pages pass ``with_tags=False``; the JSON API
+    keeps them.
+    """
+    stmt = _filtered_statement(user, filters).order_by(*_SORTS.get(filters.sort, _SORTS["recent"]))
+    page = max(1, filters.page)
+    total, items = _fetch_page(db, stmt, page, filters.per_page, with_tags)
+    if not items and page > 1:  # past the last page (e.g. after deleting items): show the last one
+        total = db.scalar(select(func.count()).select_from(_filtered_statement(user, filters).subquery())) or 0
+        page = max(1, math.ceil(total / filters.per_page))
+        total, items = _fetch_page(db, stmt, page, filters.per_page, with_tags)
+    return ItemPage(items=items, total=total, page=page, per_page=filters.per_page)
 
 
 def all_items(db: Session, user: User) -> list[Item]:
@@ -179,6 +192,16 @@ def get_item(db: Session, user: User, item_id: int) -> Item:
     return item
 
 
+def get_item_with_tags(db: Session, user: User, item_id: int) -> Item:
+    """An item and its tags in one query (item page, edit form)."""
+    item = db.execute(
+        select(Item).where(Item.id == item_id, Item.user_id == user.id).options(joinedload(Item.tags))
+    ).unique().scalar_one_or_none()
+    if item is None:
+        raise NotFoundError("That item doesn't exist or isn't in your library.")
+    return item
+
+
 def get_or_create_tags(db: Session, user: User, names: Iterable[str]) -> list[Tag]:
     names = [n for n in dict.fromkeys(names) if n]
     if not names:
@@ -195,9 +218,30 @@ def get_or_create_tags(db: Session, user: User, names: Iterable[str]) -> list[Ta
     return tags
 
 
-def prune_unused_tags(db: Session, user: User) -> None:
+def prune_unused_tags(db: Session, user: User, *, commit: bool = True) -> None:
     db.execute(delete(Tag).where(Tag.user_id == user.id, ~Tag.items.any()).execution_options(synchronize_session=False))
-    db.commit()
+    if commit:
+        db.commit()
+
+
+def _save(db: Session, build: Callable[[], Item]) -> Item:
+    """Apply changes with ``build`` and commit.
+
+    If a simultaneous request got there first (e.g. a double-clicked Save that
+    links the same collection, or creates the same new tag), the commit fails
+    on a unique constraint; the changes are then re-applied once on top of the
+    other request's result, which normally succeeds with nothing left to do.
+    """
+    for attempt in (1, 2):
+        try:
+            item = build()  # may flush, so the conflict can surface here too
+            db.commit()
+            return item
+        except (IntegrityError, StaleDataError):
+            db.rollback()
+            if attempt == 2:
+                raise
+    raise AssertionError("unreachable")
 
 
 def owned_collections(db: Session, user: User, collection_ids: Iterable[int]) -> list[Collection]:
@@ -241,34 +285,42 @@ def _apply_data(db: Session, user: User, item: Item, data: ItemIn) -> None:
 
 
 def create_item(db: Session, user: User, data: ItemIn, collection_ids: Iterable[int] = ()) -> Item:
-    item = Item(user_id=user.id)
-    _apply_data(db, user, item, data)
-    _assign_collections(db, user, item, collection_ids)
-    db.add(item)
-    db.commit()
-    db.refresh(item)
-    return item
+    collection_ids = list(collection_ids)
+
+    def build() -> Item:
+        item = Item(user_id=user.id)
+        _apply_data(db, user, item, data)
+        _assign_collections(db, user, item, collection_ids)
+        db.add(item)
+        return item
+
+    return _save(db, build)
 
 
 def update_item(
     db: Session, user: User, item_id: int, data: ItemIn, collection_ids: Iterable[int] | None = None
 ) -> Item:
-    item = get_item(db, user, item_id)
-    _apply_data(db, user, item, data)
-    if collection_ids is not None:
-        _assign_collections(db, user, item, collection_ids)
-    db.commit()
-    prune_unused_tags(db, user)
-    db.refresh(item)
-    return item
+    collection_ids = None if collection_ids is None else list(collection_ids)
+
+    def build() -> Item:
+        item = get_item(db, user, item_id)
+        _apply_data(db, user, item, data)
+        if collection_ids is not None:
+            _assign_collections(db, user, item, collection_ids)
+        db.flush()
+        prune_unused_tags(db, user, commit=False)  # same transaction: one commit instead of two
+        return item
+
+    return _save(db, build)
 
 
 def delete_item(db: Session, user: User, item_id: int) -> str:
     item = get_item(db, user, item_id)
     title = item.title
     db.delete(item)
+    db.flush()
+    prune_unused_tags(db, user, commit=False)
     db.commit()
-    prune_unused_tags(db, user)
     return title
 
 
@@ -280,11 +332,14 @@ def toggle_favourite(db: Session, user: User, item_id: int) -> Item:
 
 
 def set_item_collections(db: Session, user: User, item_id: int, collection_ids: Iterable[int]) -> Item:
-    item = get_item(db, user, item_id)
-    _assign_collections(db, user, item, collection_ids)
-    db.commit()
-    db.refresh(item)
-    return item
+    collection_ids = list(collection_ids)
+
+    def build() -> Item:
+        item = get_item(db, user, item_id)
+        _assign_collections(db, user, item, collection_ids)
+        return item
+
+    return _save(db, build)
 
 
 def find_duplicate(db: Session, user: User, media_type: str, title: str, external_id: str | None = None) -> Item | None:
@@ -298,6 +353,16 @@ def find_duplicate(db: Session, user: User, media_type: str, title: str, externa
 
 
 # --- Facets used by filters and the dashboard ------------------------------------
+def library_facets(db: Session, user: User) -> tuple[dict[str, int], list[tuple[str, int]]]:
+    """Item counts per media type and per genre, from a single query."""
+    types = {key: 0 for key in MEDIA_TYPE_KEYS}
+    genres: Counter[str] = Counter()
+    for media_type, genre_csv in db.execute(select(Item.media_type, Item.genres).where(Item.user_id == user.id)):
+        types[media_type] = types.get(media_type, 0) + 1
+        genres.update(g.strip() for g in (genre_csv or "").split(",") if g.strip())
+    return types, sorted(genres.items(), key=lambda pair: (-pair[1], pair[0]))
+
+
 def type_counts(db: Session, user: User) -> dict[str, int]:
     rows = db.execute(
         select(Item.media_type, func.count(Item.id)).where(Item.user_id == user.id).group_by(Item.media_type)
