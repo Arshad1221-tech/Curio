@@ -15,10 +15,11 @@ Curio is a web application for organising your favourite **books, movies, TV sho
 5. [Environment variables and API credentials](#environment-variables-and-api-credentials)
 6. [Database initialisation](#database-initialisation)
 7. [Running the application](#running-the-application)
-8. [Running the tests](#running-the-tests)
-9. [JSON API](#json-api)
-10. [Known limitations](#known-limitations)
-11. [Verification status](#verification-status)
+8. [Performance and profiling](#performance-and-profiling)
+9. [Running the tests](#running-the-tests)
+10. [JSON API](#json-api)
+11. [Known limitations](#known-limitations)
+12. [Verification status](#verification-status)
 
 ---
 
@@ -62,7 +63,8 @@ Curio/
 ├── app/
 │   ├── main.py                    # FastAPI application factory, middleware, router registration
 │   ├── config.py                  # Settings loaded from environment variables / .env
-│   ├── database.py                # SQLAlchemy engine, session factory, init_db()
+│   ├── database.py                # SQLAlchemy engine, sessions (autocommit for reads), init_db()
+│   ├── migrations.py              # Idempotent upgrades for databases made by earlier versions
 │   ├── core/                      # Cross-cutting concerns
 │   │   ├── constants.py           # Media types, statuses, sort options, limits
 │   │   ├── security.py            # Password hashing (PBKDF2), secure tokens
@@ -72,16 +74,18 @@ Curio/
 │   │   ├── errors.py              # Domain exceptions + global HTML/JSON error handlers
 │   │   ├── forms.py               # Validation error → form message mapping
 │   │   ├── params.py              # Safe parsing of ids and numbers from requests
+│   │   ├── profiling.py           # Request timing, SQL counting, slow-request/slow-query logs
 │   │   └── templating.py          # Jinja2 setup, flash messages, render/redirect helpers
 │   ├── models/                    # SQLAlchemy models: User, Item, Tag, Collection + association tables
 │   ├── schemas/                   # Pydantic schemas: user, item, collection, metadata, recommendation, stats
 │   ├── services/                  # Business logic
 │   │   ├── user_service.py        # Registration, authentication, profile, password, deletion
 │   │   ├── item_service.py        # Item CRUD, tagging, search, filters, facets
-│   │   ├── collection_service.py  # Collection CRUD and membership
+│   │   ├── collection_service.py  # Collection CRUD, membership, duplicate protection
 │   │   ├── metadata_service.py    # Chooses TMDB / Google Books / iTunes per media type
 │   │   ├── recommendation_engine.py   # Pure-Python content-based recommender
-│   │   ├── recommendation_service.py  # Builds candidate pool and runs the engine
+│   │   ├── recommendation_service.py  # Builds candidate pool, runs the engine, caches rankings
+│   │   ├── library_versions.py    # Change counters that tell cached recommendations they are stale
 │   │   ├── stats_service.py       # Dashboard statistics
 │   │   ├── chart_utils.py         # Axis ticks and percentages for dashboard charts
 │   │   ├── sharing_service.py     # Public share tokens
@@ -95,7 +99,7 @@ Curio/
 │   ├── templates/                 # Jinja2 templates: layouts (app, public, auth), pages, partials
 │   └── static/                    # css/curio.css (design system), js/ (curio, shell, charts,
 │                                  #   lookup, item-detail, discover), img/ (logo, icons)
-├── scripts/init_db.py             # Creates tables; --demo seeds a demo account
+├── scripts/init_db.py             # Creates tables and applies upgrades; --demo seeds a demo account
 ├── tests/                         # pytest unit and integration tests
 ├── docs/PROJECT_DOCUMENTATION.md  # Detailed project documentation
 ├── DELIVERABLES.md                # File-by-file list of deliverables
@@ -149,6 +153,9 @@ All configuration comes from environment variables, which are normally kept in a
 | `GOOGLE_BOOKS_API_KEY` | No | – | Optional; without it Google Books uses a small shared quota |
 | `ITUNES_COUNTRY` | No | `US` | Two-letter iTunes store country |
 | `CURIO_AUTO_COVERS` | No | `true` | Find cover art automatically for items and recommendations that have none |
+| `CURIO_PROFILE` | No | `false` | Log every request with its time and SQL statements, and add a `Server-Timing` header (see [Performance and profiling](#performance-and-profiling)) |
+| `CURIO_SLOW_REQUEST_MS` | No | `1000` | Requests slower than this are always logged as warnings |
+| `CURIO_SLOW_QUERY_MS` | No | `300` | SQL statements slower than this are always logged as warnings (the SQL text only, never the values) |
 
 ### Getting the API credentials
 
@@ -160,11 +167,13 @@ API keys are only ever used on the server. The browser calls Curio's own `/api/m
 
 ## Database initialisation
 
-Tables are created automatically when the application starts. You can also create them explicitly:
+Tables are created automatically when the application starts, and databases made by an earlier version are upgraded at the same time (see *Upgrading an existing database* below). You can also do both explicitly:
 
 ```bash
 python -m scripts.init_db
 ```
+
+The command lists every upgrade step it applied, and prints the database URL with any password hidden.
 
 To create a **demo account** with sample items, ratings, tags and two collections (one of them shared) for presentations:
 
@@ -180,6 +189,22 @@ By default the database is a single SQLite file at `data/curio.db`. To start aga
 
 **Using Neon (PostgreSQL):** put your Neon connection string in `CURIO_DATABASE_URL`, run `pip install -r requirements.txt` (it includes the `psycopg` driver), then `python -m scripts.init_db` to create the tables in Neon. The automated tests always use a temporary SQLite database and never touch Neon.
 
+### Upgrading an existing database
+
+`create_all()` only creates missing tables; it never changes an existing one. The upgrade steps in `app/migrations.py` therefore run on every start (and from `python -m scripts.init_db`). Each step checks the schema first, so running them again changes nothing. They work on SQLite and PostgreSQL.
+
+1. **Collection names.** Adds `collections.name_key` (the name in lower case, without extra spaces) and fills it in. Any collections whose names differ only by case or spacing, such as "Movies" and "movies" for the same user, are **renamed, not deleted**: the oldest keeps its name and the others become "movies (2)", "movies (3)" and so on. The new names are written to the log. Then the unique index `uq_collections_user_name_key` (one name per user) is created.
+2. **Collection membership.** Curio's `collection_items` table already allows each item only once per collection (composite primary key). For a database without that guarantee, duplicate rows are removed, keeping one, and a unique index is added.
+3. **Indexes** for "which collections contain this item", "items with this tag" and "recently added".
+
+To upgrade by hand (for example before deploying): back up the database (Neon has point-in-time restore; for SQLite copy `data/curio.db`), then run `python -m scripts.init_db`.
+
+### Duplicate protection
+
+* A user can't have two collections whose names differ only by case or spacing ("Movies", "movies", "MOVIES" and "Movies   " are the same name). Different users may use the same name. The collection forms warn while you type. The server checks again, and the unique index on `(user_id, name_key)` stops two simultaneous requests from both succeeding.
+* An item can be in a collection only once, but in any number of different collections. Adding uses `INSERT … ON CONFLICT DO NOTHING`, so repeated clicks, a stale second tab or simultaneous requests can't create duplicates, and the message says which items were already there.
+* Forms that change data disable their submit button while the request is sent, so a double click sends one request.
+
 ## Running the application
 
 With the virtual environment activated:
@@ -193,6 +218,28 @@ Then open <http://127.0.0.1:8000> in a browser.
 * `--reload` restarts the server when code changes (development only).
 * Interactive API documentation is available at <http://127.0.0.1:8000/api/docs>.
 * A health check is available at <http://127.0.0.1:8000/health>.
+
+## Performance and profiling
+
+Every database statement is a network round trip. Against a hosted database such as Neon each one costs the full distance to its region: about 260 ms from the development machine to the Neon project used during development. Pages are therefore built from as few statements as possible:
+
+* **Read-only requests run in autocommit mode**, so PostgreSQL needs no `BEGIN` before them and no `ROLLBACK` after them.
+* **Pooled connections are checked only after 30 seconds of idling**, not on every request. Connections are reused most-recently-used first and replaced every 30 minutes, not every 5. Opening a connection costs several round trips.
+* **Each page uses a few combined queries.** For example, all of the overview's statistics come from one pass over the library. Counts come back with each page of results. Item tags and collection counts are loaded in the same query.
+* **Recommendations are cached per user.** A cached ranking is used only while the library is unchanged: any saved change to the user's items, tags or collections makes it stale. It is also refreshed after at most 5 minutes, which covers other users' shared collections. Discover, Recommendations and the overview then need no recommendation queries at all.
+* **Online suggestions load in the background.** The Recommendations page is shown at once, and the TMDB, Google Books and iTunes requests run in parallel afterwards. Without JavaScript, a link loads them in one go.
+* **Cover art loads lazily.** Images load as they scroll into view. Missing covers are looked up only for cards near the screen, three at a time, and remembered for the browser session. Covers already found are included in the page.
+* **Static files are fingerprinted** (`/static/css/curio.css?v=…`), cached by browsers for a year and served gzip-compressed. Pages themselves are not compressed, because they contain the CSRF token.
+
+To see what a page costs, set `CURIO_PROFILE=true` in `.env` and restart the server. Each request is then logged:
+
+```text
+INFO [curio.perf] GET /discover -> 200 in 41.2 ms (1 queries, 0.9 ms in the database)
+```
+
+The response also gets a `Server-Timing` header: open the browser's developer tools, then *Network*, a request, and *Timing*. Slow requests (over `CURIO_SLOW_REQUEST_MS`) and slow statements (over `CURIO_SLOW_QUERY_MS`) are logged as warnings even with profiling off.
+
+`tests/test_performance.py` records how many statements each page may use, so a change that adds an N+1 query fails the tests.
 
 ## Running the tests
 
@@ -218,12 +265,14 @@ Every page is server-rendered, but the main data is also available as JSON for t
 | GET | `/api/metadata/search?type=&q=` | Search TMDB / Google Books / iTunes |
 | GET | `/api/metadata/details?type=&source=&id=` | Full details for one result |
 | GET | `/api/recommendations` | Ranked recommendations (`type`, `online`, `limit`) |
+| GET | `/recommendations/results` | The results part of the Recommendations page as HTML (`type`, `online`), fetched in the background |
 | GET | `/api/stats` | Dashboard statistics |
 
 ## Known limitations
 
-* **No database migrations.** Tables are created with `create_all()`. If the models change, an existing database must be recreated (or Alembic added).
-* **Single-process assumptions.** The failed-login limiter and the metadata cache live in memory. They reset on restart and are not shared between multiple server workers.
+* **Hand-written migrations.** Schema changes are applied by the idempotent steps in `app/migrations.py`, not by a migration framework such as Alembic. That suits this small schema; a larger project would adopt Alembic.
+* **Single-process assumptions.** The failed-login limiter, the metadata and cover caches and the recommendation cache live in memory. They reset on restart and are not shared between multiple server workers. With several workers a cached recommendation list can be up to 5 minutes out of date on the other workers.
+* **Database distance.** Each round trip to a hosted database costs the network distance to its region. Running the app in the same region as the database (or choosing a nearer Neon region) is the single biggest speed-up still available. Neon's free plan also suspends an idle database after about 5 minutes, so the first request after a pause waits for it to wake up.
 * **PDF fonts.** PDFs use the built-in Helvetica font, which covers Western European characters only; titles in other scripts (for example Chinese or Arabic) will not render correctly. Cover images are not embedded in PDFs.
 * **External services.** TMDB needs your own free API key. Google Books without a key has a small shared daily quota. The iTunes API has no "popular by genre" endpoint, so online music suggestions are based on a genre search term. Cover images are loaded directly from the providers' servers.
 * **Recommendation catalogue.** The bundled starter catalogue is intentionally small (65 well-known titles). Wider suggestions come from the community (other users' shared collections) and from the optional online mode.
@@ -234,8 +283,12 @@ Every page is server-rendered, but the main data is also available as JSON for t
 
 ## Verification status
 
-* The automated test suite (54 tests covering authentication, sessions, CSRF, items, search and filters, collections, sharing, PDF export, statistics and the dashboard charts, recommendations, the Discover page, the metadata endpoints, malformed input and production configuration) passes with Python 3.14, FastAPI 0.163, SQLAlchemy 2.0.58, Pydantic 2.14 and ReportLab 5.1.
-* After the interface redesign, a scripted browser run in headless Chrome against a temporary demo database passed **113 checks** with no unexpected console errors: landing page, registration and login (including errors), navigation, the overview charts and table views, global search and keyboard use, library filters, sorting and layouts, adding (by hand and from iTunes), editing, rating, favouriting and deleting items, collections (create, add, remove, edit, delete), sharing and the public page, every PDF export, recommendations, Discover, profile and settings, CSRF rejection, the collapsible sidebar, and phone and tablet layouts without horizontal scrolling.
+* The automated test suite (**88 tests**) passes with Python 3.14, FastAPI 0.165, SQLAlchemy 2.0.59, Pydantic 2.14 and ReportLab 5.1. It covers authentication, sessions, CSRF, items, search and filters, collections, sharing, PDF export, statistics and the dashboard charts, recommendations, the Discover page, the metadata endpoints, malformed input and production configuration. It also covers:
+  * duplicate collection names and memberships, including repeated and simultaneous requests
+  * upgrading an old-schema database that contains duplicates
+  * a SQL statement budget for every page
+* A scripted browser run in headless Chrome against a temporary demo database passed **119 checks**, with no unexpected console errors. It covered every page and flow, including the duplicate-name warning, double-clicked buttons, adding from a stale second tab, online suggestions loading in the background, covers looked up only on screen, and phone and tablet layouts.
+* **Performance** was measured against a copy of a 300-item library, with every database round trip delayed 260 ms (the measured distance from the development machine to Neon). In headless Chrome, the time from a sidebar click to a visible page went from 2.7 s to 0.5 s on Discover, from 7.9 s to 1.5 s on the overview, from 2.5 s to 1.2 s on the library and from 2.0 s to 0.4 s on Recommendations.
 * Every page was also checked visually at desktop, tablet (820px) and phone (390px) widths.
 * Text and control colours were checked against WCAG AA (muted text at least 5:1, form-field borders 3:1), and the chart colours with a colour-vision-deficiency validator.
 * Live lookups were exercised against the **iTunes** API. TMDB was not tested (no key was configured) and Google Books returned its keyless quota error, so check those with your own keys before a demonstration.

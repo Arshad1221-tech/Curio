@@ -12,7 +12,7 @@ This document lists every file in the submission and what it does, followed by t
 | Secure password hashing | Implemented (PBKDF2-SHA256, 600k iterations, per-user salt) | `app/core/security.py` |
 | User profile management (details, password, account deletion) | Implemented (Profile and Settings tabs) | `app/routers/profile.py`, `frontend/templates/profile/profile.html` |
 | Add, view, edit and delete books, movies, TV shows, songs (+ albums, other) | Implemented | `app/routers/items.py`, `app/services/item_service.py` |
-| Create, rename and delete custom collections | Implemented | `app/routers/collections.py`, `app/services/collection_service.py` |
+| Create, rename and delete custom collections | Implemented; names are unique per user ignoring case and spacing (warned while typing, checked by the server, enforced by a unique index), and an item appears at most once per collection | `app/routers/collections.py`, `app/services/collection_service.py`, `app/models/collection.py` |
 | Organise items into collections and lists (status lists: Wishlist / In progress / Completed) | Implemented | `collection_items` table, `Item.status` |
 | Ratings, favourites, tags and personal notes | Implemented | `app/models/item.py`, `app/models/tag.py` |
 | Search and filter items | Implemented (global search with suggestions; text search; type, genre, tag, status, rating and favourite filters; sorting; grid/list views; pagination) | `app/services/item_service.py`, `frontend/templates/items/list.html`, `frontend/static/js/shell.js` |
@@ -28,7 +28,9 @@ This document lists every file in the submission and what it does, followed by t
 | Responsive interface for desktop and mobile | Implemented: editorial design system on Bootstrap 5.3 with a collapsible sidebar and phone bottom navigation (checked at desktop, 820px tablet and 390px phone widths) | `frontend/templates/`, `frontend/static/css/curio.css` |
 | Curio name and tagline on the landing page and README | Implemented | `frontend/templates/landing.html`, `README.md` |
 | Error handling and input validation | Implemented (HTML error pages, JSON errors for `/api`, field-level form errors, safe parsing of ids and numbers) | `app/core/errors.py`, `app/core/forms.py`, `app/core/params.py`, `app/schemas/` |
-| Automated tests | 54 tests, all passing; plus a 113-check browser run of the redesigned interface (see README) | `tests/` |
+| Performance | Pages need 1–5 database queries. Read-only requests skip BEGIN/ROLLBACK, and idle connections are pinged only after 30 s. Recommendations are cached and invalidated on change. Online suggestions load in the background. Covers are looked up only for cards on screen. Static files are cached and compressed. Request profiling (`CURIO_PROFILE`) is available. See README, "Performance and profiling" | `app/database.py`, `app/core/profiling.py`, `app/services/recommendation_service.py`, `app/services/library_versions.py` |
+| Upgrading existing databases | Automatic, idempotent schema upgrades on start-up (or `python -m scripts.init_db`) | `app/migrations.py` |
+| Automated tests | 88 tests, all passing, plus a scripted browser run of the interface (see README) | `tests/` |
 
 ## 2. Files and their purposes
 
@@ -51,7 +53,8 @@ This document lists every file in the submission and what it does, followed by t
 | `app/__init__.py` | Package marker and version |
 | `app/main.py` | FastAPI application factory: middleware, security headers, static files, routers, error handlers, start-up DB creation |
 | `app/config.py` | Environment-driven settings, paths, app name and tagline |
-| `app/database.py` | SQLAlchemy engine (SQLite foreign keys on), session factory, `get_db`, `init_db` |
+| `app/database.py` | SQLAlchemy engine (SQLite foreign keys on; for PostgreSQL a LIFO pool that pings only idle connections), sessions (autocommit for read-only requests), `get_db`, `init_db` |
+| `app/migrations.py` | Idempotent upgrades for databases created by earlier versions (collection name keys, unique indexes, lookup indexes) |
 | `app/core/constants.py` | Media types, statuses, sources, sort options and limits |
 | `app/core/security.py` | Password hashing and verification, rehash detection, secure tokens |
 | `app/core/csrf.py` | CSRF token generation and verification |
@@ -60,7 +63,8 @@ This document lists every file in the submission and what it does, followed by t
 | `app/core/errors.py` | Domain exceptions and global exception handlers |
 | `app/core/forms.py` | Converts validation errors into form messages |
 | `app/core/params.py` | Safe parsing of ids and numbers from paths, query strings and forms |
-| `app/core/templating.py` | Jinja2 configuration, flash messages, render/redirect helpers, safe `next` URLs |
+| `app/core/templating.py` | Jinja2 configuration, flash messages, render/redirect helpers, safe `next` URLs, fingerprinted static URLs |
+| `app/core/profiling.py` | Request timing and SQL counting: `Server-Timing` header, slow-request and slow-query logging |
 
 ### Models (`app/models/`)
 
@@ -68,11 +72,11 @@ This document lists every file in the submission and what it does, followed by t
 |------|---------|
 | `__init__.py` | Exports all models |
 | `base.py` | UTC timestamp helper |
-| `associations.py` | `item_tags` and `collection_items` many-to-many tables |
+| `associations.py` | `item_tags` and `collection_items` many-to-many tables (composite keys, lookup indexes) |
 | `user.py` | `User` model |
 | `item.py` | `Item` model with rating constraint and helper properties |
 | `tag.py` | `Tag` model (unique per user) |
-| `collection.py` | `Collection` model with share token |
+| `collection.py` | `Collection` model with share token and a case-insensitive name key (unique per user) |
 
 ### Schemas (`app/schemas/`)
 
@@ -91,11 +95,12 @@ This document lists every file in the submission and what it does, followed by t
 |------|---------|
 | `user_service.py` | Registration, authentication, profile, password, deletion, account summary |
 | `item_service.py` | Item CRUD, tags, keywords, search, filters, sorting, pagination, facets |
-| `collection_service.py` | Collection CRUD and membership |
+| `collection_service.py` | Collection CRUD, duplicate-safe membership, counts and covers in one query |
 | `metadata_service.py` | Chooses the right provider and converts errors |
 | `recommendation_engine.py` | Pure-Python content-based recommender (features, profile, IDF, cosine, explanations) |
-| `recommendation_service.py` | Builds catalogue, community and online candidates and runs the engine |
-| `stats_service.py` | Dashboard statistics (counts, shares, monthly activity, largest collections) |
+| `recommendation_service.py` | Builds catalogue, community and online candidates (online in parallel), runs the engine and caches the rankings |
+| `library_versions.py` | Change counters, updated after each commit, that tell cached recommendations they are out of date |
+| `stats_service.py` | Dashboard statistics (counts, shares, monthly activity, largest collections) from one pass over the library |
 | `chart_utils.py` | Axis ticks and whole-number percentages for the dashboard charts |
 | `sharing_service.py` | Share tokens and public lookup |
 | `pdf_export.py` | ReportLab PDF generation |
@@ -124,7 +129,7 @@ This document lists every file in the submission and what it does, followed by t
 | `items.py` | Library, item forms, detail, delete, collections, `/api/items` |
 | `collections.py` | Collections list, detail, edit, delete, membership, `/api/collections` |
 | `metadata.py` | `/api/metadata/sources`, `/search`, `/details` |
-| `recommendations.py` | Recommendations and Discover pages, save suggestion, `/api/recommendations` |
+| `recommendations.py` | Recommendations and Discover pages, background results (`/recommendations/results`), save suggestion, `/api/recommendations` |
 | `sharing.py` | Enable/disable sharing, public page and public PDF |
 | `export.py` | Collection and library PDF downloads |
 
@@ -150,13 +155,13 @@ The templates and static files live outside the Python package; `app/config.py` 
 | `frontend/templates/items/list.html`, `form.html`, `detail.html` | Library, step-by-step add/edit flow with online lookup, item page with one-click rating and status |
 | `frontend/templates/collections/list.html`, `detail.html` | Collections overview and detail with sharing panel |
 | `frontend/templates/discover/index.html` | Discover page |
-| `frontend/templates/recommendations/index.html` | Recommendations page |
+| `frontend/templates/recommendations/index.html`, `_results.html` | Recommendations page; its results part, also served on its own when online suggestions arrive |
 | `frontend/templates/shared/collection.html` | Public shared collection page |
 | `frontend/templates/errors/error.html` | Friendly error page |
 | `frontend/templates/partials/_macros.html` | Reusable UI macros (covers, mosaics, stars, star input, labels, empty states, charts, pagination) |
 | `frontend/templates/partials/_item_card.html`, `_recommendation_card.html`, `_logo.html` | Card components and logo |
 | `frontend/static/css/curio.css` | Design system: colour, type, spacing, radius and shadow tokens; components; layouts; validated chart colours; responsive, reduced-motion and print rules |
-| `frontend/static/js/curio.js` | Shared helpers and behaviour: toasts, confirmation dialogs, favourites, saving suggestions, covers, copy link, filters, tabs, galleries |
+| `frontend/static/js/curio.js` | Shared helpers and behaviour: toasts, confirmation dialogs, favourites, saving suggestions, on-screen-only cover lookups, sending forms once, duplicate collection-name warnings, content that loads later, copy link, filters, tabs, galleries |
 | `frontend/static/js/shell.js` | Sidebar collapse and the global search combobox |
 | `frontend/static/js/charts.js` | Chart tooltips and chart/table toggles |
 | `frontend/static/js/lookup.js` | Add/edit flow and "Find it online" lookup |
@@ -168,7 +173,7 @@ The templates and static files live outside the Python package; `app/config.py` 
 
 | File | Purpose |
 |------|---------|
-| `scripts/init_db.py` | Creates tables; `--demo` adds a demo account |
+| `scripts/init_db.py` | Creates tables and applies upgrades; `--demo` adds a demo account |
 | `scripts/fetch_covers.py` | Fills in missing cover art for all items |
 | `tests/conftest.py` | Test configuration with a temporary database and fixtures |
 | `tests/test_security_and_text.py` | Hashing and text-utility unit tests |
@@ -177,6 +182,10 @@ The templates and static files live outside the Python package; `app/config.py` 
 | `tests/test_covers_and_ui.py` | Cover matching/endpoints and password show/hide tests |
 | `tests/test_regressions.py` | Regression tests for the bugs fixed during code review, plus dashboard chart tests |
 | `tests/test_discover.py` | Discover page, popular picks and genre browsing |
+| `tests/test_metadata_clients.py` | Retried connections and friendly errors for unreachable providers |
+| `tests/test_collection_integrity.py` | Duplicate collection names and memberships, including repeated and simultaneous requests |
+| `tests/test_migrations.py` | Upgrading an old-schema database that contains duplicates |
+| `tests/test_performance.py` | Per-page SQL budgets (no N+1), caching, background online suggestions, static caching, profiler |
 
 ## 3. Submission archive
 

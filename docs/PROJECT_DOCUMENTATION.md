@@ -57,7 +57,7 @@ Out of scope for this version: native mobile apps, social features (following, c
 | NFR-5 | Maintainability | Layered architecture (routers → services → models), typed SQLAlchemy 2.0 models, Pydantic schemas, small focused modules and an automated test suite. |
 | NFR-6 | Configurability | All secrets and settings are read from environment variables; `.env.example` documents every variable. |
 | NFR-7 | Resilience | External API failures, time-outs, rate limits and missing credentials are caught and shown as friendly messages; the rest of the application keeps working. |
-| NFR-8 | Performance | Indexed foreign keys and lookups, paginated lists, `selectinload` to avoid N+1 queries, and in-memory caching of metadata responses (30 minutes). |
+| NFR-8 | Performance | Every database statement is a network round trip to a hosted database, so pages use one to five combined queries. Measured against a simulated 260 ms round trip, Discover went from about 2.7 s to 0.3 s and the overview from 7.9 s to 1.3 s. Read-only requests run in autocommit mode (no BEGIN or ROLLBACK). Pooled connections are tested only after 30 seconds idle. Rankings are cached per user and invalidated when the library changes. Online suggestions load in the background. Cover art is fetched only for cards on screen. Static files are fingerprinted, cached for a year and gzip-compressed. Lists are paginated, with the total from the same query, and indexes cover the membership and tag lookups. `CURIO_PROFILE` logs each request's time and SQL statements, and `tests/test_performance.py` keeps each page within a query budget. |
 | NFR-9 | Portability | SQLite needs no database server; the project runs on Windows, macOS and Linux with Python 3.10+. |
 | NFR-10 | Cost | No paid services are required. Recommendations run locally; Google Books and iTunes work without keys; TMDB keys are free. |
 
@@ -143,12 +143,14 @@ The database is SQLite, accessed through SQLAlchemy 2.0. Foreign keys are enforc
 
 **`tags`**: `id`, `user_id` (FK → users, cascade) and `name` (VARCHAR(40), lower-case), with a unique constraint on (`user_id`, `name`). Tags are private to each user.
 
-**`collections`**: `id`, `user_id` (FK → users, cascade), `name` (VARCHAR(100), unique per user), `description`, `share_token` (VARCHAR(64), unique, nullable; non-null means publicly shared), `shared_at`, `created_at` and `updated_at`.
+**`collections`**: `id`, `user_id` (FK → users, cascade), `name` (VARCHAR(100)), `name_key` (VARCHAR(300): the name in lower case with spaces collapsed, set automatically), `description`, `share_token` (VARCHAR(64), unique, nullable; non-null means publicly shared), `shared_at`, `created_at` and `updated_at`. The unique index `uq_collections_user_name_key` on (`user_id`, `name_key`) means a user can't have two collections whose names differ only by case or spacing. Different users may share a name.
 
 **Association tables**
 
 * **`item_tags`** (`item_id` FK, `tag_id` FK; composite PK; both cascade): many-to-many between items and tags.
-* **`collection_items`** (`collection_id` FK, `item_id` FK, `added_at`; composite PK; both cascade): many-to-many between collections and items.
+* **`collection_items`** (`collection_id` FK, `item_id` FK, `added_at`; composite PK; both cascade): many-to-many between collections and items. The composite primary key means an item can appear only once in a collection, while it can belong to any number of collections. Rows are added with `INSERT … ON CONFLICT DO NOTHING`, so repeated or simultaneous requests are harmless. The index `ix_collection_items_item_id` serves "which collections hold this item", and `ix_item_tags_tag_id` serves the tag lookups.
+
+**Schema upgrades.** `create_all()` creates missing tables only. `app/migrations.py` upgrades databases made by earlier versions on every start, with idempotent steps: it adds and fills `name_key`, renames (never deletes) any existing case or spacing duplicates such as "movies (2)", creates the unique and lookup indexes, and removes duplicate membership rows from any table without the composite key.
 
 ### 5.2 Relationships
 
@@ -296,8 +298,9 @@ All provider calls are made **server-side** through `app/clients/*`, so API keys
 
 ### Limitations
 
-* No schema migrations (Alembic is not included); a model change requires recreating `data/curio.db`.
-* The login limiter and API cache are stored in memory, per process.
+* Schema changes are applied by the hand-written, idempotent steps in `app/migrations.py`, not by Alembic.
+* The login limiter, the API and cover caches and the recommendation cache are stored in memory, per process. With several worker processes a cached recommendation list can be up to 5 minutes out of date.
+* Every database statement costs a network round trip, so a distant hosted database (about 260 ms per round trip in development) remains the main source of delay. Running the app in the database's region removes most of it. Neon's free plan also suspends idle databases, so the first request after a pause is slower.
 * PDFs use the built-in Helvetica font: non-Latin scripts are not supported and cover images are not embedded.
 * Online music suggestions use iTunes genre search terms, because there is no popularity-by-genre endpoint.
 * The bundled catalogue is small (65 titles).
@@ -314,13 +317,17 @@ All provider calls are made **server-side** through `app/clients/*`, so API keys
 
 ## 10. Testing
 
-`tests/` contains 54 pytest tests:
+`tests/` contains 88 pytest tests:
 
 * `test_security_and_text.py`: password hashing, genre canonicalisation, list cleaning and keyword extraction.
 * `test_recommendation_engine.py`: ranking order, exclusion of owned items, negative ratings, media-type filtering, profile requirements and cold-start picks.
 * `test_app_flows.py`: end-to-end flows through FastAPI's `TestClient`, covering the landing page and branding, the authentication redirect, CSRF rejection, registration validation, the login and logout cycle, item create, edit, search, filter, favourite and delete, form validation, collections, sharing and the public view, PDF exports, statistics, recommendations and saving them, metadata endpoints with a stubbed provider, and profile update and deletion.
 * `test_regressions.py`: fixes from the code review: malformed and out-of-range ids or numbers never cause server errors, genre length limits, collections' "updated" dates, other sessions signed out after a password change, account deletion removing all data, production configuration, chart helpers and the dashboard charts with their table views.
 * `test_discover.py`: the Discover page requires login, shows its search, popular picks and type browsing, leaves already-saved titles out of the popular picks, and matches genres case-insensitively.
+* `test_metadata_clients.py`: dropped connections to a provider are retried, and an unreachable provider gives a friendly error.
+* `test_collection_integrity.py`: duplicate collection names are refused, whatever the case or spacing, for creating and renaming, by the form and by the database. Different users can share a name. An item added twice (sequentially, from a stale tab, by repeated requests, and by six simultaneous requests) is stored once. The same item can be in two collections. Removing and adding again works. Counts stay correct.
+* `test_migrations.py`: an old-schema database with case-variant duplicate names and duplicate membership rows is upgraded without losing anything. The upgrade is idempotent, and new databases need none.
+* `test_performance.py`: each page's SQL statement budget, including that it doesn't grow with the library (no N+1 patterns). Also covers the recommendation cache and its invalidation, autocommit for reads, online suggestions loading in the background (and in one go without JavaScript), parallel provider requests, static-file caching and compression, and the profiler's `Server-Timing` header and slow-request log.
 
 Run them with `python -m pytest` after installing `requirements-dev.txt`. The external providers are never called live in tests.
 
