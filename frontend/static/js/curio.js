@@ -91,6 +91,12 @@
     });
   }
 
+  // Dialogs live in page templates; Bootstrap expects them as direct children of <body> so no
+  // ancestor (transforms, isolation, stacking contexts) can ever place them under the backdrop.
+  document.querySelectorAll(".modal").forEach(function (modal) {
+    if (modal.parentElement !== document.body) { document.body.appendChild(modal); }
+  });
+
   /* ------------------------------------------------------------------------
      Toasts
      ------------------------------------------------------------------------ */
