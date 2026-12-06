@@ -26,7 +26,7 @@ from app.config import APP_NAME, STATIC_DIR, TAGLINE
 from app.core.constants import MEDIA_TYPES
 from app.models import Item
 
-# Curio forest-green theme (mirrors the CSS tokens in app/static/css/curio.css).
+# Curio forest-green theme (mirrors the CSS tokens in frontend/static/css/curio.css).
 FOREST_HEX = "#1d5c3d"
 GOLD_HEX = "#8a6014"
 MUTED_HEX = "#5c6b62"
