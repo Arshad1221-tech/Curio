@@ -1,121 +1,135 @@
-{% extends "base.html" %}
+{% extends "layouts/app.html" %}
 {% import "partials/_macros.html" as ui with context %}
 
-{% block title %}Your library · {{ app_name }}{% endblock %}
+{% block title %}My Library · {{ app_name }}{% endblock %}
+{% block topbar %}{{ ui.breadcrumbs([("My Library", None)]) }}{% endblock %}
 
 {% block content %}
-<div class="page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+{% set filter_count = [filters.genre, filters.tag, filters.status, filters.min_rating, filters.favourites_only]|select|list|length %}
+
+<div class="page-head">
   <div>
-    <h1>Your library</h1>
-    <p class="lead">{{ library_total }} item{{ 's' if library_total != 1 }} across books, films, shows and music.</p>
+    <p class="eyebrow">Your collection</p>
+    <h1 class="page-title">My Library</h1>
+    <p class="page-lead">{{ library_total }} item{{ 's' if library_total != 1 }} across books, films, shows and music.</p>
   </div>
-  <div class="d-flex gap-2">
-    {% if library_total %}<a class="btn btn-light-subtle" href="/export/library.pdf"><i class="bi bi-file-earmark-pdf me-1"></i>Export PDF</a>{% endif %}
-    <a class="btn btn-primary" href="/items/new{{ '?type=' ~ filters.media_type if filters.media_type }}"><i class="bi bi-plus-lg me-1"></i>Add item</a>
+  <div class="page-actions">
+    {% if library_total %}<a class="btn btn-secondary" href="/export/library.pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Export PDF</a>{% endif %}
+    <a class="btn btn-primary" href="/items/new{{ '?type=' ~ filters.media_type if filters.media_type }}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add item</a>
   </div>
 </div>
 
 {% if library_total == 0 %}
   {{ ui.empty_state("bi-collection", "Your library is empty",
-     "Start with something you love — a favourite book, a film you rewatch, a song on repeat. Curio can fill in the details for you.",
-     "/items/new", "Add your first item", "/recommendations", "Browse suggestions") }}
+     "Start with something you love — a favourite book, a film you rewatch, a song on repeat. Curio fills in the details for you.",
+     "/items/new", "Add your first item", "/discover", "Browse popular picks", art=True) }}
 {% else %}
 
-<nav class="type-chips mb-3" aria-label="Filter by type">
-  <a class="type-chip {{ 'active' if not filters.media_type }}" href="{{ query_string(query, type='', page='') or '/items' }}">
-    <i class="bi bi-grid"></i>All <span class="count">{{ library_total }}</span>
+<nav class="type-tabs" aria-label="Filter by media type">
+  <a class="chip {{ 'is-active' if not filters.media_type }}" href="{{ query_string(query, type='') or '/items' }}"{% if not filters.media_type %} aria-current="true"{% endif %}>
+    <i class="bi bi-grid" aria-hidden="true"></i>All <span class="count">{{ library_total }}</span>
   </a>
-  {% for key, meta in MEDIA_TYPES.items() %}
-    {% if type_counts[key] %}
-    <a class="type-chip {{ 'active' if filters.media_type == key }}" href="{{ query_string(query, type=key) }}">
-      <i class="bi {{ meta.icon }}"></i>{{ meta.plural }} <span class="count">{{ type_counts[key] }}</span>
-    </a>
-    {% endif %}
+  {% for key, meta in MEDIA_TYPES.items() if type_counts[key] %}
+  <a class="chip {{ 'is-active' if filters.media_type == key }}" href="{{ query_string(query, type=key) }}"{% if filters.media_type == key %} aria-current="true"{% endif %}>
+    <i class="bi {{ meta.icon }}" aria-hidden="true"></i>{{ meta.plural }} <span class="count">{{ type_counts[key] }}</span>
+  </a>
   {% endfor %}
 </nav>
 
-<form class="curio-card filter-bar mb-4" method="get" action="/items" data-autosubmit role="search" aria-label="Search and filter your library">
+<form method="get" action="/items" data-autosubmit role="search" aria-label="Search and filter your library">
   {% if filters.media_type %}<input type="hidden" name="type" value="{{ filters.media_type }}">{% endif %}
-  <div class="row g-2 align-items-center">
-    <div class="col-12 col-lg-4">
-      <label class="visually-hidden" for="q">Search</label>
-      <div class="input-group">
-        <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
-        <input class="form-control border-start-0" id="q" name="q" type="search" value="{{ filters.q }}"
-               placeholder="Search titles, creators, notes, tags…" maxlength="100">
+  <div class="toolbar">
+    <div class="toolbar-search input-icon">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <label class="visually-hidden" for="q">Search your library</label>
+      <input class="form-control" id="q" name="q" type="search" value="{{ filters.q }}"
+             placeholder="Search titles, creators, notes, tags…" maxlength="100" autocomplete="off">
+      {% if filters.q %}<a class="input-clear" href="{{ query_string(query, q='') or '/items' }}" aria-label="Clear search"><i class="bi bi-x-lg" aria-hidden="true"></i></a>{% endif %}
+    </div>
+    <button class="btn btn-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel"
+            aria-expanded="{{ 'true' if filter_count else 'false' }}" aria-controls="filter-panel">
+      <i class="bi bi-sliders" aria-hidden="true"></i><span class="toolbar-label">Filters</span>{% if filter_count %}<span class="filter-count" aria-label="{{ filter_count }} active">{{ filter_count }}</span>{% endif %}
+    </button>
+    <div class="toolbar-spacer"></div>
+    <label class="visually-hidden" for="sort">Sort by</label>
+    <select class="form-select" id="sort" name="sort">
+      {% for key, label in SORT_OPTIONS.items() %}<option value="{{ key }}" {{ 'selected' if filters.sort == key }}>{{ label }}</option>{% endfor %}
+    </select>
+    <div class="view-switch" role="group" aria-label="Layout" data-layout-switch="library" data-layout-target="#library-items">
+      <button type="button" data-layout="grid" aria-pressed="true" aria-label="Grid view" title="Grid view"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i></button>
+      <button type="button" data-layout="list" aria-pressed="false" aria-label="List view" title="List view"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+    </div>
+  </div>
+
+  <div class="collapse{{ ' show' if filter_count }}" id="filter-panel">
+    <div class="filter-panel">
+      <div>
+        <label class="form-label" for="genre">Genre</label>
+        <select class="form-select" id="genre" name="genre">
+          <option value="">All genres</option>
+          {% for name, count in genres %}<option value="{{ name }}" {{ 'selected' if filters.genre|lower == name|lower }}>{{ name }} ({{ count }})</option>{% endfor %}
+        </select>
       </div>
-    </div>
-    <div class="col-6 col-md-4 col-lg-2">
-      <label class="visually-hidden" for="genre">Genre</label>
-      <select class="form-select" id="genre" name="genre">
-        <option value="">All genres</option>
-        {% for name, count in genres %}
-        <option value="{{ name }}" {{ 'selected' if filters.genre|lower == name|lower }}>{{ name }} ({{ count }})</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-6 col-md-4 col-lg-2">
-      <label class="visually-hidden" for="tag">Tag</label>
-      <select class="form-select" id="tag" name="tag">
-        <option value="">All tags</option>
-        {% for name, count in tags %}
-        <option value="{{ name }}" {{ 'selected' if filters.tag == name }}>#{{ name }} ({{ count }})</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-6 col-md-4 col-lg-2">
-      <label class="visually-hidden" for="status">Status</label>
-      <select class="form-select" id="status" name="status">
-        <option value="">Any status</option>
-        {% for key, label in STATUSES.items() %}
-        <option value="{{ key }}" {{ 'selected' if filters.status == key }}>{{ label }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-6 col-md-4 col-lg-2">
-      <label class="visually-hidden" for="sort">Sort by</label>
-      <select class="form-select" id="sort" name="sort">
-        {% for key, label in SORT_OPTIONS.items() %}
-        <option value="{{ key }}" {{ 'selected' if filters.sort == key }}>{{ label }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-6 col-md-4 col-lg-3">
-      <label class="visually-hidden" for="rating">Minimum rating</label>
-      <select class="form-select" id="rating" name="rating">
-        <option value="">Any rating</option>
-        {% for r in [5, 4, 3, 2, 1] %}
-        <option value="{{ r }}" {{ 'selected' if filters.min_rating == r }}>{{ r }}★{{ ' & up' if r < 5 }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-6 col-md-4 col-lg-3">
-      <div class="form-check form-switch mb-0 ms-1">
-        <input class="form-check-input" type="checkbox" role="switch" id="favourites" name="favourites" value="1" {{ 'checked' if filters.favourites_only }}>
-        <label class="form-check-label" for="favourites"><i class="bi bi-heart-fill text-danger me-1"></i>Favourites only</label>
+      <div>
+        <label class="form-label" for="tag">Tag</label>
+        <select class="form-select" id="tag" name="tag">
+          <option value="">All tags</option>
+          {% for name, count in tags %}<option value="{{ name }}" {{ 'selected' if filters.tag == name }}>#{{ name }} ({{ count }})</option>{% endfor %}
+        </select>
       </div>
-    </div>
-    <div class="col-12 col-lg-6 d-flex gap-2 justify-content-lg-end">
-      <button class="btn btn-primary" type="submit"><i class="bi bi-funnel me-1"></i>Apply</button>
-      {% if filters.has_filters or filters.sort != 'recent' %}<a class="btn btn-light-subtle" href="/items">Clear all</a>{% endif %}
+      <div>
+        <label class="form-label" for="status">Status</label>
+        <select class="form-select" id="status" name="status">
+          <option value="">Any status</option>
+          {% for key, label in STATUSES.items() %}<option value="{{ key }}" {{ 'selected' if filters.status == key }}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="rating">Minimum rating</label>
+        <select class="form-select" id="rating" name="rating">
+          <option value="">Any rating</option>
+          {% for r in [5, 4, 3, 2, 1] %}<option value="{{ r }}" {{ 'selected' if filters.min_rating == r }}>{{ r }} star{{ 's' if r > 1 }}{{ ' & up' if r < 5 }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-panel-actions">
+        <div class="form-check form-switch me-auto mb-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="favourites" name="favourites" value="1" {{ 'checked' if filters.favourites_only }}>
+          <label class="form-check-label" for="favourites"><i class="bi bi-heart-fill text-danger" aria-hidden="true"></i> Favourites only</label>
+        </div>
+        {% if filters.has_filters or filters.sort != 'recent' %}<a class="btn btn-ghost btn-sm" href="/items">Reset</a>{% endif %}
+        <button class="btn btn-primary btn-sm filter-apply" type="submit">Apply filters</button>
+      </div>
     </div>
   </div>
 </form>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <p class="text-muted mb-0" aria-live="polite">
-    {% if filters.has_filters %}{{ result.total }} matching item{{ 's' if result.total != 1 }}{% else %}Showing {{ result.items|length }} of {{ result.total }}{% endif %}
-  </p>
+{% if filters.has_filters %}
+<div class="active-filters" aria-label="Active filters">
+  {% if filters.q %}<a class="chip chip-filter" href="{{ query_string(query, q='') or '/items' }}">“{{ filters.q }}”<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove search</span></a>{% endif %}
+  {% if filters.media_type %}<a class="chip chip-filter" href="{{ query_string(query, type='') or '/items' }}">{{ media_meta(filters.media_type).plural }}<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove type filter</span></a>{% endif %}
+  {% if filters.genre %}<a class="chip chip-filter" href="{{ query_string(query, genre='') or '/items' }}">{{ filters.genre }}<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove genre filter</span></a>{% endif %}
+  {% if filters.tag %}<a class="chip chip-filter" href="{{ query_string(query, tag='') or '/items' }}">#{{ filters.tag }}<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove tag filter</span></a>{% endif %}
+  {% if filters.status %}<a class="chip chip-filter" href="{{ query_string(query, status='') or '/items' }}">{{ STATUSES[filters.status] }}<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove status filter</span></a>{% endif %}
+  {% if filters.min_rating %}<a class="chip chip-filter" href="{{ query_string(query, rating='') or '/items' }}">{{ filters.min_rating }}+ stars<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove rating filter</span></a>{% endif %}
+  {% if filters.favourites_only %}<a class="chip chip-filter" href="{{ query_string(query, favourites='') or '/items' }}">Favourites<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove favourites filter</span></a>{% endif %}
+  <a class="btn btn-link btn-sm" href="/items">Clear all</a>
 </div>
+{% endif %}
+
+<h2 class="visually-hidden">Items</h2>
+<p class="results-meta" aria-live="polite">
+  {% if filters.has_filters %}{{ result.total }} matching item{{ 's' if result.total != 1 }}{% else %}Showing {{ result.items|length }} of {{ result.total }}{% endif %}
+</p>
 
 {% if result.items %}
-<div class="item-grid">
+<div class="item-grid" id="library-items">
   {% for item in result.items %}{% include "partials/_item_card.html" %}{% endfor %}
 </div>
+<script>try { if (localStorage.getItem("curio:layout:library") === "list") { document.getElementById("library-items").classList.add("is-list"); } } catch (e) {}</script>
 {{ ui.pagination(result.page, result.pages, query) }}
 {% else %}
   {{ ui.empty_state("bi-search", "No items match your filters",
-     "Try a different search term or remove a filter to see more of your library.", "/items", "Clear filters") }}
+     "Try a different search term or remove a filter to see more of your library.", "/items", "Clear filters", "/discover?q=" ~ filters.q|urlencode if filters.q else None, "Search online instead") }}
 {% endif %}
 {% endif %}
 {% endblock %}

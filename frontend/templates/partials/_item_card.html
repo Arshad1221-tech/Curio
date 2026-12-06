@@ -1,38 +1,44 @@
 {#
-  Item card.
+  Item card for grid and list views (the list layout is a CSS class on the grid).
   Expects: item
-  Optional: readonly (bool)  - public/shared pages: no links or buttons
-            remove_from (Collection) - shows a "remove from collection" button
+  Optional: readonly (bool)           - public/shared pages: no links or buttons
+            remove_from (Collection)  - shows a "remove from this collection" button
 #}
 {% import "partials/_macros.html" as ui with context %}
 <article class="item-card">
-  {{ ui.cover(item, lookup=None if readonly else 'item') }}
-  <span class="item-type-badge"><i class="bi {{ item.media_icon }} me-1"></i>{{ item.media_label }}</span>
-  {% if not readonly %}
-  <button type="button" class="fav-toggle {{ 'is-active' if item.is_favourite }}" data-favourite-toggle
-          data-item-id="{{ item.id }}" aria-pressed="{{ 'true' if item.is_favourite else 'false' }}"
-          title="{{ 'Remove from favourites' if item.is_favourite else 'Add to favourites' }}">
-    <i class="bi {{ 'bi-heart-fill' if item.is_favourite else 'bi-heart' }}"></i>
-    <span class="visually-hidden">Toggle favourite for {{ item.title }}</span>
-  </button>
-  {% elif item.is_favourite %}
-  <span class="fav-toggle is-active" title="Favourite"><i class="bi bi-heart-fill"></i><span class="visually-hidden">Favourite</span></span>
-  {% endif %}
-  <div class="item-card-body">
-    <h3 class="item-card-title">
-      {% if readonly %}{{ item.title }}{% else %}<a class="stretched-link text-reset text-decoration-none" href="/items/{{ item.id }}">{{ item.title }}</a>{% endif %}
-    </h3>
-    <div class="item-card-meta text-truncate">
-      {{ item.creator or '' }}{% if item.creator and item.release_year %} · {% endif %}{{ item.release_year or '' }}
+  <div class="item-card-art">
+    {{ ui.cover(item, lookup=None if readonly else 'item') }}
+    {% if not readonly %}
+    <div class="item-card-actions">
+      <a class="art-action" href="/items/{{ item.id }}" tabindex="-1" aria-hidden="true"><i class="bi bi-eye" aria-hidden="true"></i>View</a>
+      <a class="art-action" href="/items/{{ item.id }}/edit"><i class="bi bi-pencil" aria-hidden="true"></i>Edit<span class="visually-hidden"> {{ item.title }}</span></a>
     </div>
-    <div class="item-card-footer">
+    <button type="button" class="fav-toggle {{ 'is-active' if item.is_favourite }}" data-favourite-toggle data-item-id="{{ item.id }}"
+            aria-pressed="{{ 'true' if item.is_favourite else 'false' }}" aria-label="Favourite: {{ item.title }}"
+            title="{{ 'Remove from favourites' if item.is_favourite else 'Add to favourites' }}">
+      <i class="bi {{ 'bi-heart-fill' if item.is_favourite else 'bi-heart' }}" aria-hidden="true"></i>
+    </button>
+    {% elif item.is_favourite %}
+    <span class="fav-toggle is-active" title="Favourite"><i class="bi bi-heart-fill" aria-hidden="true"></i><span class="visually-hidden">Favourite</span></span>
+    {% endif %}
+  </div>
+  <div class="item-card-body">
+    <div class="item-card-heading">
+      <h3 class="item-card-title">
+        {% if readonly %}{{ item.title }}{% else %}<a class="item-card-link" href="/items/{{ item.id }}">{{ item.title }}</a>{% endif %}
+      </h3>
+      <p class="item-card-creator">{{ item.creator or '' }}{% if item.creator and item.release_year %} · {% endif %}{{ item.release_year or '' }}{% if not item.creator and not item.release_year %}&nbsp;{% endif %}</p>
+    </div>
+    <div class="item-card-meta">
+      {{ ui.type_label(item.media_type) }}
       {{ ui.stars(item.rating) }}
-      {% if item.status != 'completed' %}<span class="badge rounded-pill text-bg-light border small fw-medium">{{ item.status_label }}</span>{% endif %}
+      {% if not readonly %}{{ ui.status_pill(item.status, item.status_label) }}{% endif %}
     </div>
     {% if remove_from %}
-    <form method="post" action="/collections/{{ remove_from.id }}/items/{{ item.id }}/remove" class="position-relative z-2 mt-2">
+    <form class="item-card-extra" method="post" action="/collections/{{ remove_from.id }}/items/{{ item.id }}/remove"
+          data-confirm="Remove “{{ item.title }}” from this collection? It stays in your library." data-confirm-label="Remove">
       {{ ui.csrf_field() }}
-      <button class="btn btn-sm btn-light-subtle w-100" type="submit"><i class="bi bi-dash-circle me-1"></i>Remove</button>
+      <button class="btn btn-sm btn-ghost remove-btn" type="submit"><i class="bi bi-dash-circle" aria-hidden="true"></i>Remove<span class="visually-hidden"> {{ item.title }} from this collection</span></button>
     </form>
     {% endif %}
   </div>

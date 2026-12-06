@@ -1,0 +1,71 @@
+{#- Public pages (landing, shared collections, errors for visitors): marketing header and footer. -#}
+{% extends "base.html" %}
+
+{% block body_class %}public-body{% endblock %}
+
+{% block body %}
+<header class="public-header" data-scroll-header>
+  <div class="wrap public-nav">
+    <a class="brand" href="/">
+      <span class="brand-tile">{% include "partials/_logo.html" %}</span>
+      <span class="brand-name">{{ app_name }}</span>
+    </a>
+    <ul class="public-links">
+      <li><a href="/#how-it-works">How it works</a></li>
+      <li><a href="/#features">Features</a></li>
+      <li><a href="/#discovery">Discovery</a></li>
+    </ul>
+    <div class="public-cta">
+      {% if user %}
+      <a class="btn btn-primary btn-sm" href="/dashboard">Open your library<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      {% else %}
+      <a class="btn btn-ghost btn-sm" href="/login">Log in</a>
+      <a class="btn btn-primary btn-sm" href="/register">Sign up</a>
+      {% endif %}
+    </div>
+  </div>
+</header>
+
+<main id="main" class="public-main page-enter" tabindex="-1">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/">
+          <span class="brand-tile">{% include "partials/_logo.html" %}</span>
+          <span class="brand-name">{{ app_name }}</span>
+        </a>
+        <p class="footer-tagline">{{ tagline }}</p>
+      </div>
+      <div>
+        <h3>Product</h3>
+        <ul>
+          <li><a href="/#how-it-works">How it works</a></li>
+          <li><a href="/#features">Features</a></li>
+          <li><a href="/#discovery">Recommendations</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Account</h3>
+        <ul>
+          {% if user %}
+          <li><a href="/dashboard">Overview</a></li>
+          <li><a href="/items">My Library</a></li>
+          <li><a href="/profile">Profile</a></li>
+          {% else %}
+          <li><a href="/login">Log in</a></li>
+          <li><a href="/register">Create an account</a></li>
+          {% endif %}
+        </ul>
+      </div>
+    </div>
+    <div class="footer-small">
+      <span>&copy; {{ current_year() }} {{ app_name }}. Metadata from TMDB, Google Books and iTunes.</span>
+      <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+    </div>
+  </div>
+</footer>
+{% endblock %}

@@ -1,5 +1,6 @@
 {# Reusable UI macros. Import with: {% import "partials/_macros.html" as ui with context %} #}
 
+{# --- Forms ----------------------------------------------------------------- #}
 {% macro csrf_field() -%}
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 {%- endmacro %}
@@ -21,14 +22,47 @@
 
 {% macro form_errors(errors) -%}
 {% if errors and errors.get("__all__") %}
-<div class="alert alert-danger d-flex gap-2" role="alert"><i class="bi bi-exclamation-octagon mt-1"></i><div>{{ errors["__all__"] }}</div></div>
+<div class="form-errors" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><div>{{ errors["__all__"] }}</div></div>
 {% elif errors %}
-<div class="alert alert-danger d-flex gap-2" role="alert"><i class="bi bi-exclamation-octagon mt-1"></i><div>Please correct the highlighted fields below.</div></div>
+<div class="form-errors" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><div>Please correct the highlighted fields below.</div></div>
 {% endif %}
 {%- endmacro %}
 
-{# lookup='item'   -> missing cover is found and saved for this library item
-   lookup='search' -> missing cover is found for a title outside the library (recommendations) #}
+{# Star rating input. The extra hidden radio (value "") means "not rated"; a clear button can select it. #}
+{% macro star_input(value, id_prefix="rating", form_id=None, label_id=None) -%}
+<div class="star-input" role="radiogroup" {% if label_id %}aria-labelledby="{{ label_id }}"{% else %}aria-label="Your rating"{% endif %}>
+  {% for v in [5, 4, 3, 2, 1] %}
+  <input type="radio" id="{{ id_prefix }}-{{ v }}" name="rating" value="{{ v }}"{% if form_id %} form="{{ form_id }}"{% endif %} {{ 'checked' if value|string == v|string }}>
+  <label for="{{ id_prefix }}-{{ v }}" title="{{ v }} star{{ 's' if v > 1 }}"><i class="bi bi-star-fill" aria-hidden="true"></i><span class="visually-hidden">{{ v }} star{{ 's' if v > 1 }}</span></label>
+  {% endfor %}
+</div>
+<input type="radio" class="d-none" id="{{ id_prefix }}-none" name="rating" value=""{% if form_id %} form="{{ form_id }}"{% endif %} {{ 'checked' if not value }} tabindex="-1" aria-hidden="true">
+{%- endmacro %}
+
+{# --- Navigation ------------------------------------------------------------ #}
+{% macro nav_link(href, icon, label, current=False, avatar=None, key=None) -%}
+<li>
+  <a class="nav-item-link" href="{{ href }}" data-nav="{{ key or label|lower }}" data-tooltip="{{ label }}"{% if current %} aria-current="page"{% endif %}>
+    {% if avatar %}<span class="avatar avatar-sm" aria-hidden="true">{{ avatar }}</span>{% else %}<i class="bi {{ icon }}" aria-hidden="true"></i>{% endif %}
+    <span class="nav-label">{{ label }}</span>
+  </a>
+</li>
+{%- endmacro %}
+
+{# items: list of (label, href) pairs; the last one is the current page. #}
+{% macro breadcrumbs(items) -%}
+<nav aria-label="Breadcrumb">
+  <ol class="breadcrumbs">
+    {% for label, href in items %}
+    <li>{% if loop.last or not href %}<span aria-current="page">{{ label }}</span>{% else %}<a href="{{ href }}">{{ label }}</a>{% endif %}</li>
+    {% endfor %}
+  </ol>
+</nav>
+{%- endmacro %}
+
+{# --- Artwork & labels ------------------------------------------------------ #}
+{# lookup='item'   -> a missing cover is found and saved for this library item
+   lookup='search' -> a missing cover is found for a title outside the library (recommendations) #}
 {% macro cover(obj, mini=False, lookup=None) -%}
 {% set mtype = obj.media_type or "other" %}
 {% set auto = lookup and user and not obj.image_url and mtype in ('book', 'movie', 'tv', 'song', 'album') %}
@@ -37,7 +71,7 @@
        {%- if lookup == 'item' %} data-item-id="{{ obj.id }}"
        {%- else %} data-cover-title="{{ obj.title }}" data-cover-creator="{{ obj.creator or '' }}" data-cover-year="{{ obj.release_year or '' }}"{% endif %}
      {%- endif %}>
-  <div class="cover-placeholder" aria-hidden="true">
+  <div class="cover-placeholder{{ ' is-mini' if mini }}" aria-hidden="true">
     <i class="bi {{ media_meta(mtype).icon }}"></i>
     {% if not mini %}<span>{{ obj.title }}</span>{% endif %}
   </div>
@@ -47,28 +81,59 @@
 </div>
 {%- endmacro %}
 
+{% macro mosaic(collection, square=False) -%}
+{% set covers = collection.cover_images %}
+<div class="mosaic{{ ' mosaic-square' if square }}" data-count="{{ covers|length }}" aria-hidden="true">
+  {% if covers %}
+    {% for url in covers %}<img src="{{ url }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-mosaic-img>{% endfor %}
+  {% else %}
+    <div class="mosaic-empty">{{ collection.name[:1]|upper }}</div>
+  {% endif %}
+</div>
+{%- endmacro %}
+
 {% macro stars(rating, show_empty=False) -%}
 {% if rating %}
-<span class="stars" role="img" aria-label="Rated {{ rating }} out of 5">{% for i in range(1, 6) %}<i class="bi {{ 'bi-star-fill' if i <= rating else 'bi-star' }}"></i>{% endfor %}</span>
+<span class="stars" role="img" aria-label="Rated {{ rating }} out of 5">{% for i in range(1, 6) %}<i class="bi {{ 'bi-star-fill' if i <= rating else 'bi-star' }}" aria-hidden="true"></i>{% endfor %}</span>
 {% elif show_empty %}
 <span class="small text-muted">Not rated</span>
 {% endif %}
 {%- endmacro %}
 
-{% macro empty_state(icon, title, text, action_url=None, action_label=None, secondary_url=None, secondary_label=None) -%}
-<div class="curio-card empty-state">
-  <div class="empty-icon"><i class="bi {{ icon }}"></i></div>
-  <h2>{{ title }}</h2>
-  <p>{{ text }}</p>
+{% macro status_pill(status, label) -%}
+<span class="pill status-pill" data-status="{{ status }}">{{ label }}</span>
+{%- endmacro %}
+
+{% macro type_label(media_type) -%}
+{% set meta = media_meta(media_type) %}
+<span class="type-label"><i class="bi {{ meta.icon }}" aria-hidden="true"></i>{{ meta.label }}</span>
+{%- endmacro %}
+
+{# --- Feedback --------------------------------------------------------------- #}
+{% macro empty_state(icon, title, text, action_url=None, action_label=None, secondary_url=None, secondary_label=None, art=False) -%}
+<div class="empty">
+  {% if art %}
+  <div class="empty-art" aria-hidden="true"><span></span><span></span><span></span></div>
+  {% else %}
+  <div class="empty-icon" aria-hidden="true"><i class="bi {{ icon }}"></i></div>
+  {% endif %}
+  <h2 class="empty-title">{{ title }}</h2>
+  <p class="empty-text">{{ text }}</p>
   {% if action_url or secondary_url %}
-  <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
+  <div class="empty-actions">
     {% if action_url %}<a class="btn btn-primary" href="{{ action_url }}">{{ action_label }}</a>{% endif %}
-    {% if secondary_url %}<a class="btn btn-light-subtle" href="{{ secondary_url }}">{{ secondary_label }}</a>{% endif %}
+    {% if secondary_url %}<a class="btn btn-secondary" href="{{ secondary_url }}">{{ secondary_label }}</a>{% endif %}
   </div>
   {% endif %}
 </div>
 {%- endmacro %}
 
+{% macro scroller_buttons() -%}
+<button class="scroller-btn prev" type="button" data-scroll="-1" aria-label="Scroll back"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+<button class="scroller-btn next" type="button" data-scroll="1" aria-label="Scroll forward"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+{%- endmacro %}
+
+{# --- Charts ------------------------------------------------------------------ #}
 {% macro view_toggle() -%}
 <button type="button" class="view-toggle" data-view-toggle aria-pressed="false" title="Switch between the chart and a data table">
   <i class="bi bi-table" aria-hidden="true"></i><span>Table</span>
@@ -78,7 +143,7 @@
 {% macro chart_head(id, title, subtitle=None, toggle=True, link_url=None, link_label=None) -%}
 <div class="chart-head">
   <div>
-    <h2 id="{{ id }}" class="chart-title">{{ title }}</h2>
+    <h3 id="{{ id }}" class="chart-title">{{ title }}</h3>
     {% if subtitle %}<p class="chart-sub">{{ subtitle }}</p>{% endif %}
   </div>
   {% if link_url or toggle %}
@@ -113,12 +178,13 @@
 </li>
 {%- endmacro %}
 
+{# --- Pagination ---------------------------------------------------------------- #}
 {% macro pagination(page, pages, params) -%}
 {% if pages > 1 %}
-<nav aria-label="Pagination" class="mt-4">
+<nav aria-label="Pagination">
   <ul class="pagination justify-content-center flex-wrap">
     <li class="page-item {{ 'disabled' if page <= 1 }}">
-      <a class="page-link" href="{{ query_string(params, page=page - 1) if page > 1 else '#' }}" aria-label="Previous page">&laquo;</a>
+      <a class="page-link" href="{{ query_string(params, page=page - 1) if page > 1 else '#' }}" aria-label="Previous page"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
     </li>
     {% for p in range(1, pages + 1) %}
       {% if p == 1 or p == pages or (p - page)|abs <= 2 %}
@@ -130,7 +196,7 @@
       {% endif %}
     {% endfor %}
     <li class="page-item {{ 'disabled' if page >= pages }}">
-      <a class="page-link" href="{{ query_string(params, page=page + 1) if page < pages else '#' }}" aria-label="Next page">&raquo;</a>
+      <a class="page-link" href="{{ query_string(params, page=page + 1) if page < pages else '#' }}" aria-label="Next page"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
     </li>
   </ul>
 </nav>

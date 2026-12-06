@@ -1,28 +1,29 @@
-{# Recommendation card. Expects: rec (Recommendation), next_url (str) #}
+{# Recommendation card. Expects: rec (Recommendation), next_url (str).
+   Optional: rec_layout = 'row' for the wide horizontal card used on the overview. #}
 {% import "partials/_macros.html" as ui with context %}
 {% set c = rec.item %}
-<article class="item-card">
-  <div class="position-relative">
+<article class="rec-card{{ ' rec-card-row' if rec_layout == 'row' }}">
+  <div class="item-card-art">
     {{ ui.cover(c, lookup='search') }}
-    {% if rec.match_percent %}<span class="match-badge" title="Relative match compared with your other suggestions">{{ rec.match_percent }}% match</span>{% endif %}
+    {% if rec.match_percent %}<span class="match-badge" title="How closely this matches your taste, compared with your other suggestions">{{ rec.match_percent }}% match</span>{% endif %}
   </div>
-  <span class="item-type-badge"><i class="bi {{ media_meta(c.media_type).icon }} me-1"></i>{{ media_meta(c.media_type).label }}</span>
-  <div class="item-card-body">
-    <h3 class="item-card-title">{{ c.title }}</h3>
-    <div class="item-card-meta text-truncate">
-      {{ c.creator or '' }}{% if c.creator and c.release_year %} · {% endif %}{{ c.release_year or '' }}
-    </div>
+  <div class="min-w-0">
+    {{ ui.type_label(c.media_type) }}
+    <h3 class="item-card-title mt-1">{{ c.title }}</h3>
+    <p class="item-card-creator">{{ c.creator or '' }}{% if c.creator and c.release_year %} · {% endif %}{{ c.release_year or '' }}</p>
     {% if rec.reasons %}
-    <ul class="reason-list">
-      {% for reason in rec.reasons %}<li><i class="bi bi-stars"></i><span>{{ reason }}</span></li>{% endfor %}
+    <ul class="rec-reasons" aria-label="Why it was suggested">
+      {% for reason in rec.reasons %}<li><i class="bi bi-stars" aria-hidden="true"></i><span>{{ reason }}</span></li>{% endfor %}
     </ul>
     {% endif %}
-    <div class="small text-muted mt-2">
-      {% if c.origin == 'online' %}<i class="bi bi-cloud me-1"></i>From {{ EXTERNAL_SOURCES.get(c.source, c.source) }}
-      {% elif c.origin == 'community' %}<i class="bi bi-people me-1"></i>Shared by the community
-      {% else %}<i class="bi bi-bookmark-star me-1"></i>From the {{ app_name }} catalogue{% endif %}
-    </div>
-    <form method="post" action="/recommendations/save" class="mt-2">
+    <p class="rec-source">
+      {% if c.origin == 'online' %}<i class="bi bi-cloud" aria-hidden="true"></i>From {{ EXTERNAL_SOURCES.get(c.source, c.source) }}
+      {% elif c.origin == 'community' %}<i class="bi bi-people" aria-hidden="true"></i>Shared by the community
+      {% else %}<i class="bi bi-bookmark-star" aria-hidden="true"></i>From the {{ app_name }} catalogue{% endif %}
+    </p>
+  </div>
+  <div class="rec-actions">
+    <form method="post" action="/recommendations/save" data-ajax-save>
       {{ ui.csrf_field() }}
       <input type="hidden" name="next" value="{{ next_url }}">
       <input type="hidden" name="media_type" value="{{ c.media_type }}">
@@ -36,10 +37,10 @@
       <input type="hidden" name="external_source" value="{{ c.source if c.source in EXTERNAL_SOURCES else 'manual' }}">
       <input type="hidden" name="external_id" value="{{ c.external_id or '' }}">
       <input type="hidden" name="external_url" value="{{ c.external_url or '' }}">
-      <button class="btn btn-sm btn-outline-primary w-100" type="submit"><i class="bi bi-bookmark-plus me-1"></i>Add to wishlist</button>
+      <button class="btn btn-sm btn-outline-primary rec-save-btn" type="submit"><i class="bi bi-bookmark-plus" aria-hidden="true"></i><span>Add to wishlist</span></button>
     </form>
     {% if c.external_url %}
-    <a class="small mt-2 d-inline-block" href="{{ c.external_url }}" target="_blank" rel="noopener noreferrer">View details <i class="bi bi-box-arrow-up-right"></i></a>
+    <a class="btn btn-sm btn-ghost" href="{{ c.external_url }}" target="_blank" rel="noopener noreferrer">View details<i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>
     {% endif %}
   </div>
 </article>

@@ -1,0 +1,122 @@
+{#- Signed-in application shell: sidebar (desktop), top bar with search, bottom navigation (mobile). -#}
+{% extends "base.html" %}
+{% import "partials/_macros.html" as ui with context %}
+
+{% block body_class %}app-body{% endblock %}
+
+{% block body %}
+<div class="app">
+  <aside class="sidebar" aria-label="Sidebar">
+    <a class="brand" href="/dashboard">
+      <span class="brand-tile">{% include "partials/_logo.html" %}</span>
+      <span class="brand-name">{{ app_name }}</span>
+    </a>
+
+    <a class="btn btn-primary sidebar-add" href="/items/new" data-tooltip="Add item">
+      <i class="bi bi-plus-lg" aria-hidden="true"></i><span class="nav-label">Add item</span>
+    </a>
+
+    <nav aria-label="Primary">
+      <div class="nav-section">
+        <span class="nav-section-label">Library</span>
+        <ul class="nav-list">
+          {{ ui.nav_link("/dashboard", "bi-house-door", "Overview", active == "dashboard") }}
+          {{ ui.nav_link("/items", "bi-collection", "My Library", active == "items") }}
+          {{ ui.nav_link("/collections", "bi-folder2-open", "Collections", active == "collections") }}
+        </ul>
+      </div>
+      <div class="nav-section">
+        <span class="nav-section-label">Explore</span>
+        <ul class="nav-list">
+          {{ ui.nav_link("/discover", "bi-compass", "Discover", active == "discover") }}
+          {{ ui.nav_link("/recommendations", "bi-stars", "Recommendations", active == "recommendations") }}
+        </ul>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <ul class="nav-list" aria-label="Account">
+        {{ ui.nav_link("/profile", None, "Profile", active == "profile", avatar=user.initials, key="profile") }}
+        {{ ui.nav_link("/profile#settings", "bi-gear", "Settings", False, key="settings") }}
+      </ul>
+      <button type="button" class="nav-item-link sidebar-collapse-btn" data-sidebar-toggle aria-expanded="true" data-tooltip="Expand sidebar">
+        <i class="bi bi-chevron-double-left" aria-hidden="true"></i><span class="nav-label" data-sidebar-toggle-label>Collapse sidebar</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar" data-scroll-header>
+      <a class="brand topbar-brand" href="/dashboard">
+        <span class="brand-tile">{% include "partials/_logo.html" %}</span>
+        <span class="brand-name">{{ app_name }}</span>
+      </a>
+
+      <div class="topbar-context">
+        {% block topbar %}{% endblock %}
+      </div>
+
+      <form class="global-search" role="search" method="get" action="/items" data-global-search>
+        <div class="input-icon">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <label class="visually-hidden" for="global-q">Search your library</label>
+          <input id="global-q" class="form-control" type="search" name="q" maxlength="100"
+                 placeholder="Search your library…" autocomplete="off" spellcheck="false"
+                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="global-results">
+          <kbd class="kbd-hint" aria-hidden="true">/</kbd>
+        </div>
+        <div class="search-panel" id="global-results" role="listbox" aria-label="Search suggestions" hidden></div>
+      </form>
+
+      <div class="topbar-actions">
+        <button class="btn btn-ghost btn-icon search-toggle" type="button" aria-label="Search your library" aria-expanded="false" data-search-toggle>
+          <i class="bi bi-search" aria-hidden="true"></i>
+        </button>
+        <div class="dropdown">
+          <button class="avatar-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for {{ user.name }}">
+            <span class="avatar" aria-hidden="true">{{ user.initials }}</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li>
+              <div class="menu-user">
+                <span class="avatar" aria-hidden="true">{{ user.initials }}</span>
+                <div class="min-w-0"><strong>{{ user.name }}</strong><span>@{{ user.username }}</span></div>
+              </div>
+            </li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="/profile"><i class="bi bi-person" aria-hidden="true"></i>Profile</a></li>
+            <li><a class="dropdown-item" href="/profile#settings"><i class="bi bi-gear" aria-hidden="true"></i>Settings</a></li>
+            <li class="d-lg-none"><a class="dropdown-item" href="/recommendations"><i class="bi bi-stars" aria-hidden="true"></i>Recommendations</a></li>
+            <li><a class="dropdown-item" href="/export/library.pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Export library (PDF)</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li>
+              <form method="post" action="/logout">
+                {{ ui.csrf_field() }}
+                <button class="dropdown-item text-danger" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Log out</button>
+              </form>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="content page-enter" tabindex="-1">
+      {% block content %}{% endblock %}
+      <footer class="app-footer">
+        <span>{{ app_name }} · <em>{{ tagline }}</em></span>
+        <span>Metadata from TMDB, Google Books and iTunes. This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+      </footer>
+    </main>
+  </div>
+</div>
+
+<nav class="bottom-nav" aria-label="Primary">
+  <a href="/dashboard"{% if active == "dashboard" %} aria-current="page"{% endif %}><i class="bi bi-house-door" aria-hidden="true"></i>Home</a>
+  <a href="/items"{% if active == "items" %} aria-current="page"{% endif %}><i class="bi bi-collection" aria-hidden="true"></i>Library</a>
+  <a href="/items/new" class="bottom-add"><span class="bottom-add-icon" aria-hidden="true"><i class="bi bi-plus-lg"></i></span>Add</a>
+  <a href="/collections"{% if active == "collections" %} aria-current="page"{% endif %}><i class="bi bi-folder2-open" aria-hidden="true"></i>Collections</a>
+  <a href="/discover"{% if active in ("discover", "recommendations") %} aria-current="page"{% endif %}><i class="bi bi-compass" aria-hidden="true"></i>Discover</a>
+</nav>
+{% endblock %}
+
+{% block layout_scripts %}<script src="/static/js/shell.js"></script>{% endblock %}

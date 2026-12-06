@@ -1,108 +1,168 @@
-{% extends "base.html" %}
-
-{% block body_class %}landing-page{% endblock %}
-{% block main_class %}{% endblock %}
-{% block flash_class %}container pt-4{% endblock %}
+{% extends "layouts/public.html" %}
 
 {% block content %}
-<section class="hero">
-  <div class="container">
-    <div class="row align-items-center g-5">
-      <div class="col-lg-6">
-        <p class="eyebrow mb-3">Your personal interest library</p>
-        <img class="hero-mark" src="/static/img/logo-mark.png" alt="" width="90" height="84">
-        <h1 class="hero-title">{{ app_name }}</h1>
-        <p class="hero-tagline">{{ tagline }}</p>
-        <p class="hero-copy mb-4">
-          Keep the books, movies, TV shows, songs and albums you love in one beautiful place.
-          Rate them, tag them, organise them into collections — and let {{ app_name }} suggest what to enjoy next.
-        </p>
-        <div class="d-flex flex-wrap gap-2">
-          {% if user %}
-          <a class="btn btn-accent btn-lg" href="/dashboard"><i class="bi bi-grid-1x2 me-2"></i>Go to your dashboard</a>
-          <a class="btn btn-ghost-light btn-lg" href="/recommendations">Discover something new</a>
-          {% else %}
-          <a class="btn btn-accent btn-lg" href="/register">Start your collection</a>
-          <a class="btn btn-ghost-light btn-lg" href="/login">I already have an account</a>
-          {% endif %}
-        </div>
+<section class="landing-hero" aria-labelledby="hero-title">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow"><i class="bi bi-stars" aria-hidden="true"></i>Your personal interest library</p>
+      <h1 class="hero-title" id="hero-title">{{ tagline }}</h1>
+      <p class="hero-lead">
+        {{ app_name }} is a calm, beautiful home for the books, films, shows, songs and albums you love.
+        Rate them, annotate them, gather them into collections — and get thoughtful suggestions for what to enjoy next.
+      </p>
+      <div class="hero-actions">
+        {% if user %}
+        <a class="btn btn-primary btn-lg" href="/dashboard">Open your library<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        <a class="btn btn-secondary btn-lg" href="/discover">Explore Discover</a>
+        {% else %}
+        <a class="btn btn-primary btn-lg" href="/register">Sign up — it’s free</a>
+        <a class="btn btn-secondary btn-lg" href="#how-it-works">Explore {{ app_name }}</a>
+        {% endif %}
       </div>
-      <div class="col-lg-6 d-none d-md-block">
-        <div class="shelf" aria-hidden="true">
-          <div class="shelf-card"><i class="bi bi-book"></i><div><small>Books</small><strong>Stories worth rereading</strong></div></div>
-          <div class="shelf-card"><i class="bi bi-film"></i><div><small>Movies</small><strong>Your film night shortlist</strong></div></div>
-          <div class="shelf-card"><i class="bi bi-tv"></i><div><small>TV Shows</small><strong>Series to binge next</strong></div></div>
-          <div class="shelf-card square"><i class="bi bi-music-note-beamed"></i><div><small>Songs</small><strong>On repeat</strong></div></div>
-          <div class="shelf-card square"><i class="bi bi-vinyl"></i><div><small>Albums</small><strong>Desert-island picks</strong></div></div>
-        </div>
+      <div class="hero-sources">
+        <span>Details and artwork from</span>
+        <span class="pill">TMDB</span><span class="pill">Google Books</span><span class="pill">iTunes</span>
       </div>
+    </div>
+
+    <div class="hero-art" aria-hidden="true">
+      <div class="faux faux-lantern faux-1"><span class="faux-title">The Lantern Keeper</span><span class="faux-by">Mara Ashdown</span></div>
+      <div class="faux faux-atlas poster faux-2"><span class="faux-title">Midnight Atlas</span><span class="faux-by">A film by Ren Okafor</span></div>
+      <div class="faux faux-salt faux-3"><span class="faux-title">Salt &amp; Signal</span><span class="faux-by">Ines Calloway</span></div>
+      <div class="faux faux-moons square faux-4"><span class="faux-title">Paper Moons</span><span class="faux-by">The Quiet Hours</span></div>
+      <div class="faux faux-field square faux-5"><span class="faux-title">Fieldwork</span><span class="faux-by">Okoro Ensemble</span></div>
+      <div class="float-card float-rec"><i class="bi bi-stars"></i><div><strong>Because you love slow sci-fi</strong><small>92% match · Midnight Atlas</small></div></div>
+      <div class="float-card float-col"><i class="bi bi-heart-fill float-heart"></i><div><strong>Weekend watchlist</strong><small>12 items · shared</small></div></div>
     </div>
   </div>
 </section>
 
-<section class="container py-5">
-  <div class="text-center mb-5">
-    <p class="eyebrow">Everything in one place</p>
-    <h2 class="display-6">A home for every favourite</h2>
-  </div>
-  <div class="row g-4">
-    <div class="col-md-6 col-lg-3">
-      <div class="curio-card feature-card">
-        <div class="feature-icon"><i class="bi bi-collection"></i></div>
-        <h3 class="h5">Collect</h3>
-        <p class="text-muted mb-0">Add books, films, shows and music in seconds with covers and details from TMDB, Google Books and iTunes.</p>
-      </div>
-    </div>
-    <div class="col-md-6 col-lg-3">
-      <div class="curio-card feature-card">
-        <div class="feature-icon gold"><i class="bi bi-folder2-open"></i></div>
-        <h3 class="h5">Organise</h3>
-        <p class="text-muted mb-0">Create custom collections, add ratings, tags, favourites and personal notes, then search and filter instantly.</p>
-      </div>
-    </div>
-    <div class="col-md-6 col-lg-3">
-      <div class="curio-card feature-card">
-        <div class="feature-icon sky"><i class="bi bi-compass"></i></div>
-        <h3 class="h5">Discover</h3>
-        <p class="text-muted mb-0">Personalised recommendations based on the genres, tags, themes and ratings you care about most.</p>
-      </div>
-    </div>
-    <div class="col-md-6 col-lg-3">
-      <div class="curio-card feature-card">
-        <div class="feature-icon clay"><i class="bi bi-share"></i></div>
-        <h3 class="h5">Share</h3>
-        <p class="text-muted mb-0">Publish a collection with a private link, or export it as a polished PDF to keep or print.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="container pb-5">
-  <div class="row g-4 align-items-center">
-    <div class="col-lg-5">
+<section class="landing-section" id="how-it-works" aria-labelledby="how-title">
+  <div class="wrap">
+    <div class="section-intro center">
       <p class="eyebrow">How it works</p>
-      <h2 class="display-6 mb-3">From “I loved that” to “what’s next?”</h2>
-      <p class="text-muted">{{ app_name }} learns from what you save. The more you rate and tag, the sharper your suggestions become.</p>
+      <h2 class="display-heading" id="how-title">From “I loved that” to “what’s next?”</h2>
+      <p>{{ app_name }} learns from what you save. The more you rate and tag, the sharper your suggestions become.</p>
     </div>
-    <div class="col-lg-7">
-      <div class="curio-card curio-card-body d-grid gap-4">
-        <div class="d-flex gap-3"><span class="step-number">1</span><div><h3 class="h6 mb-1">Save what you love</h3><p class="text-muted mb-0">Search for a title, pick the right match and {{ app_name }} fills in the details and artwork.</p></div></div>
-        <div class="d-flex gap-3"><span class="step-number">2</span><div><h3 class="h6 mb-1">Make it yours</h3><p class="text-muted mb-0">Rate it, mark it as a favourite, tag it and jot down why it mattered to you.</p></div></div>
-        <div class="d-flex gap-3"><span class="step-number">3</span><div><h3 class="h6 mb-1">Discover what’s next</h3><p class="text-muted mb-0">Get ranked recommendations with clear reasons — “because you enjoy Science Fiction and Mystery”.</p></div></div>
+    <ol class="steps">
+      <li class="step-card">
+        <span class="step-n" aria-hidden="true">01</span>
+        <h3>Save what you love</h3>
+        <p>Search TMDB, Google Books or iTunes, pick the right match and {{ app_name }} fills in the details and artwork.</p>
+        <div class="step-visual" aria-hidden="true">
+          <div class="mock-search"><i class="bi bi-search"></i>the lantern keeper</div>
+          <div class="mock-row"><span class="mock-thumb faux-lantern"></span><span class="mock-lines"><span></span><span></span></span></div>
+          <div class="mock-row"><span class="mock-thumb faux-salt"></span><span class="mock-lines"><span></span><span></span></span></div>
+        </div>
+      </li>
+      <li class="step-card">
+        <span class="step-n" aria-hidden="true">02</span>
+        <h3>Make it yours</h3>
+        <p>Rate it, mark it as a favourite, tag it and jot down a private note about why it mattered.</p>
+        <div class="step-visual" aria-hidden="true">
+          <span class="stars stars-lg"><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star"></i></span>
+          <div class="label-row mt-3"><span class="tag-link">#comfort read</span><span class="tag-link">#rainy day</span><span class="genre-link">Mystery</span></div>
+        </div>
+      </li>
+      <li class="step-card">
+        <span class="step-n" aria-hidden="true">03</span>
+        <h3>Discover what’s next</h3>
+        <p>Get ranked suggestions with clear reasons — “because you enjoy Science Fiction and Mystery”.</p>
+        <div class="step-visual" aria-hidden="true">
+          <div class="mock-row mt-0"><span class="mock-thumb faux-atlas"></span><span class="mock-lines"><span></span><span></span></span><span class="pill pill-suggested">94%</span></div>
+          <ul class="rec-reasons"><li><i class="bi bi-stars"></i><span>Because you enjoy Science Fiction</span></li></ul>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="landing-section pt-0" id="features" aria-labelledby="features-title">
+  <div class="wrap">
+    <div class="section-intro">
+      <p class="eyebrow">Everything in one place</p>
+      <h2 class="display-heading" id="features-title">A home for every favourite</h2>
+      <p>Built for people who love stories, songs and ideas — and want to remember them.</p>
+    </div>
+    <div class="features">
+      <div class="feature">
+        <div class="feature-icon" aria-hidden="true"><i class="bi bi-collection"></i></div>
+        <h3>Everything in one place</h3>
+        <p>Books, films, TV shows, songs and albums side by side, with covers and details filled in automatically.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon" aria-hidden="true"><i class="bi bi-folder2-open"></i></div>
+        <h3>Collections that feel curated</h3>
+        <p>Gather favourites into lists like “Cosy winter reads” or “Road-trip albums” and browse them like a shelf.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon" aria-hidden="true"><i class="bi bi-star"></i></div>
+        <h3>Ratings, notes and tags</h3>
+        <p>Rate on five stars, mark favourites, tag freely and keep private notes about the moments that stayed with you.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon" aria-hidden="true"><i class="bi bi-compass"></i></div>
+        <h3>Suggestions that explain themselves</h3>
+        <p>Every recommendation says why — your genres, creators, tags and ratings shape what comes next.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon" aria-hidden="true"><i class="bi bi-share"></i></div>
+        <h3>Share or export</h3>
+        <p>Publish a collection with an unguessable link, or download it as a polished PDF to keep or print.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon" aria-hidden="true"><i class="bi bi-shield-lock"></i></div>
+        <h3>Private by design</h3>
+        <p>Your notes and tags never appear on shared pages. Your library belongs to you.</p>
       </div>
     </div>
   </div>
 </section>
 
-<section class="container pb-5">
-  <div class="cta-band text-center">
-    <h2 class="display-5 mb-2">{{ app_name }}</h2>
-    <p class="fs-5 fst-italic mb-4 opacity-75">{{ tagline }}</p>
-    {% if user %}
-    <a class="btn btn-accent btn-lg" href="/items/new"><i class="bi bi-plus-lg me-2"></i>Add your next favourite</a>
-    {% else %}
-    <a class="btn btn-accent btn-lg" href="/register">Create your free account</a>
-    {% endif %}
+<section class="landing-section preview-band" id="discovery" aria-labelledby="discovery-title">
+  <div class="wrap preview-grid">
+    <div>
+      <p class="eyebrow">Discovery</p>
+      <h2 class="display-heading" id="discovery-title">Recommendations with a reason</h2>
+      <p class="text-muted fs-5 mb-0">
+        {{ app_name }} looks at what you rate highly, favourite and tag, then ranks suggestions from its catalogue,
+        the community and — if you like — TMDB, Google Books and iTunes. Each one tells you why it was chosen.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="{{ '/recommendations' if user else '/register' }}">{{ 'See your recommendations' if user else 'Get personal suggestions' }}</a>
+      </div>
+    </div>
+    <div class="preview-cards" aria-hidden="true">
+      <div class="preview-card">
+        <div class="position-relative"><div class="faux faux-atlas poster"><span class="faux-title">Midnight Atlas</span><span class="faux-by">Ren Okafor</span></div><span class="match-badge">94% match</span></div>
+        <span class="preview-title">Midnight Atlas</span>
+        <ul class="rec-reasons"><li><i class="bi bi-stars"></i><span>Because you enjoy Science Fiction</span></li></ul>
+      </div>
+      <div class="preview-card">
+        <div class="position-relative"><div class="faux faux-orchard"><span class="faux-title">The Quiet Orchard</span><span class="faux-by">Ada Fenwick</span></div><span class="match-badge">88% match</span></div>
+        <span class="preview-title">The Quiet Orchard</span>
+        <ul class="rec-reasons"><li><i class="bi bi-stars"></i><span>Matches your tag #comfort read</span></li></ul>
+      </div>
+      <div class="preview-card">
+        <div class="position-relative"><div class="faux faux-moons square"><span class="faux-title">Paper Moons</span><span class="faux-by">The Quiet Hours</span></div><span class="match-badge">81% match</span></div>
+        <span class="preview-title">Paper Moons</span>
+        <ul class="rec-reasons"><li><i class="bi bi-stars"></i><span>Because you love Ambient albums</span></li></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="landing-section" aria-labelledby="cta-title">
+  <div class="wrap">
+    <div class="cta-band">
+      <h2 id="cta-title">Start your collection today</h2>
+      <p>Add your first favourite in seconds. {{ app_name }} takes care of the details.</p>
+      {% if user %}
+      <a class="btn btn-accent btn-lg" href="/items/new"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add your next favourite</a>
+      {% else %}
+      <a class="btn btn-accent btn-lg" href="/register">Create your free account</a>
+      {% endif %}
+    </div>
   </div>
 </section>
 {% endblock %}

@@ -1,0 +1,40 @@
+{#- Log in / register: brand panel beside the form (the panel is hidden on small screens). -#}
+{% extends "base.html" %}
+
+{% block body_class %}auth-body{% endblock %}
+
+{% block body %}
+<div class="auth">
+  <aside class="auth-aside">
+    <a class="brand" href="/">
+      <span class="brand-tile">{% include "partials/_logo.html" %}</span>
+      <span class="brand-name">{{ app_name }}</span>
+    </a>
+    <div>
+      <div class="auth-art" aria-hidden="true">
+        <div class="faux faux-lantern faux-1"><span class="faux-title">The Lantern Keeper</span><span class="faux-by">Mara Ashdown</span></div>
+        <div class="faux faux-atlas poster faux-2"><span class="faux-title">Midnight Atlas</span><span class="faux-by">Ren Okafor</span></div>
+        <div class="faux faux-salt faux-3"><span class="faux-title">Salt &amp; Signal</span><span class="faux-by">Ines Calloway</span></div>
+        <div class="faux faux-moons square faux-4"><span class="faux-title">Paper Moons</span><span class="faux-by">The Quiet Hours</span></div>
+      </div>
+      <h2>{{ tagline }}</h2>
+      <p>Books, films, shows, songs and albums — gathered in one calm, beautiful library that is entirely yours.</p>
+    </div>
+    <ul class="auth-points">
+      <li><i class="bi bi-check2-circle" aria-hidden="true"></i>Details and artwork filled in for you</li>
+      <li><i class="bi bi-check2-circle" aria-hidden="true"></i>Recommendations that explain themselves</li>
+      <li><i class="bi bi-check2-circle" aria-hidden="true"></i>Share collections or export them as PDFs</li>
+    </ul>
+  </aside>
+
+  <main id="main" class="auth-main page-enter" tabindex="-1">
+    <div class="auth-form">
+      <a class="brand auth-mobile-brand" href="/">
+        <span class="brand-tile">{% include "partials/_logo.html" %}</span>
+        <span class="brand-name">{{ app_name }}</span>
+      </a>
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+{% endblock %}

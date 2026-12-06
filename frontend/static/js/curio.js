@@ -1,12 +1,57 @@
 /* ==========================================================================
-   Curio - shared front-end behaviour
+   Curio — core helpers and shared interface behaviour (loaded on every page)
+
+   window.Curio exposes: csrfToken, getJSON, postJSON, submitForm, flashesFrom,
+   showToast, confirm, cover, debounce, MEDIA.
+   Page scripts: shell.js (app shell + global search), charts.js (dashboard),
+   lookup.js (add/edit item), item-detail.js (quick rating/status), discover.js.
    ========================================================================== */
 (function () {
   "use strict";
 
+  var MEDIA = {
+    book: { label: "Book", plural: "Books", icon: "bi-book", creator: "Author" },
+    movie: { label: "Movie", plural: "Movies", icon: "bi-film", creator: "Director" },
+    tv: { label: "TV Show", plural: "TV Shows", icon: "bi-tv", creator: "Creator" },
+    song: { label: "Song", plural: "Songs", icon: "bi-music-note-beamed", creator: "Artist" },
+    album: { label: "Album", plural: "Albums", icon: "bi-vinyl", creator: "Artist" },
+    other: { label: "Other", plural: "Other interests", icon: "bi-stars", creator: "Creator" },
+  };
+
+  function reducedMotion() {
+    return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function debounce(fn, wait) {
+    var timer = null;
+    return function () {
+      var args = arguments, self = this;
+      clearTimeout(timer);
+      timer = setTimeout(function () { fn.apply(self, args); }, wait);
+    };
+  }
+
   function csrfToken() {
     var meta = document.querySelector('meta[name="csrf-token"]');
     return meta ? meta.getAttribute("content") : "";
+  }
+
+  function errorMessage(data, status) {
+    if (data && typeof data.detail === "string") { return data.detail; }
+    if (data && Array.isArray(data.detail) && data.detail[0] && data.detail[0].msg) { return data.detail[0].msg; }
+    return status ? "Request failed (" + status + ")." : "Something went wrong. Please try again.";
+  }
+
+  /** GET JSON; resolves with parsed JSON or throws an Error with the server's message. */
+  async function getJSON(url, options) {
+    var response = await fetch(url, {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+      signal: options && options.signal,
+    });
+    var data = await response.json().catch(function () { return {}; });
+    if (!response.ok) { throw new Error(errorMessage(data, response.status)); }
+    return data;
   }
 
   /** POST JSON with the CSRF header; resolves with parsed JSON or throws. */
@@ -14,156 +59,378 @@
     var response = await fetch(url, {
       method: "POST",
       credentials: "same-origin",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        "X-CSRF-Token": csrfToken(),
-      },
+      headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-Token": csrfToken() },
       body: JSON.stringify(body || {}),
     });
     var data = await response.json().catch(function () { return {}; });
-    if (!response.ok) {
-      throw new Error(typeof data.detail === "string" ? data.detail : "Something went wrong. Please try again.");
-    }
+    if (!response.ok) { throw new Error(errorMessage(data)); }
     return data;
   }
 
-  /** GET JSON; resolves with parsed JSON or throws. */
-  async function getJSON(url) {
-    var response = await fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } });
-    var data = await response.json().catch(function () { return {}; });
-    if (!response.ok) {
-      throw new Error(typeof data.detail === "string" ? data.detail : "Request failed (" + response.status + ").");
-    }
-    return data;
+  /**
+   * Submit an ordinary HTML form in the background. The server answers with a
+   * redirect (Post/Redirect/Get), which fetch follows; the page it lands on is
+   * parsed so its one-time flash messages can be shown as toasts.
+   */
+  async function submitForm(form) {
+    var response = await fetch(form.action, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { Accept: "text/html,application/xhtml+xml" },
+      body: new URLSearchParams(new FormData(form)),
+    });
+    var html = await response.text();
+    var url = new URL(response.url || form.action, window.location.href);
+    return { response: response, url: url, doc: new DOMParser().parseFromString(html, "text/html") };
   }
 
-  /** Small Bootstrap toast for asynchronous feedback. */
+  function flashesFrom(doc) {
+    return Array.prototype.map.call(doc.querySelectorAll("[data-flash]"), function (el) {
+      var text = el.querySelector(".toast-message");
+      return { message: text ? text.textContent.trim() : "", variant: el.getAttribute("data-variant") || "success" };
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+     Toasts
+     ------------------------------------------------------------------------ */
+  var TOAST_ICONS = {
+    success: "bi-check-circle-fill",
+    danger: "bi-exclamation-octagon-fill",
+    warning: "bi-exclamation-triangle-fill",
+    info: "bi-info-circle-fill",
+  };
+
+  function dismissToast(toast) {
+    if (!toast || toast.classList.contains("is-leaving")) { return; }
+    toast.classList.add("is-leaving");
+    setTimeout(function () { toast.remove(); }, reducedMotion() ? 0 : 220);
+  }
+
+  function autoDismiss(toast, variant) {
+    if (variant === "danger" || variant === "warning") { return; } // problems stay until dismissed
+    var timer = setTimeout(function () { dismissToast(toast); }, 5000);
+    toast.addEventListener("mouseenter", function () { clearTimeout(timer); });
+    toast.addEventListener("focusin", function () { clearTimeout(timer); });
+    toast.addEventListener("mouseleave", function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { dismissToast(toast); }, 2500);
+    });
+  }
+
   function showToast(message, variant) {
-    var container = document.getElementById("toast-container");
-    if (!container || !window.bootstrap) { return; }
+    var stack = document.getElementById("toast-stack");
+    if (!stack || !message) { return null; }
+    variant = TOAST_ICONS[variant] ? variant : (variant === "dark" ? "info" : "success");
     var toast = document.createElement("div");
-    toast.className = "toast align-items-center border-0 text-bg-" + (variant || "dark");
-    toast.setAttribute("role", "status");
-    toast.setAttribute("aria-live", "polite");
-    var wrapper = document.createElement("div");
-    wrapper.className = "d-flex";
-    var body = document.createElement("div");
-    body.className = "toast-body";
-    body.textContent = message;
+    toast.className = "toast-card";
+    toast.setAttribute("data-variant", variant);
+    toast.setAttribute("role", variant === "danger" ? "alert" : "status");
+    var icon = document.createElement("i");
+    icon.className = "bi " + TOAST_ICONS[variant] + " toast-icon";
+    icon.setAttribute("aria-hidden", "true");
+    var text = document.createElement("div");
+    text.className = "toast-message";
+    text.textContent = message;
     var close = document.createElement("button");
     close.type = "button";
-    close.className = "btn-close btn-close-white me-2 m-auto";
-    close.setAttribute("data-bs-dismiss", "toast");
-    close.setAttribute("aria-label", "Close");
-    wrapper.appendChild(body);
-    wrapper.appendChild(close);
-    toast.appendChild(wrapper);
-    container.appendChild(toast);
-    var instance = new window.bootstrap.Toast(toast, { delay: 3200 });
-    toast.addEventListener("hidden.bs.toast", function () { toast.remove(); });
-    instance.show();
+    close.className = "toast-close";
+    close.setAttribute("aria-label", "Dismiss");
+    close.setAttribute("data-toast-close", "");
+    close.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
+    toast.appendChild(icon);
+    toast.appendChild(text);
+    toast.appendChild(close);
+    stack.appendChild(toast);
+    while (stack.children.length > 4) { stack.firstElementChild.remove(); }
+    autoDismiss(toast, variant);
+    return toast;
   }
 
-  window.Curio = { csrfToken: csrfToken, postJSON: postJSON, getJSON: getJSON, showToast: showToast };
-
-  // Confirmation prompt for destructive forms: <form data-confirm="Are you sure?">
-  document.addEventListener("submit", function (event) {
-    var form = event.target;
-    if (form.matches && form.matches("form[data-confirm]")) {
-      if (!window.confirm(form.getAttribute("data-confirm"))) { event.preventDefault(); }
-    }
+  document.addEventListener("click", function (event) {
+    var close = event.target.closest("[data-toast-close]");
+    if (close) { dismissToast(close.closest(".toast-card")); }
   });
 
-  // Broken cover images fall back to the styled placeholder underneath.
-  document.addEventListener("error", function (event) {
-    var img = event.target;
-    if (img && img.tagName === "IMG" && img.classList.contains("cover-img")) { img.remove(); }
+  // Server-rendered flash messages: re-add them as toasts so screen readers announce them.
+  (function promoteFlashes() {
+    var flashes = Array.prototype.slice.call(document.querySelectorAll("#toast-stack [data-flash]"));
+    flashes.forEach(function (el) {
+      var message = el.querySelector(".toast-message").textContent.trim();
+      var variant = el.getAttribute("data-variant");
+      el.remove();
+      showToast(message, variant);
+    });
+  })();
+
+  /* ------------------------------------------------------------------------
+     Confirmation dialog (styled modal; falls back to window.confirm)
+     ------------------------------------------------------------------------ */
+  function confirmDialog(message, options) {
+    options = options || {};
+    var modalEl = document.getElementById("confirm-modal");
+    if (!modalEl || !window.bootstrap) { return Promise.resolve(window.confirm(message)); }
+    return new Promise(function (resolve) {
+      modalEl.querySelector("#confirm-title").textContent = options.title || "Are you sure?";
+      modalEl.querySelector("#confirm-message").textContent = message;
+      var ok = modalEl.querySelector("#confirm-ok");
+      ok.textContent = options.label || "Confirm";
+      var modal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
+      var confirmed = false;
+      function onOk() { confirmed = true; modal.hide(); }
+      function onShown() { modalEl.querySelector("#confirm-cancel").focus(); }
+      function onHidden() {
+        ok.removeEventListener("click", onOk);
+        modalEl.removeEventListener("shown.bs.modal", onShown);
+        modalEl.removeEventListener("hidden.bs.modal", onHidden);
+        resolve(confirmed);
+      }
+      ok.addEventListener("click", onOk);
+      modalEl.addEventListener("shown.bs.modal", onShown);
+      modalEl.addEventListener("hidden.bs.modal", onHidden);
+      modal.show();
+    });
+  }
+
+  // <form data-confirm="Message" data-confirm-title="…" data-confirm-label="Delete">
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (!form.matches || !form.matches("form[data-confirm]")) { return; }
+    if (form.dataset.confirmed === "1") { delete form.dataset.confirmed; return; }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    var submitter = event.submitter || null;
+    confirmDialog(form.getAttribute("data-confirm"), {
+      title: form.getAttribute("data-confirm-title"),
+      label: form.getAttribute("data-confirm-label"),
+    }).then(function (ok) {
+      if (!ok) { return; }
+      form.dataset.confirmed = "1";
+      if (form.requestSubmit) { form.requestSubmit(submitter); } else { form.submit(); }
+    });
   }, true);
 
-  // Favourite toggles: <button data-favourite-toggle data-item-id="1">
+  /* ------------------------------------------------------------------------
+     Artwork
+     ------------------------------------------------------------------------ */
+  /** Build a cover element like the server's `cover` macro (used for live search results). */
+  function cover(obj, options) {
+    options = options || {};
+    var type = MEDIA[obj.media_type] ? obj.media_type : "other";
+    var el = document.createElement("div");
+    el.className = "cover" + (type === "song" || type === "album" ? " cover--square" : "");
+    el.setAttribute("data-type", type);
+    var placeholder = document.createElement("div");
+    placeholder.className = "cover-placeholder" + (options.mini ? " is-mini" : "");
+    placeholder.setAttribute("aria-hidden", "true");
+    var icon = document.createElement("i");
+    icon.className = "bi " + MEDIA[type].icon;
+    placeholder.appendChild(icon);
+    if (!options.mini) {
+      var title = document.createElement("span");
+      title.textContent = obj.title || "";
+      placeholder.appendChild(title);
+    }
+    el.appendChild(placeholder);
+    if (obj.image_url) {
+      var img = document.createElement("img");
+      img.className = "cover-img";
+      img.src = obj.image_url;
+      img.alt = "";
+      img.loading = "lazy";
+      img.referrerPolicy = "no-referrer";
+      el.appendChild(img);
+    }
+    return el;
+  }
+
+  // Broken images fall back to the styled placeholder underneath (mosaics just hide the tile).
+  document.addEventListener("error", function (event) {
+    var img = event.target;
+    if (!img || img.tagName !== "IMG") { return; }
+    if (img.classList.contains("cover-img") && !img.hasAttribute("data-preview-img")) { img.remove(); }
+    else if (img.hasAttribute("data-mosaic-img")) { img.style.visibility = "hidden"; }
+  }, true);
+
+  function addCoverImage(coverEl, url) {
+    if (!url || coverEl.querySelector(".cover-img")) { return; }
+    var img = document.createElement("img");
+    img.className = "cover-img";
+    img.alt = "";
+    img.loading = "lazy";
+    img.referrerPolicy = "no-referrer";
+    img.src = url;
+    coverEl.appendChild(img);
+    // A recommendation saved to the wishlist keeps the cover that was found.
+    var card = coverEl.closest(".rec-card, .item-card");
+    var field = card && card.querySelector('input[name="image_url"]');
+    if (field && !field.value) { field.value = url; }
+    // The item page's quick-edit form must not wipe the cover that was just saved.
+    var itemId = coverEl.getAttribute("data-item-id");
+    if (itemId) {
+      document.querySelectorAll('form[data-quick-update][data-item-id="' + itemId + '"] input[name="image_url"]').forEach(function (input) {
+        if (!input.value) { input.value = url; }
+      });
+    }
+  }
+
+  async function fetchCover(coverEl) {
+    if (coverEl.getAttribute("data-cover-auto") === "item") {
+      var saved = await postJSON("/api/items/" + coverEl.getAttribute("data-item-id") + "/cover");
+      return saved.image_url;
+    }
+    var params = new URLSearchParams({
+      type: coverEl.getAttribute("data-type"),
+      title: coverEl.getAttribute("data-cover-title") || "",
+      creator: coverEl.getAttribute("data-cover-creator") || "",
+      year: coverEl.getAttribute("data-cover-year") || "",
+    });
+    var found = await getJSON("/api/metadata/cover?" + params.toString());
+    return found.image_url;
+  }
+
+  (function loadMissingCovers() {
+    var queue = Array.prototype.slice.call(document.querySelectorAll(".cover[data-cover-auto]"));
+    if (!queue.length) { return; }
+    // A few requests at a time keeps the metadata providers' rate limits happy.
+    function next() {
+      var coverEl = queue.shift();
+      if (!coverEl) { return; }
+      fetchCover(coverEl)
+        .then(function (url) { addCoverImage(coverEl, url); })
+        .catch(function () { /* keep the styled placeholder */ })
+        .then(next);
+    }
+    for (var i = 0; i < 3; i++) { next(); }
+  })();
+
+  /* ------------------------------------------------------------------------
+     Favourites: <button data-favourite-toggle data-item-id="1">
+     ------------------------------------------------------------------------ */
   document.addEventListener("click", async function (event) {
     var button = event.target.closest("[data-favourite-toggle]");
     if (!button) { return; }
     event.preventDefault();
-    button.disabled = true;
+    if (button.getAttribute("aria-busy") === "true") { return; }
+    button.setAttribute("aria-busy", "true");
     try {
       var data = await postJSON("/api/items/" + button.getAttribute("data-item-id") + "/favourite");
       document.querySelectorAll('[data-favourite-toggle][data-item-id="' + data.id + '"]').forEach(function (btn) {
         btn.classList.toggle("is-active", data.is_favourite);
         btn.setAttribute("aria-pressed", data.is_favourite ? "true" : "false");
-        btn.setAttribute("title", data.is_favourite ? "Remove from favourites" : "Add to favourites");
+        if (btn.hasAttribute("title")) { btn.setAttribute("title", data.is_favourite ? "Remove from favourites" : "Add to favourites"); }
         var icon = btn.querySelector("i");
         if (icon) {
           icon.classList.toggle("bi-heart-fill", data.is_favourite);
           icon.classList.toggle("bi-heart", !data.is_favourite);
         }
         var label = btn.querySelector("[data-favourite-label]");
-        if (label) { label.textContent = data.is_favourite ? "Favourited" : "Add to favourites"; }
+        if (label) {
+          label.textContent = data.is_favourite
+            ? (btn.getAttribute("data-label-on") || "Favourite")
+            : (btn.getAttribute("data-label-off") || "Add to favourites");
+        }
       });
-      showToast(data.is_favourite ? "Added to favourites" : "Removed from favourites", "dark");
+      // Keep the item page's quick-edit form in sync so a later rating change doesn't undo this.
+      document.querySelectorAll('form[data-quick-update][data-item-id="' + data.id + '"] [data-quick-favourite]').forEach(function (input) {
+        input.value = data.is_favourite ? "1" : "";
+      });
+      if (data.is_favourite && !reducedMotion()) {
+        button.classList.remove("is-popping");
+        void button.offsetWidth; // restart the animation
+        button.classList.add("is-popping");
+      }
+      showToast(data.is_favourite ? "Added to favourites" : "Removed from favourites", "success");
     } catch (error) {
       showToast(error.message, "danger");
     } finally {
-      button.disabled = false;
+      button.removeAttribute("aria-busy");
     }
   });
 
+  /* ------------------------------------------------------------------------
+     Save recommendations / search results to the wishlist without leaving the page
+     ------------------------------------------------------------------------ */
+  document.addEventListener("submit", async function (event) {
+    var form = event.target;
+    if (!form.matches || !form.matches("form[data-ajax-save]")) { return; }
+    event.preventDefault();
+    var button = form.querySelector('[type="submit"]');
+    if (button) { button.disabled = true; }
+    try {
+      var result = await submitForm(form);
+      if (result.url.pathname === "/login") { window.location.href = result.url.href; return; }
+      if (!result.response.ok) { throw new Error("Couldn't save that right now. Please try again."); }
+      var flashes = flashesFrom(result.doc);
+      flashes.forEach(function (flash) { showToast(flash.message, flash.variant); });
+      if (flashes.some(function (flash) { return flash.variant === "danger"; })) {
+        if (button) { button.disabled = false; }
+        return;
+      }
+      var owned = flashes.some(function (flash) { return flash.variant === "info"; });
+      var card = form.closest(".rec-card");
+      if (card) { card.classList.add("is-saved"); }
+      if (button) {
+        button.innerHTML = '<i class="bi bi-bookmark-check-fill" aria-hidden="true"></i><span>' +
+          (owned ? "In your library" : "In your wishlist") + "</span>";
+      }
+    } catch (error) {
+      showToast(error.message, "danger");
+      if (button) { button.disabled = false; }
+    }
+  });
+
+  /* ------------------------------------------------------------------------
+     Small behaviours
+     ------------------------------------------------------------------------ */
   // Copy-to-clipboard buttons: <button data-copy="#input-id">
   document.addEventListener("click", async function (event) {
     var button = event.target.closest("[data-copy]");
     if (!button) { return; }
     var target = document.querySelector(button.getAttribute("data-copy"));
     if (!target) { return; }
-    var text = target.value || target.textContent;
     try {
-      await navigator.clipboard.writeText(text);
-      showToast("Link copied to clipboard", "dark");
+      await navigator.clipboard.writeText(target.value || target.textContent);
+      showToast("Link copied to clipboard", "success");
     } catch (error) {
       if (target.select) { target.select(); }
-      showToast("Press Ctrl+C to copy the link", "dark");
+      showToast("Press Ctrl+C to copy the link", "info");
     }
   });
 
-  // Auto-submit filter forms when a select or checkbox changes.
+  // Auto-submit filter forms when a select, checkbox or radio changes.
   document.addEventListener("change", function (event) {
     var field = event.target;
     var form = field.closest && field.closest("form[data-autosubmit]");
-    if (form && (field.tagName === "SELECT" || field.type === "checkbox")) {
+    if (form && (field.tagName === "SELECT" || field.type === "checkbox" || field.type === "radio")) {
       if (form.requestSubmit) { form.requestSubmit(); } else { form.submit(); }
     }
   });
 
   // Live preview for image URL inputs: <input data-image-preview="#preview">
-  function updatePreview(input) {
-    var target = document.querySelector(input.getAttribute("data-image-preview"));
-    if (!target) { return; }
-    var url = input.value.trim();
-    var valid = /^https?:\/\//i.test(url);
-    target.classList.toggle("d-none", !valid);
-    var img = target.querySelector("img");
-    if (img && valid) {
-      img.classList.remove("d-none");
-      img.src = url;
-    }
-  }
   document.querySelectorAll("[data-image-preview]").forEach(function (input) {
     var target = document.querySelector(input.getAttribute("data-image-preview"));
     var img = target && target.querySelector("img");
-    if (img) {
-      // A URL that doesn't load shows the placeholder instead of a broken-image icon.
-      img.addEventListener("error", function () { img.classList.add("d-none"); });
+    if (!img) { return; }
+    img.setAttribute("data-preview-img", "");
+    img.addEventListener("error", function () { img.classList.add("d-none"); });
+    img.addEventListener("load", function () { img.classList.remove("d-none"); });
+    function update() {
+      var url = input.value.trim();
+      var valid = /^https?:\/\//i.test(url);
+      target.classList.toggle("d-none", !valid);
+      if (valid && img.getAttribute("src") !== url) { img.src = url; }
     }
-    input.addEventListener("input", function () { updatePreview(input); });
-    updatePreview(input);
+    input.addEventListener("input", update);
+    update();
   });
 
-  // Re-open a modal after a failed submission so validation errors are visible.
+  // Re-open a modal after a failed submission so its validation errors are visible.
   document.querySelectorAll(".modal[data-open-on-load]").forEach(function (modal) {
     if (window.bootstrap) { window.bootstrap.Modal.getOrCreateInstance(modal).show(); }
   });
 
-  // Instant client-side filtering: <input data-filter-list="#list"> + children with data-filter-text
+  // Instant client-side filtering: <input data-filter-list="#list"> + rows with data-filter-text
   document.querySelectorAll("[data-filter-list]").forEach(function (input) {
     var list = document.querySelector(input.getAttribute("data-filter-list"));
     if (!list) { return; }
@@ -175,69 +442,26 @@
     });
   });
 
-  // Client-side "clear rating" link for the star input.
+  // Star ratings: "Clear" selects the hidden "not rated" radio; the button only shows when rated.
   document.addEventListener("click", function (event) {
-    var link = event.target.closest("[data-clear-rating]");
-    if (!link) { return; }
+    var button = event.target.closest("[data-clear-rating]");
+    if (!button) { return; }
     event.preventDefault();
-    var group = document.querySelector(link.getAttribute("data-clear-rating"));
-    if (!group) { return; }
-    group.querySelectorAll("input[type=radio]").forEach(function (radio) { radio.checked = radio.value === ""; });
+    var group = document.querySelector(button.getAttribute("data-clear-rating"));
+    var none = group && group.querySelector('input[name="rating"][value=""]');
+    if (!none) { return; }
+    none.checked = true;
+    none.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  document.addEventListener("change", function (event) {
+    var radio = event.target;
+    if (radio.name !== "rating" || !radio.closest) { return; }
+    var wrap = radio.closest(".star-input-wrap");
+    var clear = wrap && wrap.querySelector("[data-clear-rating]");
+    if (clear) { clear.hidden = radio.value === ""; }
   });
 
-  /* ------------------------------------------------------------------------
-     Automatic cover art for items and recommendations without an image
-     ------------------------------------------------------------------------ */
-  function addCoverImage(cover, url) {
-    if (!url || cover.querySelector(".cover-img")) { return; }
-    var img = document.createElement("img");
-    img.className = "cover-img";
-    img.alt = "";
-    img.loading = "lazy";
-    img.referrerPolicy = "no-referrer";
-    img.src = url;
-    cover.appendChild(img);
-    // A recommendation saved to the wishlist keeps the cover that was found.
-    var card = cover.closest(".item-card");
-    var field = card && card.querySelector('input[name="image_url"]');
-    if (field && !field.value) { field.value = url; }
-  }
-
-  async function fetchCover(cover) {
-    var url;
-    if (cover.getAttribute("data-cover-auto") === "item") {
-      url = "/api/items/" + cover.getAttribute("data-item-id") + "/cover";
-      var saved = await postJSON(url);
-      return saved.image_url;
-    }
-    var params = new URLSearchParams({
-      type: cover.getAttribute("data-type"),
-      title: cover.getAttribute("data-cover-title") || "",
-      creator: cover.getAttribute("data-cover-creator") || "",
-      year: cover.getAttribute("data-cover-year") || "",
-    });
-    var found = await getJSON("/api/metadata/cover?" + params.toString());
-    return found.image_url;
-  }
-
-  (function loadMissingCovers() {
-    var queue = Array.prototype.slice.call(document.querySelectorAll(".cover[data-cover-auto]"));
-    if (!queue.length) { return; }
-    // A few requests at a time keeps the metadata providers' rate limits happy.
-    function next() {
-      var cover = queue.shift();
-      if (!cover) { return; }
-      fetchCover(cover)
-        .then(function (url) { addCoverImage(cover, url); })
-        .catch(function () { /* keep the styled placeholder */ })
-        .then(next);
-    }
-    for (var i = 0; i < 3; i++) { next(); }
-  })();
-
-  /* ------------------------------------------------------------------------
-     Show / hide password: <button data-password-toggle="#password">
-     ------------------------------------------------------------------------ */
+  // Show / hide password: <button data-password-toggle="#password">
   document.addEventListener("click", function (event) {
     var button = event.target.closest("[data-password-toggle]");
     if (!button) { return; }
@@ -253,95 +477,104 @@
     input.focus();
   });
 
-  /* ------------------------------------------------------------------------
-     Charts: tooltip layer, table-view toggle, in-segment label fitting
-     ------------------------------------------------------------------------ */
-
-  // One shared tooltip. Values lead, labels follow; text is set with textContent.
-  var tip = null;
-  function ensureTip() {
-    if (tip) { return tip; }
-    tip = document.createElement("div");
-    tip.className = "viz-tip";
-    tip.setAttribute("role", "presentation");
-    var value = document.createElement("span");
-    value.className = "viz-tip-value";
-    var label = document.createElement("span");
-    label.className = "viz-tip-label";
-    var key = document.createElement("span");
-    key.className = "viz-tip-key";
-    var labelText = document.createElement("span");
-    label.appendChild(key);
-    label.appendChild(labelText);
-    tip.appendChild(value);
-    tip.appendChild(label);
-    document.body.appendChild(tip);
-    return tip;
-  }
-
-  function showTip(mark) {
-    var el = ensureTip();
-    el.querySelector(".viz-tip-value").textContent = mark.getAttribute("data-tip-value");
-    el.querySelector(".viz-tip-label span:last-child").textContent = mark.getAttribute("data-tip-label") || "";
-    var series = getComputedStyle(mark).getPropertyValue("--series").trim();
-    el.querySelector(".viz-tip-key").style.background = series || "";
-    var rect = mark.getBoundingClientRect();
-    var left = Math.min(Math.max(rect.left + rect.width / 2, 70), window.innerWidth - 70);
-    el.style.left = left + "px";
-    el.style.top = Math.max(rect.top, 56) + "px";
-    el.classList.add("is-visible");
-  }
-
-  function hideTip() {
-    if (tip) { tip.classList.remove("is-visible"); }
-  }
-
-  document.addEventListener("pointerover", function (event) {
-    var mark = event.target.closest && event.target.closest("[data-tip-value]");
-    if (mark) { showTip(mark); }
-  });
-  document.addEventListener("pointerout", function (event) {
-    var mark = event.target.closest && event.target.closest("[data-tip-value]");
-    if (mark && !mark.contains(event.relatedTarget)) { hideTip(); }
-  });
-  document.addEventListener("focusin", function (event) {
-    var mark = event.target.closest && event.target.closest("[data-tip-value]");
-    if (mark) { showTip(mark); } else { hideTip(); }
-  });
-  document.addEventListener("focusout", hideTip);
-  window.addEventListener("scroll", hideTip, { passive: true });
-
-  // Chart <-> table view: <button data-view-toggle> inside [data-chart]
-  document.addEventListener("click", function (event) {
-    var button = event.target.closest("[data-view-toggle]");
-    if (!button) { return; }
-    var card = button.closest("[data-chart]");
-    if (!card) { return; }
-    var showTable = button.getAttribute("aria-pressed") !== "true";
-    card.querySelectorAll('[data-view="chart"]').forEach(function (el) { el.hidden = showTable; });
-    card.querySelectorAll('[data-view="table"]').forEach(function (el) { el.hidden = !showTable; });
-    button.setAttribute("aria-pressed", showTable ? "true" : "false");
-    var text = button.querySelector("span");
-    if (text) { text.textContent = showTable ? "Chart" : "Table"; }
-    var icon = button.querySelector("i");
-    if (icon) { icon.className = showTable ? "bi bi-bar-chart" : "bi bi-table"; }
-    hideTip();
-  });
-
-  // A label printed inside a segment is shown only when it fits with padding
-  // (never clipped); otherwise the legend, tooltip and table view carry it.
-  function fitSegmentLabels() {
-    document.querySelectorAll("[data-fit]").forEach(function (label) {
-      label.hidden = false;
-      var segment = label.parentElement;
-      if (label.offsetWidth + 12 > segment.clientWidth) { label.hidden = true; }
+  // Grid / list switch remembered per page: <div data-layout-switch="library" data-layout-target="#grid">
+  document.querySelectorAll("[data-layout-switch]").forEach(function (group) {
+    var key = "curio:layout:" + group.getAttribute("data-layout-switch");
+    var target = document.querySelector(group.getAttribute("data-layout-target"));
+    function apply(layout) {
+      if (target) { target.classList.toggle("is-list", layout === "list"); }
+      group.querySelectorAll("[data-layout]").forEach(function (btn) {
+        btn.setAttribute("aria-pressed", btn.getAttribute("data-layout") === layout ? "true" : "false");
+      });
+    }
+    var saved = "grid";
+    try { saved = localStorage.getItem(key) || "grid"; } catch (e) { /* storage unavailable */ }
+    apply(saved);
+    group.addEventListener("click", function (event) {
+      var btn = event.target.closest("[data-layout]");
+      if (!btn) { return; }
+      var layout = btn.getAttribute("data-layout");
+      apply(layout);
+      try { localStorage.setItem(key, layout); } catch (e) { /* storage unavailable */ }
     });
-  }
-  var fitTimer = null;
-  window.addEventListener("resize", function () {
-    clearTimeout(fitTimer);
-    fitTimer = setTimeout(fitSegmentLabels, 120);
   });
-  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(fitSegmentLabels); }
-  fitSegmentLabels();
+
+  // Horizontal galleries with previous/next buttons: [data-scroller] > [data-scroller-track]
+  document.querySelectorAll("[data-scroller]").forEach(function (scroller) {
+    var track = scroller.querySelector("[data-scroller-track]");
+    if (!track) { return; }
+    var prev = scroller.querySelector('[data-scroll="-1"]');
+    var next = scroller.querySelector('[data-scroll="1"]');
+    function update() {
+      var max = track.scrollWidth - track.clientWidth - 2;
+      if (prev) { prev.disabled = track.scrollLeft <= 2; }
+      if (next) { next.disabled = track.scrollLeft >= max; }
+    }
+    scroller.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-scroll]");
+      if (!button) { return; }
+      track.scrollBy({ left: Number(button.getAttribute("data-scroll")) * track.clientWidth * 0.85, behavior: reducedMotion() ? "auto" : "smooth" });
+    });
+    track.addEventListener("scroll", debounce(update, 60), { passive: true });
+    window.addEventListener("resize", debounce(update, 120));
+    update();
+  });
+
+  // Tabs that follow the URL hash: [data-tabs] > [data-tab] controlling [aria-controls] panels.
+  document.querySelectorAll("[data-tabs]").forEach(function (list) {
+    var tabs = Array.prototype.slice.call(list.querySelectorAll("[data-tab]"));
+    function select(name, focus) {
+      var match = tabs.some(function (tab) { return tab.getAttribute("data-tab") === name; });
+      if (!match) { return; }
+      tabs.forEach(function (tab) {
+        var on = tab.getAttribute("data-tab") === name;
+        tab.setAttribute("aria-selected", on ? "true" : "false");
+        tab.tabIndex = on ? 0 : -1;
+        var panel = document.getElementById(tab.getAttribute("aria-controls"));
+        if (panel) { panel.toggleAttribute("data-tab-inactive", !on); }
+        if (on && focus) { tab.focus(); }
+      });
+      document.dispatchEvent(new CustomEvent("curio:tab", { detail: name }));
+    }
+    list.addEventListener("click", function (event) {
+      var tab = event.target.closest("[data-tab]");
+      if (!tab) { return; }
+      event.preventDefault();
+      select(tab.getAttribute("data-tab"));
+      history.replaceState(null, "", "#" + tab.getAttribute("data-tab"));
+    });
+    list.addEventListener("keydown", function (event) {
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") { return; }
+      var index = tabs.indexOf(document.activeElement);
+      if (index === -1) { return; }
+      var next = tabs[(index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+      select(next.getAttribute("data-tab"), true);
+      history.replaceState(null, "", "#" + next.getAttribute("data-tab"));
+    });
+    function fromHash() { if (window.location.hash) { select(window.location.hash.slice(1)); } }
+    window.addEventListener("hashchange", fromHash);
+    tabs.forEach(function (tab) { tab.tabIndex = tab.getAttribute("aria-selected") === "true" ? 0 : -1; });
+    fromHash();
+  });
+
+  // Sticky headers get a hairline once the page scrolls.
+  document.querySelectorAll("[data-scroll-header]").forEach(function (header) {
+    function update() { header.classList.toggle("is-scrolled", window.scrollY > 4); }
+    window.addEventListener("scroll", update, { passive: true });
+    update();
+  });
+
+  window.Curio = {
+    MEDIA: MEDIA,
+    csrfToken: csrfToken,
+    getJSON: getJSON,
+    postJSON: postJSON,
+    submitForm: submitForm,
+    flashesFrom: flashesFrom,
+    showToast: showToast,
+    confirm: confirmDialog,
+    cover: cover,
+    debounce: debounce,
+    reducedMotion: reducedMotion,
+  };
 })();
