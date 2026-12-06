@@ -81,10 +81,26 @@ class BaseClient:
     source: ClassVar[str] = ""
     display_name: ClassVar[str] = ""
 
+    # Attempts for one request when the connection itself fails (reset, refused, dropped).
+    # Some networks intermittently reset new TLS connections to certain hosts (seen with
+    # api.themoviedb.org); a quick retry and connection reuse make lookups dependable.
+    MAX_ATTEMPTS: ClassVar[int] = 3
+    RETRY_DELAYS: ClassVar[tuple[float, ...]] = (0.25, 0.6)
+
     def __init__(self, settings: Settings, transport: httpx.BaseTransport | None = None) -> None:
         self.settings = settings
         self._transport = transport  # injectable for tests
         self._cache = TTLCache()
+        self._http: httpx.Client | None = None
+        self._http_lock = threading.Lock()
+
+    def _client(self) -> httpx.Client:
+        """One pooled client per provider, so requests reuse open (already-secured) connections."""
+        with self._http_lock:
+            if self._http is None:
+                transport = self._transport or httpx.HTTPTransport(retries=2)  # retries failed connects
+                self._http = httpx.Client(timeout=self.settings.http_timeout, transport=transport)
+            return self._http
 
     @property
     def enabled(self) -> bool:
@@ -104,14 +120,27 @@ class BaseClient:
 
         request_headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
         request_headers.update(headers or {})
-        try:
-            with httpx.Client(timeout=self.settings.http_timeout, transport=self._transport) as client:
-                response = client.get(url, params=params, headers=request_headers)
-        except httpx.TimeoutException as exc:
-            raise MetadataClientError(f"{self.display_name} took too long to respond. Please try again.") from exc
-        except httpx.HTTPError as exc:
-            logger.warning("%s request failed: %s", self.display_name, exc)
-            raise MetadataClientError(f"Couldn't reach {self.display_name}. Check your internet connection.") from exc
+        response = None
+        for attempt in range(self.MAX_ATTEMPTS):
+            try:
+                response = self._client().get(url, params=params, headers=request_headers)
+                break
+            except httpx.TimeoutException as exc:
+                raise MetadataClientError(f"{self.display_name} took too long to respond. Please try again.") from exc
+            except httpx.TransportError as exc:
+                # Connection reset/refused/dropped: safe to retry, these are GET requests.
+                if attempt + 1 < self.MAX_ATTEMPTS:
+                    logger.info("%s connection failed (%s); retrying", self.display_name, exc)
+                    time.sleep(self.RETRY_DELAYS[min(attempt, len(self.RETRY_DELAYS) - 1)])
+                    continue
+                logger.warning("%s request failed: %s", self.display_name, exc)
+                raise MetadataClientError(
+                    f"Couldn't reach {self.display_name}. Check your internet connection and try again."
+                ) from exc
+            except httpx.HTTPError as exc:
+                logger.warning("%s request failed: %s", self.display_name, exc)
+                raise MetadataClientError(f"Couldn't reach {self.display_name}. Check your internet connection.") from exc
+        assert response is not None
 
         if response.status_code in (401, 403):
             raise MetadataNotConfiguredError(
