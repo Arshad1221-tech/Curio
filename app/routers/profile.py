@@ -17,7 +17,7 @@ from app.core.templating import flash, redirect, render
 from app.database import get_db
 from app.models import User
 from app.schemas.user import PasswordChange, ProfileUpdate, UserOut
-from app.services import user_service
+from app.services import metadata_service, user_service
 
 router = APIRouter(include_in_schema=False)
 api_router = APIRouter(prefix="/api", tags=["profile"])
@@ -31,6 +31,7 @@ def _render_profile(request: Request, db: Session, user: User, status_code: int 
         "profile_errors": {},
         "password_errors": {},
         "delete_errors": {},
+        "sources": metadata_service.source_statuses(),  # shown on the Settings tab
     }
     context.update(extra)
     return render(request, "profile/profile.html", context, status_code)

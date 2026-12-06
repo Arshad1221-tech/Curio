@@ -225,3 +225,11 @@ def get_recommendations(
         online_used=online_used,
         online_errors=online_errors,
     )
+
+
+def popular_picks(db: Session, user: User, *, limit: int = 12, media_type: str | None = None) -> list[Recommendation]:
+    """Well-loved catalogue titles the user has not saved yet (the Discover page's starter row)."""
+    library = library_content(db, user)
+    owned = set().union(*(i.identity_keys for i in library)) if library else set()
+    fresh = [c for c in load_catalogue() if not (c.identity_keys & owned)]
+    return starter_picks(fresh, limit=limit, media_type=media_type)

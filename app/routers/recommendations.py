@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections import Counter
+
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 from pydantic import ValidationError
@@ -19,6 +21,7 @@ from app.models import User
 from app.schemas.item import ItemIn
 from app.schemas.recommendation import RecommendationListOut, RecommendationOut
 from app.services import item_service, metadata_service, recommendation_service
+from app.services.recommendation_engine import Recommendation
 
 router = APIRouter(include_in_schema=False)
 api_router = APIRouter(prefix="/api/recommendations", tags=["recommendations"])
@@ -55,6 +58,56 @@ def recommendations_page(
         "query": {"type": selected_type, "online": "1" if _truthy(online) else ""},
     }
     return render(request, "recommendations/index.html", context)
+
+
+DISCOVER_TYPES = ("book", "movie", "tv", "song", "album")
+
+
+def _unique(recommendations: list[Recommendation]) -> list[Recommendation]:
+    """Drop repeated titles (the same title can be both a personal and a popular pick)."""
+    seen: set[tuple[str, str]] = set()
+    unique: list[Recommendation] = []
+    for rec in recommendations:
+        key = (rec.item.media_type, rec.item.title.casefold())
+        if key not in seen:
+            seen.add(key)
+            unique.append(rec)
+    return unique
+
+
+@router.get("/discover")
+def discover_page(
+    request: Request,
+    genre: str = "",
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Response:
+    """Browse popular picks, media types and genres, and search the online providers."""
+    personal = recommendation_service.get_recommendations(db, user, limit=48)
+    picks = recommendation_service.popular_picks(db, user, limit=12)
+    pool = _unique([*personal.recommendations, *picks])
+
+    genre_counts = Counter(name for rec in pool for name in rec.item.genres)
+    wanted = genre.strip()[:60]
+    # Match the genre case-insensitively but display it as the catalogue spells it.
+    selected_genre = next((name for name in genre_counts if name.casefold() == wanted.casefold()), wanted)
+    genre_results = [
+        rec for rec in pool if selected_genre and selected_genre.casefold() in {g.casefold() for g in rec.item.genres}
+    ]
+    rows = [(media_type, [rec for rec in personal.recommendations if rec.item.media_type == media_type][:10])
+            for media_type in DISCOVER_TYPES]
+
+    context = {
+        "active": "discover",
+        "personal": personal,
+        "picks": picks,
+        "rows": [(media_type, recs) for media_type, recs in rows if recs],
+        "genres": [name for name, _ in genre_counts.most_common(16)],
+        "selected_genre": selected_genre,
+        "genre_results": genre_results,
+        "lookup_unavailable": [t for t, ok in metadata_service.lookup_availability().items() if not ok],
+    }
+    return render(request, "discover/index.html", context)
 
 
 @router.post("/recommendations/save", dependencies=[Depends(verify_csrf)])
