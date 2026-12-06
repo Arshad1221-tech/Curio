@@ -413,8 +413,10 @@ a.genre-pill:hover { background: var(--gold-100); color: #6b4a0e; }
 .prewrap { white-space: pre-line; }
 
 /* --- Metadata lookup -------------------------------------------------------------- */
-.lookup-panel { background: var(--forest-50); border: 1px solid var(--forest-100); border-radius: var(--radius); }
-.lookup-results { display: grid; gap: 0.6rem; max-height: 420px; overflow-y: auto; }
+.lookup-panel { background: var(--forest-50); border: 1px solid var(--forest-100); border-radius: var(--radius); min-width: 0; }
+/* minmax(0, 1fr) lets long (truncated) result titles shrink instead of widening the panel on phones */
+.lookup-results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; max-height: 420px; overflow-y: auto; }
+@media (min-width: 576px) { .lookup-type { flex: 0 0 11rem; } }
 .lookup-result {
   display: flex; gap: 0.85rem; align-items: center; text-align: left; width: 100%;
   background: var(--surface); border: 1px solid var(--line);

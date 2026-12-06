@@ -10,6 +10,8 @@
 
   var SOURCES = { book: "Google Books", movie: "TMDB", tv: "TMDB", song: "iTunes", album: "iTunes" };
   var SOURCE_KEYS = { book: "google_books", movie: "tmdb", tv: "tmdb", song: "itunes", album: "itunes" };
+  var NOUNS = { book: "books", movie: "movies", tv: "TV shows", song: "songs", album: "albums" };
+  var SEARCH_DELAY = 400;  // ms after the last keystroke before searching
   var unavailable = (panel.getAttribute("data-unavailable") || "").split(",").filter(Boolean);
 
   var typeSelect = document.getElementById("media_type");
@@ -29,7 +31,11 @@
 
   function refreshForType() {
     var type = currentType();
+    latestSearch++;  // drop any search still running for the previous type
+    clearTimeout(searchTimer);
     resultsBox.innerHTML = "";
+    searchButton.disabled = false;
+    queryInput.placeholder = NOUNS[type] ? "Search " + NOUNS[type] + " by title…" : "Search by title…";
     if (!SOURCES[type]) {
       sourceLabel.textContent = "Not available";
       controls.classList.add("d-none");
@@ -143,16 +149,33 @@
     }
   }
 
-  async function runSearch() {
+  var latestSearch = 0;
+  var searchTimer = null;
+
+  function canSearch(type) {
+    return SOURCE_KEYS[type] !== undefined && unavailable.indexOf(type) === -1;
+  }
+
+  /** auto=true when triggered by typing: short queries quietly clear the results instead of warning. */
+  async function runSearch(auto) {
+    clearTimeout(searchTimer);
     var type = currentType();
     var query = queryInput.value.trim();
-    if (query.length < 2) { setStatus("Type at least two characters to search.", "warning"); return; }
-    if (SOURCE_KEYS[type] === undefined) { return; }
-    resultsBox.innerHTML = "";
+    if (!canSearch(type)) { return; }
+    if (query.length < 2) {
+      latestSearch++;
+      resultsBox.innerHTML = "";
+      searchButton.disabled = false;
+      setStatus(auto === true ? "" : "Type at least two characters to search.", auto === true ? null : "warning");
+      return;
+    }
+    var mine = ++latestSearch;
     searchButton.disabled = true;
     setStatus("Searching " + SOURCES[type] + "…");
     try {
       var data = await window.Curio.getJSON("/api/metadata/search?type=" + encodeURIComponent(type) + "&q=" + encodeURIComponent(query));
+      if (mine !== latestSearch) { return; }  // the user kept typing or changed the type
+      resultsBox.innerHTML = "";
       if (!data.results.length) {
         setStatus("No matches found. Try different words, or enter the details manually.", "warning");
         return;
@@ -160,17 +183,29 @@
       data.results.forEach(function (result) { resultsBox.appendChild(buildResult(result)); });
       setStatus(data.results.length + " result" + (data.results.length === 1 ? "" : "s") + " from " + SOURCES[type] + ". Choose one to fill in the form.");
     } catch (error) {
+      if (mine !== latestSearch) { return; }
+      resultsBox.innerHTML = "";
       setStatus(error.message, "danger");
     } finally {
-      searchButton.disabled = false;
+      if (mine === latestSearch) { searchButton.disabled = false; }
     }
   }
 
-  searchButton.addEventListener("click", runSearch);
+  searchButton.addEventListener("click", function () { runSearch(false); });
   queryInput.addEventListener("keydown", function (event) {
-    if (event.key === "Enter") { event.preventDefault(); runSearch(); }  // don't submit the item form
+    if (event.key === "Enter") { event.preventDefault(); runSearch(false); }  // don't submit the item form
   });
-  if (typeSelect) { typeSelect.addEventListener("change", refreshForType); }
+  // Search automatically once the user pauses typing.
+  queryInput.addEventListener("input", function () {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () { runSearch(true); }, SEARCH_DELAY);
+  });
+  if (typeSelect) {
+    typeSelect.addEventListener("change", function () {
+      refreshForType();
+      if (queryInput.value.trim().length >= 2) { runSearch(true); }  // re-run the same title for the new type
+    });
+  }
 
   var titleInput = document.getElementById("title");
   if (titleInput && !queryInput.value) { queryInput.value = titleInput.value; }

@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useLibrary } from '../contexts/LibraryContext'
+import { useDebounce } from '../hooks/useDebounce'
 import { useToast } from '../contexts/ToastContext'
 import { items as itemsApi, metadata } from '../services/api'
 import { itemToForm, LOOKUP_TYPES, MEDIA_TYPES, STATUSES, typeMeta } from '../utils/media'
@@ -11,6 +12,7 @@ import { SkeletonLines } from './States'
 import { StarInput } from './Stars'
 
 const SOURCE_NAMES = { book: 'Google Books', movie: 'TMDB', tv: 'TMDB', song: 'iTunes', album: 'iTunes' }
+const SEARCH_NOUNS = { book: 'books', movie: 'movies', tv: 'TV shows', song: 'songs', album: 'albums' }
 const LOOKUP_FIELDS = ['title', 'creator', 'release_year', 'description', 'genres', 'image_url', 'external_source', 'external_id', 'external_url', 'keywords']
 
 function fromResult(result) {
@@ -43,9 +45,16 @@ export default function ItemFormModal({ open, itemId = null, initial = null, def
   const [busy, setBusy] = useState(false)
   const [lookup, setLookup] = useState({ query: '', results: [], status: 'idle', message: '' })
   const selection = useRef(0)
+  const searchSeq = useRef(0)
+  const lastSearch = useRef('')
+  const [typed, setTyped] = useState(false)
+  const debouncedQuery = useDebounce(lookup.query, 400)
 
   useEffect(() => {
     if (!open) return
+    searchSeq.current++
+    lastSearch.current = ''
+    setTyped(false)
     setErrors({})
     setLookup({ query: initial?.title || '', results: [], status: 'idle', message: '' })
     if (editing) {
@@ -71,16 +80,31 @@ export default function ItemFormModal({ open, itemId = null, initial = null, def
     setValues((v) => ({ ...v, [name]: value }))
   }
 
-  async function runLookup(event) {
-    event?.preventDefault()
+  // Search automatically once the user pauses typing, and again when they switch type.
+  useEffect(() => {
+    if (open && typed) runLookup(null, true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedQuery, values.media_type, typed])
+
+  async function runLookup(event, auto = false) {
+    event?.preventDefault?.()
     const query = lookup.query.trim()
-    if (query.length < 2) {
-      setLookup((l) => ({ ...l, status: 'error', message: 'Type at least two characters to search.' }))
+    const key = `${values.media_type}|${query.toLowerCase()}`
+    if (auto && key === lastSearch.current) return // Enter already ran this exact search
+    const mine = ++searchSeq.current
+    lastSearch.current = key
+    if (!LOOKUP_TYPES.includes(values.media_type)) {
+      setLookup((l) => ({ ...l, status: 'idle', results: [], message: '' }))
       return
     }
-    setLookup((l) => ({ ...l, status: 'loading', results: [], message: '' }))
+    if (query.length < 2) {
+      setLookup((l) => (auto ? { ...l, status: 'idle', results: [], message: '' } : { ...l, status: 'error', message: 'Type at least two characters to search.' }))
+      return
+    }
+    setLookup((l) => ({ ...l, status: 'loading', message: `Searching ${SOURCE_NAMES[values.media_type]}…` }))
     try {
       const data = await metadata.search(values.media_type, query)
+      if (mine !== searchSeq.current) return
       setLookup((l) => ({
         ...l,
         status: 'done',
@@ -88,7 +112,7 @@ export default function ItemFormModal({ open, itemId = null, initial = null, def
         message: data.results.length ? `${data.results.length} results from ${SOURCE_NAMES[values.media_type]}` : 'No matches found. Try other words, or enter the details yourself.',
       }))
     } catch (error) {
-      setLookup((l) => ({ ...l, status: 'error', message: error.message }))
+      if (mine === searchSeq.current) setLookup((l) => ({ ...l, status: 'error', results: [], message: error.message }))
     }
   }
 
@@ -166,9 +190,17 @@ export default function ItemFormModal({ open, itemId = null, initial = null, def
           {errors.__all__ && <div className="alert alert-error">{errors.__all__}</div>}
 
           <div className="item-form-grid">
-            <Field label="Type" error={errors.media_type}>
+            <Field label="What are you adding?" error={errors.media_type}>
               {(props) => (
-                <select {...props} className="select" value={values.media_type} onChange={set('media_type')}>
+                <select
+                  {...props}
+                  className="select"
+                  value={values.media_type}
+                  onChange={(e) => {
+                    setValues((v) => ({ ...v, media_type: e.target.value }))
+                    setTyped(true)
+                  }}
+                >
                   {Object.entries(MEDIA_TYPES).map(([key, m]) => (
                     <option key={key} value={key}>
                       {m.label}
@@ -184,9 +216,13 @@ export default function ItemFormModal({ open, itemId = null, initial = null, def
                   <input
                     className="input"
                     value={lookup.query}
-                    placeholder="Search by title…"
+                    placeholder={`Search ${SEARCH_NOUNS[values.media_type]} by title…`}
                     aria-label="Search online by title"
-                    onChange={(e) => setLookup((l) => ({ ...l, query: e.target.value }))}
+                    autoComplete="off"
+                    onChange={(e) => {
+                      setLookup((l) => ({ ...l, query: e.target.value }))
+                      setTyped(true)
+                    }}
                     onKeyDown={(e) => e.key === 'Enter' && runLookup(e)}
                   />
                   <button type="button" className="btn btn-outline" onClick={runLookup} disabled={lookup.status === 'loading'}>

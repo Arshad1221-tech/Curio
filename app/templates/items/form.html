@@ -34,10 +34,21 @@
           <h2 id="lookup-heading" class="h5 mb-0"><i class="bi bi-search me-2"></i>Find it online</h2>
           <span class="small text-muted">Source: <strong id="lookup-source">{{ {'book': 'Google Books', 'movie': 'TMDB', 'tv': 'TMDB', 'song': 'iTunes', 'album': 'iTunes'}.get(values.media_type, 'Not available') }}</strong></span>
         </div>
-        <p class="small text-muted mb-3">Search by title and pick a result — {{ app_name }} fills in the details and artwork for you.</p>
-        <div id="lookup-controls" class="input-group mb-2">
-          <input id="lookup-query" type="search" class="form-control" placeholder="Search by title…" aria-label="Search online by title" maxlength="120">
-          <button id="lookup-button" class="btn btn-primary" type="button"><i class="bi bi-search me-1"></i>Search</button>
+        <p class="small text-muted mb-3">Choose what you're adding, then start typing a title. Results appear as you type — pick one and {{ app_name }} fills in the details and artwork for you.</p>
+        <div class="lookup-bar d-flex flex-column flex-sm-row gap-2 mb-2">
+          <div class="lookup-type">
+            <label class="visually-hidden" for="media_type">What are you adding?</label>
+            <select class="form-select{{ ui.invalid(errors, 'media_type') }}" id="media_type" name="media_type" required>
+              {% for key, meta in MEDIA_TYPES.items() %}
+              <option value="{{ key }}" data-creator-label="{{ meta.creator }}" {{ 'selected' if values.media_type == key }}>{{ meta.label }}</option>
+              {% endfor %}
+            </select>
+            {{ ui.field_error(errors, 'media_type') }}
+          </div>
+          <div id="lookup-controls" class="input-group flex-grow-1">
+            <input id="lookup-query" type="search" class="form-control" placeholder="Search by title…" aria-label="Search online by title" maxlength="120" autocomplete="off">
+            <button id="lookup-button" class="btn btn-primary" type="button"><i class="bi bi-search me-1"></i>Search</button>
+          </div>
         </div>
         <div id="lookup-status" class="small text-muted mb-2" role="status" aria-live="polite"></div>
         <div id="lookup-results" class="lookup-results"></div>
@@ -47,16 +58,7 @@
       <section class="curio-card curio-card-body" aria-labelledby="details-heading">
         <h2 id="details-heading" class="h5 mb-3">Details</h2>
         <div class="row g-3">
-          <div class="col-md-4">
-            <label class="form-label" for="media_type">Type</label>
-            <select class="form-select{{ ui.invalid(errors, 'media_type') }}" id="media_type" name="media_type" required>
-              {% for key, meta in MEDIA_TYPES.items() %}
-              <option value="{{ key }}" data-creator-label="{{ meta.creator }}" {{ 'selected' if values.media_type == key }}>{{ meta.label }}</option>
-              {% endfor %}
-            </select>
-            {{ ui.field_error(errors, 'media_type') }}
-          </div>
-          <div class="col-md-8">
+          <div class="col-12">
             <label class="form-label" for="title">Title</label>
             <input class="form-control{{ ui.invalid(errors, 'title') }}" id="title" name="title" type="text" maxlength="255" required
                    value="{{ values.title or '' }}" placeholder="e.g. The Hobbit">
