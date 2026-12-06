@@ -10,24 +10,25 @@ This document lists every file in the submission and what it does, followed by t
 |---------|--------|-------|
 | User registration, login and logout | Implemented | `app/routers/auth.py`, `app/services/user_service.py` |
 | Secure password hashing | Implemented (PBKDF2-SHA256, 600k iterations, per-user salt) | `app/core/security.py` |
-| User profile management (details, password, account deletion) | Implemented | `app/routers/profile.py`, `app/templates/profile/profile.html` |
+| User profile management (details, password, account deletion) | Implemented (Profile and Settings tabs) | `app/routers/profile.py`, `frontend/templates/profile/profile.html` |
 | Add, view, edit and delete books, movies, TV shows, songs (+ albums, other) | Implemented | `app/routers/items.py`, `app/services/item_service.py` |
 | Create, rename and delete custom collections | Implemented | `app/routers/collections.py`, `app/services/collection_service.py` |
 | Organise items into collections and lists (status lists: Wishlist / In progress / Completed) | Implemented | `collection_items` table, `Item.status` |
 | Ratings, favourites, tags and personal notes | Implemented | `app/models/item.py`, `app/models/tag.py` |
-| Search and filter items | Implemented (text search; type, genre, tag, status, rating and favourite filters; sorting; pagination) | `app/services/item_service.py`, `app/templates/items/list.html` |
+| Search and filter items | Implemented (global search with suggestions; text search; type, genre, tag, status, rating and favourite filters; sorting; grid/list views; pagination) | `app/services/item_service.py`, `frontend/templates/items/list.html`, `frontend/static/js/shell.js` |
 | TMDB movie/TV metadata and posters | Implemented; **requires your free TMDB key** in `.env` | `app/clients/tmdb.py` |
 | Google Books book information and covers | Implemented (key optional) | `app/clients/google_books.py` |
 | iTunes song and album information and artwork | Implemented (no key needed) | `app/clients/itunes.py` |
 | API credentials in environment variables + `.env.example` | Implemented | `app/config.py`, `.env.example` |
 | Content-based recommendations (genres, tags, keywords, ratings, favourites) | Implemented in pure Python, with explanations and cold start | `app/services/recommendation_engine.py`, `app/services/recommendation_service.py` |
-| Dashboard with counts and personal statistics | Implemented: forest-green dashboard with KPI tiles and charts (library mix, progress, activity, ratings, genres, collections), each with tooltips and a table view | `app/services/stats_service.py`, `app/services/chart_utils.py`, `app/templates/dashboard.html` |
+| Dashboard with counts and personal statistics | Implemented as a personal overview: compact statistics, recently added, in progress, recommendations, and charts (favourite genres, library mix, ratings, activity, progress, collections, tags), each with tooltips and a table view | `app/services/stats_service.py`, `app/services/chart_utils.py`, `frontend/templates/dashboard.html`, `frontend/static/js/charts.js` |
+| Discover page | Implemented (online search across TMDB, Google Books and iTunes; starter picks; browse by type and genre) | `app/routers/recommendations.py`, `frontend/templates/discover/index.html`, `frontend/static/js/discover.js` |
 | Public sharing links for collections | Implemented (create, copy, revoke; read-only public page) | `app/services/sharing_service.py`, `app/routers/sharing.py` |
 | Export collections to PDF (ReportLab) | Implemented (collection, shared collection, whole library) | `app/services/pdf_export.py`, `app/routers/export.py` |
-| Responsive interface for desktop and mobile | Implemented with Bootstrap 5 in a forest-green theme (checked at desktop and 390px phone width) | `app/templates/`, `app/static/css/curio.css` |
-| Curio name and tagline on the landing page and README | Implemented | `app/templates/landing.html`, `README.md` |
+| Responsive interface for desktop and mobile | Implemented: editorial design system on Bootstrap 5.3 with a collapsible sidebar and phone bottom navigation (checked at desktop, 820px tablet and 390px phone widths) | `frontend/templates/`, `frontend/static/css/curio.css` |
+| Curio name and tagline on the landing page and README | Implemented | `frontend/templates/landing.html`, `README.md` |
 | Error handling and input validation | Implemented (HTML error pages, JSON errors for `/api`, field-level form errors, safe parsing of ids and numbers) | `app/core/errors.py`, `app/core/forms.py`, `app/core/params.py`, `app/schemas/` |
-| Automated tests | 50 tests, all passing in the verification environment (see README) | `tests/` |
+| Automated tests | 54 tests, all passing; plus a 113-check browser run of the redesigned interface (see README) | `tests/` |
 
 ## 2. Files and their purposes
 
@@ -123,31 +124,45 @@ This document lists every file in the submission and what it does, followed by t
 | `items.py` | Library, item forms, detail, delete, collections, `/api/items` |
 | `collections.py` | Collections list, detail, edit, delete, membership, `/api/collections` |
 | `metadata.py` | `/api/metadata/sources`, `/search`, `/details` |
-| `recommendations.py` | Discover page, save suggestion, `/api/recommendations` |
+| `recommendations.py` | Recommendations and Discover pages, save suggestion, `/api/recommendations` |
 | `sharing.py` | Enable/disable sharing, public page and public PDF |
 | `export.py` | Collection and library PDF downloads |
 
-### Data, templates and static files
+### Data
 
 | File | Purpose |
 |------|---------|
 | `app/data/catalogue.json` | Starter catalogue of 65 titles for recommendations |
-| `app/templates/base.html` | Shared layout: navigation, flash messages, footer, assets |
-| `app/templates/landing.html` | Branded landing page with name and tagline |
-| `app/templates/dashboard.html` | Statistics dashboard |
-| `app/templates/auth/login.html`, `register.html` | Authentication forms |
-| `app/templates/profile/profile.html` | Profile, password and account deletion |
-| `app/templates/items/list.html`, `form.html`, `detail.html` | Library, add/edit form with online lookup, item details |
-| `app/templates/collections/list.html`, `detail.html` | Collections overview and detail with sharing panel |
-| `app/templates/recommendations/index.html` | Discover page |
-| `app/templates/shared/collection.html` | Public shared collection page |
-| `app/templates/errors/error.html` | Friendly error page |
-| `app/templates/partials/_macros.html` | Reusable UI macros (covers, stars, errors, empty states, pagination) |
-| `app/templates/partials/_item_card.html`, `_recommendation_card.html`, `_logo.html` | Card components and logo |
-| `app/static/css/curio.css` | Curio forest-green theme: palette tokens, validated chart colours, typography, components, dashboard charts and responsive rules |
-| `app/static/js/curio.js` | Favourite toggles, toasts, confirmations, copy link, filters, image preview, chart tooltips and chart/table toggles |
-| `app/static/js/lookup.js` | "Find it online" metadata lookup on the item form |
-| `app/static/img/logo-mark.png`, `logo-tile.png`, `favicon.png`, `apple-touch-icon.png` | Curio logo (mark for dark backgrounds, tile for light ones) and icons |
+
+### Interface (`frontend/`)
+
+The templates and static files live outside the Python package; `app/config.py` points FastAPI at them. See `frontend/README.md` for the design system.
+
+| File | Purpose |
+|------|---------|
+| `frontend/templates/base.html` | Document skeleton: fonts, Bootstrap, toasts, confirmation dialog, scripts |
+| `frontend/templates/layouts/app.html` | Signed-in shell: collapsible sidebar, top bar with global search, phone bottom navigation |
+| `frontend/templates/layouts/public.html`, `auth.html` | Public site header/footer; split-screen log-in and sign-up layout |
+| `frontend/templates/landing.html` | Product landing page with the name and tagline |
+| `frontend/templates/dashboard.html` | Personal overview with statistics, galleries, recommendations and charts |
+| `frontend/templates/auth/login.html`, `register.html` | Authentication forms |
+| `frontend/templates/profile/profile.html` | Profile and Settings tabs: details, password, data export, sources, account deletion |
+| `frontend/templates/items/list.html`, `form.html`, `detail.html` | Library, step-by-step add/edit flow with online lookup, item page with one-click rating and status |
+| `frontend/templates/collections/list.html`, `detail.html` | Collections overview and detail with sharing panel |
+| `frontend/templates/discover/index.html` | Discover page |
+| `frontend/templates/recommendations/index.html` | Recommendations page |
+| `frontend/templates/shared/collection.html` | Public shared collection page |
+| `frontend/templates/errors/error.html` | Friendly error page |
+| `frontend/templates/partials/_macros.html` | Reusable UI macros (covers, mosaics, stars, star input, labels, empty states, charts, pagination) |
+| `frontend/templates/partials/_item_card.html`, `_recommendation_card.html`, `_logo.html` | Card components and logo |
+| `frontend/static/css/curio.css` | Design system: colour, type, spacing, radius and shadow tokens; components; layouts; validated chart colours; responsive, reduced-motion and print rules |
+| `frontend/static/js/curio.js` | Shared helpers and behaviour: toasts, confirmation dialogs, favourites, saving suggestions, covers, copy link, filters, tabs, galleries |
+| `frontend/static/js/shell.js` | Sidebar collapse and the global search combobox |
+| `frontend/static/js/charts.js` | Chart tooltips and chart/table toggles |
+| `frontend/static/js/lookup.js` | Add/edit flow and "Find it online" lookup |
+| `frontend/static/js/item-detail.js` | One-click rating and status changes on the item page |
+| `frontend/static/js/discover.js` | Online search on the Discover page |
+| `frontend/static/img/logo-mark.png`, `logo-tile.png`, `favicon.png`, `apple-touch-icon.png` | Curio logo and icons |
 
 ### Scripts and tests
 
@@ -161,6 +176,7 @@ This document lists every file in the submission and what it does, followed by t
 | `tests/test_app_flows.py` | End-to-end application flow tests |
 | `tests/test_covers_and_ui.py` | Cover matching/endpoints and password show/hide tests |
 | `tests/test_regressions.py` | Regression tests for the bugs fixed during code review, plus dashboard chart tests |
+| `tests/test_discover.py` | Discover page, popular picks and genre browsing |
 
 ## 3. Submission archive
 

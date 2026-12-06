@@ -30,19 +30,20 @@ Curio is a web application for organising your favourite **books, movies, TV sho
 | **Library** | Add, view, edit and delete books, movies, TV shows, songs, albums and "other" interests |
 | **Personalisation** | 1–5 star ratings, favourites, personal tags, personal notes and a status (Wishlist / In progress / Completed) |
 | **Collections** | Create, rename, describe and delete custom collections; add or remove items; an item can belong to many collections |
-| **Search and filters** | Full-text search over title, creator, description, notes, genres and tags; filters by type, genre, tag, status, minimum rating and favourites; four sort orders; pagination |
-| **Metadata lookup** | Search **TMDB** (movies and TV), **Google Books** (books) and the **iTunes Search API** (songs and albums) from the add-item form to fill in details, genres, keywords and cover art |
-| **Recommendations** | Content-based ranking from genres, tags, creators, keywords, ratings and favourites, with a readable reason for every suggestion; starter picks for new users; optional online suggestions; one-click "Add to wishlist" |
-| **Dashboard** | A forest-green dashboard with KPI tiles (items, favourites, collections, average rating), a library-mix bar by type, progress by status, monthly activity, rating distribution, top genres, largest collections, tags, recently added, top rated and suggested items. Every chart has hover/keyboard tooltips and a **Table** view of its numbers |
+| **Search and filters** | A global search box (press <kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>K</kbd>) with live suggestions from your library, recent searches and keyboard navigation; full-text search over title, creator, description, notes, genres and tags; filters by type, genre, tag, status, minimum rating and favourites with removable filter chips; four sort orders; grid and list views; pagination |
+| **Metadata lookup** | A step-by-step add flow: choose the type, search **TMDB** (movies and TV), **Google Books** (books) or the **iTunes Search API** (songs and albums) as you type, pick a result to fill in details, genres, keywords and cover art, or enter everything by hand |
+| **Recommendations** | Content-based ranking from genres, tags, creators, keywords, ratings and favourites, with a readable reason for every suggestion; a featured top match; starter picks for new users; optional online suggestions; one-click "Add to wishlist" without leaving the page |
+| **Discover** | Search all three providers from one page, popular starter picks, browsing by media type and by genre, and rows of personal suggestions per type; results already in your library are marked |
+| **Overview** | A personal overview: greeting, compact statistics, a recently-added gallery, items in progress, recommendations, "your taste" (favourite genres, library mix, rating insights) and further insights (activity, progress, top rated, collections, tags). Every chart has hover/keyboard tooltips and a **Table** view of its numbers |
 | **Sharing** | Public, read-only share links for collections using unguessable tokens; links can be revoked; private notes and tags are never shown publicly |
 | **PDF export** | Download one collection, a shared collection or your whole library as a styled PDF generated with ReportLab |
-| **Interface** | Responsive Bootstrap 5 layout for desktop and mobile in a forest-green theme with warm gold accents, consistent Curio branding, clear validation messages, empty states and friendly error pages |
+| **Interface** | An editorial design system (warm ivory, deep forest green, sage and gold; Fraunces headings with Inter text) on Bootstrap 5.3: collapsible sidebar, top bar with search, bottom navigation on phones, artwork-first cards, one-click rating and status on item pages, styled dialogs and toasts, skeleton loading, empty states and friendly error pages. Respects reduced-motion settings |
 
 ## Technology stack
 
 | Layer | Technology |
 |-------|------------|
-| Frontend | HTML5, CSS3, **Bootstrap 5.3**, Bootstrap Icons, vanilla **JavaScript**; Jinja2 server-side templates |
+| Frontend | HTML5, CSS3, **Bootstrap 5.3**, Bootstrap Icons, vanilla **JavaScript**; Jinja2 server-side templates (kept in `frontend/`, see [`frontend/README.md`](frontend/README.md)) |
 | Backend | **Python** with **FastAPI**, served by Uvicorn |
 | Database | **SQLite** (default) or **PostgreSQL**, e.g. a hosted Neon database |
 | ORM | **SQLAlchemy 2.0** (typed `Mapped[...]` models) |
@@ -89,9 +90,11 @@ Curio/
 │   │   └── demo_data.py           # Optional demo account
 │   ├── clients/                   # External API clients (base, tmdb, google_books, itunes)
 │   ├── routers/                   # HTTP routes (pages + /api JSON endpoints)
-│   ├── data/catalogue.json        # Bundled starter catalogue used for recommendations
-│   ├── templates/                 # Jinja2 HTML templates (base layout, pages, partials)
-│   └── static/                    # curio.css, curio.js, lookup.js, favicon
+│   └── data/catalogue.json        # Bundled starter catalogue used for recommendations
+├── frontend/                      # The interface, served by FastAPI (see frontend/README.md)
+│   ├── templates/                 # Jinja2 templates: layouts (app, public, auth), pages, partials
+│   └── static/                    # css/curio.css (design system), js/ (curio, shell, charts,
+│                                  #   lookup, item-detail, discover), img/ (logo, icons)
 ├── scripts/init_db.py             # Creates tables; --demo seeds a demo account
 ├── tests/                         # pytest unit and integration tests
 ├── docs/PROJECT_DOCUMENTATION.md  # Detailed project documentation
@@ -231,8 +234,8 @@ Every page is server-rendered, but the main data is also available as JSON for t
 
 ## Verification status
 
-* The automated test suite (50 tests covering authentication, sessions, CSRF, items, search and filters, collections, sharing, PDF export, statistics and the dashboard charts, recommendations, the metadata endpoints, malformed input and production configuration) passed in an isolated virtual environment with Python 3.14, FastAPI 0.163, SQLAlchemy 2.0.58, Pydantic 2.14 and ReportLab 5.1.
-* A smoke test using the demo account loaded every main page and PDF export successfully through FastAPI's test client, and a probe of malformed ids and numbers (huge ids, Unicode digits) returned no server errors.
-* The landing page, dashboard (desktop and a 390px phone width), library, item, collection and Discover pages were rendered in headless Chrome and checked visually.
-* The chart colours were checked with a colour-vision-deficiency validator (adjacent colours stay distinguishable, all marks have at least 3:1 contrast).
-* The **live** TMDB, Google Books and iTunes APIs were **not** called during verification (no credentials were available, and the tests stub these calls). Check the lookup feature with your own keys before a demonstration.
+* The automated test suite (54 tests covering authentication, sessions, CSRF, items, search and filters, collections, sharing, PDF export, statistics and the dashboard charts, recommendations, the Discover page, the metadata endpoints, malformed input and production configuration) passes with Python 3.14, FastAPI 0.163, SQLAlchemy 2.0.58, Pydantic 2.14 and ReportLab 5.1.
+* After the interface redesign, a scripted browser run in headless Chrome against a temporary demo database passed **113 checks** with no unexpected console errors: landing page, registration and login (including errors), navigation, the overview charts and table views, global search and keyboard use, library filters, sorting and layouts, adding (by hand and from iTunes), editing, rating, favouriting and deleting items, collections (create, add, remove, edit, delete), sharing and the public page, every PDF export, recommendations, Discover, profile and settings, CSRF rejection, the collapsible sidebar, and phone and tablet layouts without horizontal scrolling.
+* Every page was also checked visually at desktop, tablet (820px) and phone (390px) widths.
+* Text and control colours were checked against WCAG AA (muted text at least 5:1, form-field borders 3:1), and the chart colours with a colour-vision-deficiency validator.
+* Live lookups were exercised against the **iTunes** API. TMDB was not tested (no key was configured) and Google Books returned its keyless quota error, so check those with your own keys before a demonstration.

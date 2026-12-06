@@ -37,10 +37,10 @@ Out of scope for this version: native mobile apps, social features (following, c
 | FR-8 | A user can create, rename, describe and delete collections. | `routers/collections.py`, `services/collection_service.py` |
 | FR-9 | A user can add items to collections and remove them; an item may belong to several collections. | `collection_items` association table; collection detail page; item form and item detail page |
 | FR-10 | A user can search their library and filter it by type, genre, tag, status, minimum rating and favourites, sort the results and page through them. | `services/item_service.ItemFilters`, `list_items` |
-| FR-11 | A user can look up item details online: movies/TV via TMDB, books via Google Books, songs/albums via iTunes. | `clients/*`, `services/metadata_service.py`, `routers/metadata.py`, `static/js/lookup.js` |
+| FR-11 | A user can look up item details online: movies/TV via TMDB, books via Google Books, songs/albums via iTunes. | `clients/*`, `services/metadata_service.py`, `routers/metadata.py`, `frontend/static/js/lookup.js`, `frontend/static/js/discover.js` |
 | FR-12 | The system recommends items using the user's genres, tags, keywords, creators, ratings and favourites, and explains each recommendation. | `services/recommendation_engine.py`, `services/recommendation_service.py` |
 | FR-13 | A user can save a recommendation to their library as a wishlist item. | `POST /recommendations/save` |
-| FR-14 | A dashboard shows collection counts and personal statistics as KPI tiles and charts (library mix, progress, monthly activity, ratings, genres, collections), each with a table view. | `services/stats_service.py`, `services/chart_utils.py`, `templates/dashboard.html` |
+| FR-14 | A personal overview shows collection counts and statistics, recently added and in-progress items, recommendations and charts (favourite genres, library mix, ratings, monthly activity, progress, collections), each with a table view. | `services/stats_service.py`, `services/chart_utils.py`, `frontend/templates/dashboard.html` |
 | FR-15 | A user can create, copy and revoke a public read-only link for a collection. | `services/sharing_service.py`, `routers/sharing.py` |
 | FR-16 | Anyone with a valid share link can view the shared collection and download it as a PDF without logging in. | `GET /shared/{token}`, `GET /shared/{token}/export.pdf` |
 | FR-17 | A user can export a collection or the whole library to PDF. | `services/pdf_export.py`, `routers/export.py` |
@@ -50,8 +50,8 @@ Out of scope for this version: native mobile apps, social features (following, c
 
 | ID | Category | Requirement and how it is met |
 |----|----------|-------------------------------|
-| NFR-1 | Usability | A consistent forest-green Bootstrap 5 theme with warm gold accents, clear navigation, empty states, inline validation messages, confirmation prompts for destructive actions and toast feedback for asynchronous actions. |
-| NFR-2 | Responsiveness | Layouts use the Bootstrap grid and CSS grid with mobile breakpoints; the navigation collapses on small screens; the item grid becomes two columns on phones. |
+| NFR-1 | Usability | An editorial design system (ivory, forest green, sage and gold; Fraunces headings, Inter text) on Bootstrap 5.3: sidebar navigation with a global search, artwork-first cards, a step-by-step add flow, one-click rating and status, empty states, inline validation messages, styled confirmation dialogs for destructive actions and toast feedback. |
+| NFR-2 | Responsiveness | Layouts use CSS grid (with subgrid for aligned card rows) and the Bootstrap grid; below 992px the sidebar gives way to a compact top bar and a bottom navigation bar; the item grid becomes two columns on phones; no page scrolls sideways at 390px. |
 | NFR-3 | Accessibility | Semantic headings and landmarks, a skip link, `aria-label`s on icon buttons, visible focus states, `role="status"` live regions and a `prefers-reduced-motion` override. Dashboard charts use a colour palette checked for colour-vision deficiency, never rely on colour alone (legends, labels), show the same tooltip on keyboard focus as on hover, and offer a **Table** view of every chart's numbers. |
 | NFR-4 | Security | Hashed passwords, CSRF protection, signed session cookies revoked on password change, ownership checks on every query, unguessable share tokens, login throttling, safe numeric input parsing and security headers (see §8). |
 | NFR-5 | Maintainability | Layered architecture (routers → services → models), typed SQLAlchemy 2.0 models, Pydantic schemas, small focused modules and an automated test suite. |
@@ -67,7 +67,7 @@ Out of scope for this version: native mobile apps, social features (following, c
 
 Curio uses a **layered, server-rendered architecture**:
 
-1. **Presentation layer:** Jinja2 templates styled with Bootstrap and `curio.css`, plus small vanilla-JavaScript enhancements (`curio.js`, `lookup.js`).
+1. **Presentation layer (`frontend/`):** Jinja2 templates (layouts, pages, partials) styled with Bootstrap and the `curio.css` design system, plus small vanilla-JavaScript modules (`curio.js`, `shell.js`, `charts.js`, `lookup.js`, `item-detail.js`, `discover.js`) that enhance pages which also work without JavaScript. `app/config.py` points FastAPI at this folder.
 2. **Routing layer (`app/routers`):** thin FastAPI route functions that parse input, call services and render templates or return JSON.
 3. **Service layer (`app/services`):** all business rules: validation beyond schemas, ownership checks, recommendations, statistics, sharing and PDF generation.
 4. **Integration layer (`app/clients`):** HTTP clients for the external metadata providers.
@@ -314,11 +314,14 @@ All provider calls are made **server-side** through `app/clients/*`, so API keys
 
 ## 10. Testing
 
-`tests/` contains 50 pytest tests:
+`tests/` contains 54 pytest tests:
 
 * `test_security_and_text.py`: password hashing, genre canonicalisation, list cleaning and keyword extraction.
 * `test_recommendation_engine.py`: ranking order, exclusion of owned items, negative ratings, media-type filtering, profile requirements and cold-start picks.
 * `test_app_flows.py`: end-to-end flows through FastAPI's `TestClient`, covering the landing page and branding, the authentication redirect, CSRF rejection, registration validation, the login and logout cycle, item create, edit, search, filter, favourite and delete, form validation, collections, sharing and the public view, PDF exports, statistics, recommendations and saving them, metadata endpoints with a stubbed provider, and profile update and deletion.
 * `test_regressions.py`: fixes from the code review: malformed and out-of-range ids or numbers never cause server errors, genre length limits, collections' "updated" dates, other sessions signed out after a password change, account deletion removing all data, production configuration, chart helpers and the dashboard charts with their table views.
+* `test_discover.py`: the Discover page requires login, shows its search, popular picks and type browsing, leaves already-saved titles out of the popular picks, and matches genres case-insensitively.
 
 Run them with `python -m pytest` after installing `requirements-dev.txt`. The external providers are never called live in tests.
+
+The redesigned interface was additionally exercised in headless Chrome against a temporary demo database (113 scripted checks covering every page, navigation, item and collection CRUD, filters and sorting, online lookup, recommendations, Discover, sharing, PDF exports, authentication, CSRF rejection and phone/tablet layouts) and reviewed visually at desktop, tablet and phone widths.
