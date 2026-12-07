@@ -154,7 +154,7 @@ def test_dashboard_renders_charts_with_table_views(logged_in):
     _add_item(logged_in, rating="5", genres="Science Fiction", status="completed")
     _add_item(logged_in, title="Inception", media_type="movie", rating="4", status="wishlist", is_favourite="1")
     html = logged_in.get("/dashboard").text
-    for marker in ('class="segbar"', 'class="thinbar"', 'class="colchart"', 'class="hbars"', 'data-view="table"',
+    for marker in ('class="donut"', 'class="thinbar"', 'class="colchart"', 'class="hbars"', 'data-view="table"',
                    'data-tip-value="1 item · 50%"', "Library mix", "Average rating"):
         assert marker in html, marker
     assert "&lt;span" not in html  # macro bodies are rendered as markup, not escaped text

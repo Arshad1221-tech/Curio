@@ -8,11 +8,17 @@
   <meta name="csrf-token" content="{{ csrf_token }}">
   <title>{% block title %}{{ app_name }} — {{ tagline }}{% endblock %}</title>
   <script>
-    /* Runs before first paint: enables JS-only styles and restores the sidebar state. */
+    /* Runs before first paint: enables JS-only styles, entrance motion and the sidebar state. */
     (function () {
       var root = document.documentElement;
       root.classList.add("js");
       try { if (localStorage.getItem("curio:sidebar") === "collapsed") { root.classList.add("sidebar-collapsed"); } } catch (e) {}
+      // Content waiting to animate in is hidden by CSS only while "motion" is set. If motion.js
+      // never starts (blocked or broken), the class is removed so nothing stays hidden.
+      if (!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) && "IntersectionObserver" in window) {
+        root.classList.add("motion");
+        window.addEventListener("load", function () { if (!window.CurioMotion) { root.classList.remove("motion"); } });
+      }
     })();
   </script>
   <link rel="icon" href="/static/img/favicon.png" type="image/png">
@@ -28,6 +34,7 @@
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
+  <div class="nav-progress" aria-hidden="true"></div>
   <a class="visually-hidden-focusable skip-link" href="#main">Skip to main content</a>
 
   {% block body %}{% endblock %}
@@ -61,6 +68,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="{{ static_url('js/curio.js') }}"></script>
+  <script src="{{ static_url('js/motion.js') }}"></script>
   {% block layout_scripts %}{% endblock %}
   {% block scripts %}{% endblock %}
 </body>

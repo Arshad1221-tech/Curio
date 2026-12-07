@@ -3,9 +3,9 @@
 {% import "partials/_macros.html" as ui with context %}
 {% set c = rec.item %}
 <article class="rec-card{{ ' rec-card-row' if rec_layout == 'row' }}">
-  <div class="item-card-art">
+  <div class="item-card-art" data-tilt>
     {{ ui.cover(c, lookup='search') }}
-    {% if rec.match_percent %}<span class="match-badge" title="How closely this matches your taste, compared with your other suggestions">{{ rec.match_percent }}% match</span>{% endif %}
+    {% if rec.match_percent %}<span class="match-badge" style="--m: {{ rec.match_percent }}" title="How closely this matches your taste, compared with your other suggestions">{{ rec.match_percent }}% match</span>{% endif %}
   </div>
   <div class="min-w-0">
     {{ ui.type_label(c.media_type) }}

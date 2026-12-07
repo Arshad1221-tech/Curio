@@ -7,6 +7,7 @@
 {% block body %}
 <div class="app">
   <aside class="sidebar" aria-label="Sidebar">
+    <span class="nav-marker" aria-hidden="true"></span>
     <a class="brand" href="/dashboard">
       <span class="brand-tile">{% include "partials/_logo.html" %}</span>
       <span class="brand-name">{{ app_name }}</span>
@@ -100,7 +101,7 @@
       </div>
     </header>
 
-    <main id="main" class="content page-enter" tabindex="-1">
+    <main id="main" class="content" tabindex="-1">
       {% block content %}{% endblock %}
       <footer class="app-footer">
         <span>{{ app_name }} · <em>{{ tagline }}</em></span>

@@ -16,7 +16,7 @@
 <div class="page-head">
   <div>
     <p class="eyebrow">{{ 'Edit item' if editing else 'Add to your library' }}</p>
-    <h1 class="page-title">{{ 'Edit “' ~ item.title ~ '”' if editing else 'Add something you love' }}</h1>
+    <h1 class="page-title">{% if editing %}Edit “{{ item.title }}”{% else %}Add something you <em>love</em>{% endif %}</h1>
     <p class="page-lead">{{ 'Update the details, rating and notes for this item.' if editing else 'Search online and Curio fills in the details and artwork — or enter them yourself.' }}</p>
   </div>
 </div>

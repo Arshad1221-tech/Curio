@@ -8,7 +8,7 @@
 <div class="page-head">
   <div>
     <p class="eyebrow">Curated by you</p>
-    <h1 class="page-title">Collections</h1>
+    <h1 class="page-title">Your <em>collections</em></h1>
     <p class="page-lead">Reading lists, watchlists and playlists of your favourites — browse them, share them or export them as a PDF.</p>
   </div>
   <div class="page-actions">
@@ -19,7 +19,7 @@
 </div>
 
 {% if collections %}
-<div class="collection-grid">
+<div class="collection-grid" data-stagger>
   {% for collection in collections %}
   <article class="collection-card">
     {{ ui.mosaic(collection) }}

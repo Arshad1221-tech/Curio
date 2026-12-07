@@ -38,7 +38,8 @@ Curio is a web application for organising your favourite **books, movies, TV sho
 | **Overview** | A personal overview: greeting, compact statistics, a recently-added gallery, items in progress, recommendations, "your taste" (favourite genres, library mix, rating insights) and further insights (activity, progress, top rated, collections, tags). Every chart has hover/keyboard tooltips and a **Table** view of its numbers |
 | **Sharing** | Public, read-only share links for collections using unguessable tokens; links can be revoked; private notes and tags are never shown publicly |
 | **PDF export** | Download one collection, a shared collection or your whole library as a styled PDF generated with ReportLab |
-| **Interface** | An editorial design system (warm ivory, deep forest green, sage and gold; Fraunces headings with Inter text) on Bootstrap 5.3: collapsible sidebar, top bar with search, bottom navigation on phones, artwork-first cards, one-click rating and status on item pages, styled dialogs and toasts, skeleton loading, empty states and friendly error pages. Respects reduced-motion settings |
+| **Interface** | An editorial design system on Bootstrap 5.3: warm ivory and cream pages, a deep emerald sidebar and hero bands with soft glows, sage fills, muted gold calls to action and terracotta accents, with Fraunces display headings (an italic accent word) and Inter text. Includes a collapsible sidebar with a gliding current-page marker, a top bar with search, bottom navigation on phones, immersive item and collection headers, artwork-first cards, one-click rating and status, styled dialogs and toasts, skeleton loading, empty states and friendly error pages |
+| **Motion** | Content rises into focus as it scrolls into view, cards arrive one after another, chart bars grow and the library-mix donut draws itself, numbers count up, artwork tilts towards the pointer, favourites burst into sparks, grid/list switches glide, and a thin line shows a page is loading. Built with CSS and IntersectionObserver, no animation library; there is no intro screen, nothing delays rendering or navigation, and `prefers-reduced-motion` turns it all off |
 
 ## Technology stack
 
@@ -97,7 +98,7 @@ Curio/
 │   └── data/catalogue.json        # Bundled starter catalogue used for recommendations
 ├── frontend/                      # The interface, served by FastAPI (see frontend/README.md)
 │   ├── templates/                 # Jinja2 templates: layouts (app, public, auth), pages, partials
-│   └── static/                    # css/curio.css (design system), js/ (curio, shell, charts,
+│   └── static/                    # css/curio.css (design system), js/ (curio, motion, shell, charts,
 │                                  #   lookup, item-detail, discover), img/ (logo, icons)
 ├── scripts/init_db.py             # Creates tables and applies upgrades; --demo seeds a demo account
 ├── tests/                         # pytest unit and integration tests
@@ -289,6 +290,14 @@ Every page is server-rendered, but the main data is also available as JSON for t
   * a SQL statement budget for every page
 * A scripted browser run in headless Chrome against a temporary demo database passed **119 checks**, with no unexpected console errors. It covered every page and flow, including the duplicate-name warning, double-clicked buttons, adding from a stale second tab, online suggestions loading in the background, covers looked up only on screen, and phone and tablet layouts.
 * **Performance** was measured against a copy of a 300-item library, with every database round trip delayed 260 ms (the measured distance from the development machine to Neon). In headless Chrome, the time from a sidebar click to a visible page went from 2.7 s to 0.5 s on Discover, from 7.9 s to 1.5 s on the overview, from 2.5 s to 1.2 s on the library and from 2.0 s to 0.4 s on Recommendations.
-* Every page was also checked visually at desktop, tablet (820px) and phone (390px) widths.
-* Text and control colours were checked against WCAG AA (muted text at least 5:1, form-field borders 3:1), and the chart colours with a colour-vision-deficiency validator.
+* Every page was also checked visually at desktop, tablet (820px) and phone (390px) widths, with no horizontal overflow.
+* A separate browser run checked the motion layer (**17 checks**):
+  * with reduced motion switched on, everything shows at once and numbers show their final value;
+  * if `motion.js` fails to load, nothing stays hidden;
+  * sections rise in when scrolled to;
+  * chart bars grow and the current month is striped, the donut draws itself and counters count up;
+  * the sidebar marker glides between pages and a progress line appears as soon as a link is clicked;
+  * the grid/list switch animates, favourites burst into sparks and search results added later still appear;
+  * no page errors.
+* Text and control colours were checked against WCAG AA (muted text at least 5:1, form-field borders 3:1), and the chart colours with a colour-vision-deficiency validator. Text on the deep emerald surfaces was measured against the rendered background, glows included, and is at least 4.8:1 everywhere.
 * Live lookups were exercised against the **iTunes** API. TMDB was not tested (no key was configured) and Google Books returned its keyless quota error, so check those with your own keys before a demonstration.

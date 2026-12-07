@@ -194,7 +194,7 @@ def test_adding_an_item_twice_keeps_one_membership(logged_in):
     second = _add(logged_in, collection_id, item_id)
     assert "“Interstellar” is already in Favourite Movies." in second.text
     assert _membership_rows(collection_id, item_id) == 1
-    assert "1 item" in logged_in.get(f"/collections/{collection_id}").text
+    assert re.search(r'data-count-up="1">1</strong> item(?!s)', logged_in.get(f"/collections/{collection_id}").text)
 
 
 def test_mixed_add_reports_new_and_existing_items(logged_in):

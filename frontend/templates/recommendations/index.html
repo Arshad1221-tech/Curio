@@ -7,52 +7,53 @@
 {% block content %}
 {% set pref_icons = {'genre': 'bi-bookmark-heart', 'creator': 'bi-person', 'tag': 'bi-tag'} %}
 
-<div class="page-head">
-  <div>
-    <p class="eyebrow">For you</p>
-    <h1 class="page-title">Recommended for you</h1>
-    <p class="page-lead">Suggestions ranked by how closely they match the genres, creators, tags and themes you rate highly — each one tells you why.</p>
-  </div>
-  <div class="page-actions">
-    <a class="btn btn-secondary" href="/discover"><i class="bi bi-compass" aria-hidden="true"></i>Browse Discover</a>
-  </div>
-</div>
-
-<section class="panel taste-card" aria-labelledby="taste-heading">
-  <div>
-    {% if result.cold_start %}
-    <h2 id="taste-heading"><i class="bi bi-lightbulb text-accent" aria-hidden="true"></i> Let’s get to know your taste</h2>
-    <p class="text-muted mb-4">
-      {% if result.library_size == 0 %}Your library is empty, so here are some well-loved starter picks.
-      {% else %}You have {{ result.library_size }} item{{ 's' if result.library_size != 1 }} so far — add a few more and rate them to unlock personal suggestions.{% endif %}
-      Every item you add, rate, tag or favourite sharpens your recommendations.
-    </p>
-    <a class="btn btn-primary btn-sm" href="/items/new"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add something you love</a>
-    {% else %}
-    <h2 id="taste-heading">Your taste profile</h2>
-    <p class="text-muted mb-4">Built from the {{ result.library_size }} item{{ 's' if result.library_size != 1 }} in your library. Favourites and high ratings count the most.</p>
-    {% if result.preferences %}
-    <div class="label-row">
-      {% for kind, label in result.preferences %}
-      <span class="pref-chip" data-kind="{{ kind }}"><i class="bi {{ pref_icons[kind] }}" aria-hidden="true"></i>{{ label }}</span>
-      {% endfor %}
+<section class="hero-band rec-hero" aria-labelledby="rec-title">
+  <div class="rec-hero-head">
+    <div class="hero-copy">
+      <p class="eyebrow">For you</p>
+      <h1 class="page-title" id="rec-title">Recommended for you</h1>
+      <p class="page-lead">Suggestions ranked by how closely they match the genres, creators, tags and themes you rate highly — each one tells you why.</p>
     </div>
-    {% endif %}
-    {% endif %}
-  </div>
-  <form class="taste-options" method="get" action="/recommendations" data-autosubmit>
-    {% if selected_type %}<input type="hidden" name="type" value="{{ selected_type }}">{% endif %}
-    <h3 class="h6 mb-2">Search beyond the catalogue</h3>
-    <div class="form-check form-switch mb-2">
-      <input class="form-check-input" type="checkbox" role="switch" id="online" name="online" value="1" {{ 'checked' if online }}>
-      <label class="form-check-label" for="online">Include online suggestions</label>
+    <div class="page-actions">
+      <a class="btn btn-glass" href="/discover"><i class="bi bi-compass" aria-hidden="true"></i>Browse Discover</a>
     </div>
-    <p class="small text-muted mb-0">
-      Adds popular titles from {{ 'Google Books, iTunes and TMDB' if tmdb_enabled else 'Google Books and iTunes' }} in your favourite genres.
-      {% if not tmdb_enabled %}Add a TMDB key to include movies and TV.{% endif %}
-    </p>
-    <noscript><button class="btn btn-sm btn-secondary mt-2" type="submit">Apply</button></noscript>
-  </form>
+  </div>
+  <div class="taste-card" role="region" aria-labelledby="taste-heading">
+    <div>
+      {% if result.cold_start %}
+      <h2 id="taste-heading"><i class="bi bi-lightbulb text-accent" aria-hidden="true"></i> Let’s get to know your taste</h2>
+      <p class="text-muted mb-4">
+        {% if result.library_size == 0 %}Your library is empty, so here are some well-loved starter picks.
+        {% else %}You have {{ result.library_size }} item{{ 's' if result.library_size != 1 }} so far — add a few more and rate them to unlock personal suggestions.{% endif %}
+        Every item you add, rate, tag or favourite sharpens your recommendations.
+      </p>
+      <a class="btn btn-accent btn-sm" href="/items/new"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add something you love</a>
+      {% else %}
+      <h2 id="taste-heading">Your taste <em>profile</em></h2>
+      <p class="text-muted mb-4">Built from the {{ result.library_size }} item{{ 's' if result.library_size != 1 }} in your library. Favourites and high ratings count the most.</p>
+      {% if result.preferences %}
+      <div class="label-row">
+        {% for kind, label in result.preferences %}
+        <span class="pref-chip" data-kind="{{ kind }}"><i class="bi {{ pref_icons[kind] }}" aria-hidden="true"></i>{{ label }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% endif %}
+    </div>
+    <form class="taste-options" method="get" action="/recommendations" data-autosubmit>
+      {% if selected_type %}<input type="hidden" name="type" value="{{ selected_type }}">{% endif %}
+      <h3 class="h6 mb-2">Search beyond the catalogue</h3>
+      <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="online" name="online" value="1" {{ 'checked' if online }}>
+        <label class="form-check-label" for="online">Include online suggestions</label>
+      </div>
+      <p class="small text-muted mb-0">
+        Adds popular titles from {{ 'Google Books, iTunes and TMDB' if tmdb_enabled else 'Google Books and iTunes' }} in your favourite genres.
+        {% if not tmdb_enabled %}Add a TMDB key to include movies and TV.{% endif %}
+      </p>
+      <noscript><button class="btn btn-sm btn-glass mt-2" type="submit">Apply</button></noscript>
+    </form>
+  </div>
 </section>
 
 <nav class="type-tabs" aria-label="Filter recommendations by type">

@@ -35,9 +35,21 @@
     var series = getComputedStyle(mark).getPropertyValue("--series").trim();
     el.querySelector(".viz-tip-key").style.background = series || "";
     var rect = mark.getBoundingClientRect();
-    var left = Math.min(Math.max(rect.left + rect.width / 2, 70), window.innerWidth - 70);
+    var x = rect.left + rect.width / 2;
+    var y = rect.top;
+    var angle = parseFloat(mark.getAttribute("data-tip-angle"));
+    var svg = mark.closest("svg");
+    if (isFinite(angle) && svg) {
+      // Donut segments: point at the middle of the arc (angles run clockwise from the top).
+      var box = svg.getBoundingClientRect();
+      var radius = box.width * 46 / 120;
+      var rad = angle * Math.PI / 180;
+      x = box.left + box.width / 2 + radius * Math.sin(rad);
+      y = box.top + box.height / 2 - radius * Math.cos(rad) - 8;
+    }
+    var left = Math.min(Math.max(x, 70), window.innerWidth - 70);
     el.style.left = left + "px";
-    el.style.top = Math.max(rect.top, 56) + "px";
+    el.style.top = Math.max(y, 56) + "px";
     el.classList.add("is-visible");
   }
 

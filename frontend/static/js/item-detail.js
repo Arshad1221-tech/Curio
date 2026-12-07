@@ -36,6 +36,30 @@
 
   var saved = snapshot();
 
+  // The header repeats the rating and status; keep it in step with the controls.
+  function updateHero(state) {
+    document.querySelectorAll("[data-hero-status] .status-pill").forEach(function (pill) {
+      pill.setAttribute("data-status", state.status);
+      pill.textContent = STATUS_LABELS[state.status] || state.status;
+    });
+    document.querySelectorAll("[data-hero-rating]").forEach(function (slot) {
+      slot.textContent = "";
+      var rating = parseInt(state.rating, 10);
+      if (!rating) { return; }
+      var stars = document.createElement("span");
+      stars.className = "stars";
+      stars.setAttribute("role", "img");
+      stars.setAttribute("aria-label", "Rated " + rating + " out of 5");
+      for (var i = 1; i <= 5; i++) {
+        var icon = document.createElement("i");
+        icon.className = "bi " + (i <= rating ? "bi-star-fill" : "bi-star");
+        icon.setAttribute("aria-hidden", "true");
+        stars.appendChild(icon);
+      }
+      slot.appendChild(stars);
+    });
+  }
+
   function messageFor(field, state) {
     if (field === "status") { return "Marked as " + (STATUS_LABELS[state.status] || state.status); }
     return state.rating ? "Rated " + state.rating + " out of 5" : "Rating cleared";
@@ -55,6 +79,7 @@
       saved = snapshot();
       Curio.showToast(messageFor(field, saved), "success");
       document.querySelectorAll("[data-status-text]").forEach(function (el) { el.textContent = STATUS_LABELS[saved.status] || saved.status; });
+      updateHero(saved);
     } catch (error) {
       restore(saved);
       Curio.showToast(error.message, "danger");

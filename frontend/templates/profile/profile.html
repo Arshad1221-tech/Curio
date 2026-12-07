@@ -8,7 +8,7 @@
 {# Settings opens first when one of its forms came back with an error. #}
 {% set settings_first = password_errors or delete_errors %}
 
-<section class="profile-head" aria-labelledby="profile-name">
+<section class="profile-head hero-band" aria-labelledby="profile-name">
   <span class="avatar avatar-xl" aria-hidden="true">{{ user.initials }}</span>
   <div class="min-w-0">
     <h1 id="profile-name">{{ user.name }}</h1>
@@ -16,9 +16,9 @@
     {% if user.bio %}<p class="mt-2 mb-0">{{ user.bio }}</p>{% endif %}
   </div>
   <div class="profile-stats">
-    <a class="profile-stat text-decoration-none" href="/items"><strong>{{ summary.item_count }}</strong><span>Items</span></a>
-    <a class="profile-stat text-decoration-none" href="/collections"><strong>{{ summary.collection_count }}</strong><span>Collections</span></a>
-    <a class="profile-stat text-decoration-none" href="/items?favourites=1"><strong>{{ summary.favourite_count }}</strong><span>Favourites</span></a>
+    <a class="profile-stat text-decoration-none" href="/items"><strong data-count-up="{{ summary.item_count }}">{{ summary.item_count }}</strong><span>Items</span></a>
+    <a class="profile-stat text-decoration-none" href="/collections"><strong data-count-up="{{ summary.collection_count }}">{{ summary.collection_count }}</strong><span>Collections</span></a>
+    <a class="profile-stat text-decoration-none" href="/items?favourites=1"><strong data-count-up="{{ summary.favourite_count }}">{{ summary.favourite_count }}</strong><span>Favourites</span></a>
   </div>
 </section>
 

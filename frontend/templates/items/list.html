@@ -10,8 +10,8 @@
 <div class="page-head">
   <div>
     <p class="eyebrow">Your collection</p>
-    <h1 class="page-title">My Library</h1>
-    <p class="page-lead">{{ library_total }} item{{ 's' if library_total != 1 }} across books, films, shows and music.</p>
+    <h1 class="page-title">My <em>Library</em></h1>
+    <p class="page-lead"><strong class="lead-number" data-count-up="{{ library_total }}">{{ library_total }}</strong> item{{ 's' if library_total != 1 }} across books, films, shows and music.</p>
   </div>
   <div class="page-actions">
     {% if library_total %}<a class="btn btn-secondary" href="/export/library.pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Export PDF</a>{% endif %}
@@ -122,7 +122,7 @@
 </p>
 
 {% if result.items %}
-<div class="item-grid" id="library-items">
+<div class="item-grid" id="library-items" data-stagger>
   {% for item in result.items %}{% include "partials/_item_card.html" %}{% endfor %}
 </div>
 <script>try { if (localStorage.getItem("curio:layout:library") === "list") { document.getElementById("library-items").classList.add("is-list"); } } catch (e) {}</script>

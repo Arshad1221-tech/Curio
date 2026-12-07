@@ -5,14 +5,14 @@
 {% block topbar %}{{ ui.breadcrumbs([("Collections", "/collections"), (collection.name, None)]) }}{% endblock %}
 
 {% block content %}
-<section class="collection-hero" aria-labelledby="collection-title">
-  {{ ui.mosaic(collection, square=True) }}
+<section class="collection-hero hero-band" aria-labelledby="collection-title">
+  <div class="collection-hero-art" data-tilt>{{ ui.mosaic(collection, square=True) }}</div>
   <div class="min-w-0">
     <p class="eyebrow"><i class="bi bi-folder2-open" aria-hidden="true"></i>Collection</p>
     <h1 class="page-title" id="collection-title">{{ collection.name }}</h1>
     {% if collection.description %}<p class="page-lead">{{ collection.description }}</p>{% endif %}
     <div class="collection-hero-meta">
-      <span>{{ collection.item_count }} item{{ 's' if collection.item_count != 1 }}</span>
+      <span><strong data-count-up="{{ collection.item_count }}">{{ collection.item_count }}</strong> item{{ 's' if collection.item_count != 1 }}</span>
       <span>Created {{ collection.created_at|datefmt }}</span>
       {% if collection.is_shared %}
       <span class="pill pill-public"><i class="bi bi-globe2" aria-hidden="true"></i>Public link</span>
@@ -21,10 +21,10 @@
       {% endif %}
     </div>
     <div class="page-actions mt-4">
-      <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#addItemsModal"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add items</button>
-      <a class="btn btn-secondary" href="/collections/{{ collection.id }}/export.pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Export PDF</a>
+      <button class="btn btn-accent" type="button" data-bs-toggle="modal" data-bs-target="#addItemsModal"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add items</button>
+      <a class="btn btn-glass" href="/collections/{{ collection.id }}/export.pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Export PDF</a>
       <div class="dropdown">
-        <button class="btn btn-secondary btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More collection actions">
+        <button class="btn btn-glass btn-icon" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="More collection actions">
           <i class="bi bi-three-dots" aria-hidden="true"></i>
         </button>
         <ul class="dropdown-menu dropdown-menu-end">
@@ -44,7 +44,7 @@
   </div>
 </section>
 
-<section class="share-panel{{ ' is-on' if collection.is_shared }}" id="share" aria-labelledby="share-heading">
+<section class="share-panel{{ ' is-on' if collection.is_shared }}" id="share" aria-labelledby="share-heading" data-animate>
   {% if collection.is_shared %}
   <div class="min-w-0">
     <h2 id="share-heading"><i class="bi bi-globe2" aria-hidden="true"></i>Public link is on{% if collection.shared_at %} <span class="fw-normal text-muted small">· since {{ collection.shared_at|datefmt }}</span>{% endif %}</h2>
@@ -91,7 +91,7 @@
 </div>
 
   {% if result.items %}
-  <div class="item-grid">
+  <div class="item-grid" data-stagger>
     {% set remove_from = collection %}
     {% for item in result.items %}{% include "partials/_item_card.html" %}{% endfor %}
   </div>

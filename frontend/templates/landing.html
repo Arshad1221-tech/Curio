@@ -1,22 +1,30 @@
 {% extends "layouts/public.html" %}
 
+{% block body_class %}public-body landing-body{% endblock %}
+
 {% block content %}
+{# The tagline is set word by word so the words can rise in turn; the plain sentence stays for screen readers. #}
+{% set sentences = tagline.split('. ', 1) %}
 <section class="landing-hero" aria-labelledby="hero-title">
+  <div class="hero-glow" aria-hidden="true"><span></span><span></span></div>
   <div class="wrap hero-grid">
-    <div>
+    <div class="hero-copy">
       <p class="eyebrow"><i class="bi bi-stars" aria-hidden="true"></i>Your personal interest library</p>
-      <h1 class="hero-title" id="hero-title">{{ tagline }}</h1>
+      <h1 class="hero-title" id="hero-title"><span class="visually-hidden">{{ tagline }}</span><span class="hero-words" aria-hidden="true">
+        {%- for word in (sentences[0] ~ ('.' if sentences|length > 1 else '')).split() %}<span class="w" style="--w: {{ loop.index0 }}">{{ word }}</span> {% endfor %}
+        {%- if sentences|length > 1 %}<br>{% for word in sentences[1].split() %}<span class="w" style="--w: {{ loop.index0 + 4 }}">{% if loop.first %}<em>{{ word }}</em>{% else %}{{ word }}{% endif %}</span> {% endfor %}{% endif -%}
+      </span></h1>
       <p class="hero-lead">
         {{ app_name }} is a calm, beautiful home for the books, films, shows, songs and albums you love.
         Rate them, annotate them, gather them into collections — and get thoughtful suggestions for what to enjoy next.
       </p>
       <div class="hero-actions">
         {% if user %}
-        <a class="btn btn-primary btn-lg" href="/dashboard">Open your library<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-        <a class="btn btn-secondary btn-lg" href="/discover">Explore Discover</a>
+        <a class="btn btn-accent btn-lg" href="/dashboard">Open your library<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        <a class="btn btn-glass btn-lg" href="/discover">Explore Discover</a>
         {% else %}
-        <a class="btn btn-primary btn-lg" href="/register">Sign up — it’s free</a>
-        <a class="btn btn-secondary btn-lg" href="#how-it-works">Explore {{ app_name }}</a>
+        <a class="btn btn-accent btn-lg" href="/register">Sign up — it’s free<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        <a class="btn btn-glass btn-lg" href="#how-it-works">Explore {{ app_name }}</a>
         {% endif %}
       </div>
       <div class="hero-sources">
@@ -39,12 +47,12 @@
 
 <section class="landing-section" id="how-it-works" aria-labelledby="how-title">
   <div class="wrap">
-    <div class="section-intro center">
+    <div class="section-intro center" data-animate>
       <p class="eyebrow">How it works</p>
-      <h2 class="display-heading" id="how-title">From “I loved that” to “what’s next?”</h2>
+      <h2 class="display-heading" id="how-title">From “I loved that” to <em>“what’s next?”</em></h2>
       <p>{{ app_name }} learns from what you save. The more you rate and tag, the sharper your suggestions become.</p>
     </div>
-    <ol class="steps">
+    <ol class="steps" data-stagger>
       <li class="step-card">
         <span class="step-n" aria-hidden="true">01</span>
         <h3>Save what you love</h3>
@@ -79,12 +87,12 @@
 
 <section class="landing-section pt-0" id="features" aria-labelledby="features-title">
   <div class="wrap">
-    <div class="section-intro">
+    <div class="section-intro" data-animate>
       <p class="eyebrow">Everything in one place</p>
-      <h2 class="display-heading" id="features-title">A home for every favourite</h2>
+      <h2 class="display-heading" id="features-title">A home for every <em>favourite</em></h2>
       <p>Built for people who love stories, songs and ideas — and want to remember them.</p>
     </div>
-    <div class="features">
+    <div class="features" data-stagger>
       <div class="feature">
         <div class="feature-icon" aria-hidden="true"><i class="bi bi-collection"></i></div>
         <h3>Everything in one place</h3>
@@ -121,9 +129,9 @@
 
 <section class="landing-section preview-band" id="discovery" aria-labelledby="discovery-title">
   <div class="wrap preview-grid">
-    <div>
+    <div data-animate>
       <p class="eyebrow">Discovery</p>
-      <h2 class="display-heading" id="discovery-title">Recommendations with a reason</h2>
+      <h2 class="display-heading" id="discovery-title">Recommendations with a <em>reason</em></h2>
       <p class="text-muted fs-5 mb-0">
         {{ app_name }} looks at what you rate highly, favourite and tag, then ranks suggestions from its catalogue,
         the community and — if you like — TMDB, Google Books and iTunes. Each one tells you why it was chosen.
@@ -132,19 +140,19 @@
         <a class="btn btn-primary" href="{{ '/recommendations' if user else '/register' }}">{{ 'See your recommendations' if user else 'Get personal suggestions' }}</a>
       </div>
     </div>
-    <div class="preview-cards" aria-hidden="true">
+    <div class="preview-cards" aria-hidden="true" data-stagger>
       <div class="preview-card">
-        <div class="position-relative"><div class="faux faux-atlas poster"><span class="faux-title">Midnight Atlas</span><span class="faux-by">Ren Okafor</span></div><span class="match-badge">94% match</span></div>
+        <div class="position-relative"><div class="faux faux-atlas poster"><span class="faux-title">Midnight Atlas</span><span class="faux-by">Ren Okafor</span></div><span class="match-badge" style="--m: 94">94% match</span></div>
         <span class="preview-title">Midnight Atlas</span>
         <ul class="rec-reasons"><li><i class="bi bi-stars"></i><span>Because you enjoy Science Fiction</span></li></ul>
       </div>
       <div class="preview-card">
-        <div class="position-relative"><div class="faux faux-orchard"><span class="faux-title">The Quiet Orchard</span><span class="faux-by">Ada Fenwick</span></div><span class="match-badge">88% match</span></div>
+        <div class="position-relative"><div class="faux faux-orchard"><span class="faux-title">The Quiet Orchard</span><span class="faux-by">Ada Fenwick</span></div><span class="match-badge" style="--m: 88">88% match</span></div>
         <span class="preview-title">The Quiet Orchard</span>
         <ul class="rec-reasons"><li><i class="bi bi-stars"></i><span>Matches your tag #comfort read</span></li></ul>
       </div>
       <div class="preview-card">
-        <div class="position-relative"><div class="faux faux-moons square"><span class="faux-title">Paper Moons</span><span class="faux-by">The Quiet Hours</span></div><span class="match-badge">81% match</span></div>
+        <div class="position-relative"><div class="faux faux-moons square"><span class="faux-title">Paper Moons</span><span class="faux-by">The Quiet Hours</span></div><span class="match-badge" style="--m: 81">81% match</span></div>
         <span class="preview-title">Paper Moons</span>
         <ul class="rec-reasons"><li><i class="bi bi-stars"></i><span>Because you love Ambient albums</span></li></ul>
       </div>
@@ -154,8 +162,9 @@
 
 <section class="landing-section" aria-labelledby="cta-title">
   <div class="wrap">
-    <div class="cta-band">
-      <h2 id="cta-title">Start your collection today</h2>
+    <div class="cta-band" data-animate>
+      <div class="hero-glow" aria-hidden="true"><span></span><span></span></div>
+      <h2 id="cta-title">Start your collection <em>today</em></h2>
       <p>Add your first favourite in seconds. {{ app_name }} takes care of the details.</p>
       {% if user %}
       <a class="btn btn-accent btn-lg" href="/items/new"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add your next favourite</a>

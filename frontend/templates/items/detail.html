@@ -32,27 +32,28 @@
 </form>
 
 <article class="detail">
-  {% if item.image_url %}<div class="detail-backdrop" aria-hidden="true"><img src="{{ item.image_url }}" alt="" referrerpolicy="no-referrer"></div>{% endif %}
-
-  <div class="detail-grid">
-    <div class="detail-aside">
-      <div class="detail-cover">{{ ui.cover(item, lookup='item') }}</div>
-    </div>
-
-    <div class="min-w-0">
-      <p class="eyebrow"><i class="bi {{ item.media_icon }}" aria-hidden="true"></i>{{ item.media_label }}{% if item.release_year %} · {{ item.release_year }}{% endif %}</p>
-      <h1 class="detail-title">{{ item.title }}</h1>
-      {% if item.creator %}<p class="detail-byline">by <a href="/items?q={{ item.creator|urlencode }}" title="Find more by {{ item.creator }} in your library">{{ item.creator }}</a></p>{% endif %}
-
+  <header class="detail-hero hero-band">
+    {% if item.image_url %}<div class="detail-backdrop" aria-hidden="true"><img src="{{ item.image_url }}" alt="" referrerpolicy="no-referrer"></div>{% endif %}
+    <div class="detail-hero-grid">
+      <div class="detail-cover" data-tilt>{{ ui.cover(item, lookup='item') }}</div>
+      <div class="min-w-0 hero-copy">
+        <p class="eyebrow"><i class="bi {{ item.media_icon }}" aria-hidden="true"></i>{{ item.media_label }}{% if item.release_year %} · {{ item.release_year }}{% endif %}</p>
+        <h1 class="detail-title">{{ item.title }}</h1>
+        {% if item.creator %}<p class="detail-byline">by <a href="/items?q={{ item.creator|urlencode }}" title="Find more by {{ item.creator }} in your library">{{ item.creator }}</a></p>{% endif %}
+        <div class="detail-facts">
+          <span data-hero-rating>{% if item.rating %}{{ ui.stars(item.rating) }}{% endif %}</span>
+          <span data-hero-status>{{ ui.status_pill(item.status, item.status_label) }}</span>
+          {% for genre in item.genre_list[:3] %}<span class="fact">{{ genre }}</span>{% endfor %}
+        </div>
         <div class="detail-actions">
-          <button type="button" class="btn btn-secondary btn-fav {{ 'is-active' if item.is_favourite }}" data-favourite-toggle data-item-id="{{ item.id }}"
+          <button type="button" class="btn btn-glass btn-fav {{ 'is-active' if item.is_favourite }}" data-favourite-toggle data-item-id="{{ item.id }}"
                   aria-pressed="{{ 'true' if item.is_favourite else 'false' }}" data-label-on="Favourite" data-label-off="Add to favourites">
             <i class="bi {{ 'bi-heart-fill' if item.is_favourite else 'bi-heart' }}" aria-hidden="true"></i>
             <span data-favourite-label>{{ 'Favourite' if item.is_favourite else 'Add to favourites' }}</span>
           </button>
-          <a class="btn btn-secondary" href="/items/{{ item.id }}/edit"><i class="bi bi-pencil" aria-hidden="true"></i>Edit</a>
+          <a class="btn btn-glass" href="/items/{{ item.id }}/edit"><i class="bi bi-pencil" aria-hidden="true"></i>Edit</a>
           <div class="dropdown">
-            <button class="btn btn-secondary btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More actions">
+            <button class="btn btn-glass btn-icon" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="More actions">
               <i class="bi bi-three-dots" aria-hidden="true"></i>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
@@ -69,7 +70,13 @@
           </div>
         </div>
 
-      <div class="detail-controls">
+      </div>
+    </div>
+  </header>
+
+  <div class="detail-body">
+    <div class="detail-main min-w-0">
+      <div class="detail-controls panel" data-animate>
         <div>
           <span class="control-label" id="rating-label">Your rating</span>
           <div class="star-input-wrap" id="quick-rating">
@@ -96,15 +103,6 @@
       </section>
       {% endif %}
 
-      {% if item.genre_list %}
-      <section class="detail-section" aria-labelledby="genres-heading">
-        <h2 class="detail-section-title" id="genres-heading">Genres</h2>
-        <div class="label-row">
-          {% for genre in item.genre_list %}<a class="genre-link" href="/items?genre={{ genre|urlencode }}">{{ genre }}</a>{% endfor %}
-        </div>
-      </section>
-      {% endif %}
-
       <section class="detail-section" aria-labelledby="notes-heading">
         <h2 class="detail-section-title" id="notes-heading">Your notes</h2>
         {% if item.notes %}
@@ -118,6 +116,17 @@
         </div>
         {% endif %}
       </section>
+
+    </div>
+    <aside class="detail-side min-w-0" aria-label="About this item">
+      {% if item.genre_list %}
+      <section class="detail-section" aria-labelledby="genres-heading">
+        <h2 class="detail-section-title" id="genres-heading">Genres</h2>
+        <div class="label-row">
+          {% for genre in item.genre_list %}<a class="genre-link" href="/items?genre={{ genre|urlencode }}">{{ genre }}</a>{% endfor %}
+        </div>
+      </section>
+      {% endif %}
 
       <section class="detail-section" aria-labelledby="item-collections-heading">
         <h2 class="detail-section-title" id="item-collections-heading">In your collections</h2>
@@ -155,7 +164,7 @@
           </div>
         </dl>
       </section>
-    </div>
+    </aside>
   </div>
 </article>
 

@@ -18,8 +18,8 @@
   {% set featured = result.recommendations[0] if not result.cold_start else None %}
   {% if featured %}
   {% set c = featured.item %}
-  <section class="rec-feature rec-card" aria-labelledby="featured-title">
-    <div class="item-card-art">
+  <section class="rec-feature rec-card" aria-labelledby="featured-title" data-animate>
+    <div class="item-card-art" data-tilt>
       {{ ui.cover(c, lookup='search') }}
     </div>
     <div class="min-w-0">
@@ -60,7 +60,7 @@
     <div class="section-head">
       <h2 class="section-title" id="more-heading">{{ 'Starter picks' if result.cold_start else 'More for you' }}</h2>
     </div>
-    <div class="rec-grid">
+    <div class="rec-grid" data-stagger>
       {% for rec in result.recommendations[(1 if featured else 0):] %}{% include "partials/_recommendation_card.html" %}{% endfor %}
     </div>
   </section>

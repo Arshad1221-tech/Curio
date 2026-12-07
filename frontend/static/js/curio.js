@@ -361,6 +361,20 @@
   }
   observeCovers(document);
 
+  /** A small ring of sparks around a button that has just become a favourite. */
+  function burst(button) {
+    var sparks = document.createElement("span");
+    sparks.className = "fav-burst";
+    sparks.setAttribute("aria-hidden", "true");
+    for (var i = 0; i < 8; i++) {
+      var spark = document.createElement("i");
+      spark.style.setProperty("--a", (i * 45) + "deg");
+      sparks.appendChild(spark);
+    }
+    button.appendChild(sparks);
+    setTimeout(function () { sparks.remove(); }, 800);
+  }
+
   /* ------------------------------------------------------------------------
      Favourites: <button data-favourite-toggle data-item-id="1">
      ------------------------------------------------------------------------ */
@@ -396,6 +410,7 @@
         button.classList.remove("is-popping");
         void button.offsetWidth; // restart the animation
         button.classList.add("is-popping");
+        burst(button);
       }
       showToast(data.is_favourite ? "Added to favourites" : "Removed from favourites", "success");
     } catch (error) {
@@ -665,11 +680,34 @@
   });
 
   // Grid / list switch remembered per page: <div data-layout-switch="library" data-layout-target="#grid">
+  // Switching layout glides every visible card from its old place to its new one (FLIP).
+  function flip(container, change) {
+    var cards = Array.prototype.slice.call(container.children, 0, 48);
+    if (reducedMotion() || !cards.length || !cards[0].animate) { change(); return; }
+    var before = cards.map(function (card) { return card.getBoundingClientRect(); });
+    change();
+    cards.forEach(function (card, i) {
+      var after = card.getBoundingClientRect();
+      var dx = before[i].left - after.left;
+      var dy = before[i].top - after.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) { return; }
+      if (after.bottom < 0 || after.top > window.innerHeight) { return; } // off screen: no need
+      card.animate(
+        [{ transform: "translate(" + dx + "px, " + dy + "px)", opacity: 0.6 }, { transform: "none", opacity: 1 }],
+        { duration: 420, easing: "cubic-bezier(0.16, 1, 0.3, 1)", delay: Math.min(i, 12) * 12 }
+      );
+    });
+  }
+
   document.querySelectorAll("[data-layout-switch]").forEach(function (group) {
     var key = "curio:layout:" + group.getAttribute("data-layout-switch");
     var target = document.querySelector(group.getAttribute("data-layout-target"));
+    var ready = false;
     function apply(layout) {
-      if (target) { target.classList.toggle("is-list", layout === "list"); }
+      if (target) {
+        var change = function () { target.classList.toggle("is-list", layout === "list"); };
+        if (ready && target.classList.contains("is-list") !== (layout === "list")) { flip(target, change); } else { change(); }
+      }
       group.querySelectorAll("[data-layout]").forEach(function (btn) {
         btn.setAttribute("aria-pressed", btn.getAttribute("data-layout") === layout ? "true" : "false");
       });
@@ -677,6 +715,7 @@
     var saved = "grid";
     try { saved = localStorage.getItem(key) || "grid"; } catch (e) { /* storage unavailable */ }
     apply(saved);
+    ready = true;
     group.addEventListener("click", function (event) {
       var btn = event.target.closest("[data-layout]");
       if (!btn) { return; }
