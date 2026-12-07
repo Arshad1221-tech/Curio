@@ -37,7 +37,7 @@ Curio is a web application for organising your favourite **books, movies, TV sho
 | **Discover** | Search all three providers from one page, popular starter picks, browsing by media type and by genre, and rows of personal suggestions per type; results already in your library are marked |
 | **Overview** | A personal overview: greeting, compact statistics, a recently-added gallery, items in progress, recommendations, "your taste" (favourite genres, library mix, rating insights) and further insights (activity, progress, top rated, collections, tags). Every chart has hover/keyboard tooltips and a **Table** view of its numbers |
 | **Sharing** | Public, read-only share links for collections using unguessable tokens; links can be revoked; private notes and tags are never shown publicly |
-| **PDF export** | Download one collection, a shared collection or your whole library as a styled PDF generated with ReportLab |
+| **PDF export** | Download one collection, a shared collection or your whole library as a PDF in the same style as the app: a deep emerald opening band with a Fraunces title, a fan of covers, statistics and a type-mix bar, then cards with cover thumbnails in two columns on ivory pages, grouped by type, with gold stars, status pills and favourite hearts, and personal notes at the end. Shared copies leave out notes, tags and statuses, as the shared page does. Generated with ReportLab |
 | **Interface** | An editorial design system on Bootstrap 5.3: warm ivory and cream pages, a deep emerald sidebar and hero bands with soft glows, sage fills, muted gold calls to action and terracotta accents, with Fraunces display headings (an italic accent word) and Inter text. Includes a collapsible sidebar with a gliding current-page marker, a top bar with search, bottom navigation on phones, immersive item and collection headers, artwork-first cards, one-click rating and status, styled dialogs and toasts, skeleton loading, empty states and friendly error pages |
 | **Motion** | Content rises into focus as it scrolls into view, cards arrive one after another, chart bars grow and the library-mix donut draws itself, numbers count up, artwork tilts towards the pointer, favourites burst into sparks, grid/list switches glide, and a thin line shows a page is loading. Built with CSS and IntersectionObserver, no animation library; there is no intro screen, nothing delays rendering or navigation, and `prefers-reduced-motion` turns it all off |
 
@@ -90,11 +90,13 @@ Curio/
 │   │   ├── stats_service.py       # Dashboard statistics
 │   │   ├── chart_utils.py         # Axis ticks and percentages for dashboard charts
 │   │   ├── sharing_service.py     # Public share tokens
-│   │   ├── pdf_export.py          # ReportLab PDF generation
+│   │   ├── pdf_export.py          # ReportLab PDF generation (styled like the app)
+│   │   ├── pdf_covers.py          # Cover thumbnails for PDFs, from the providers' image servers only
 │   │   ├── text_utils.py          # Genre normalisation, keyword extraction
 │   │   └── demo_data.py           # Optional demo account
 │   ├── clients/                   # External API clients (base, tmdb, google_books, itunes)
 │   ├── routers/                   # HTTP routes (pages + /api JSON endpoints)
+│   ├── assets/fonts/              # Fraunces for PDF headings (SIL Open Font License, OFL.txt alongside)
 │   └── data/catalogue.json        # Bundled starter catalogue used for recommendations
 ├── frontend/                      # The interface, served by FastAPI (see frontend/README.md)
 │   ├── templates/                 # Jinja2 templates: layouts (app, public, auth), pages, partials
@@ -154,6 +156,7 @@ All configuration comes from environment variables, which are normally kept in a
 | `GOOGLE_BOOKS_API_KEY` | No | – | Optional; without it Google Books uses a small shared quota |
 | `ITUNES_COUNTRY` | No | `US` | Two-letter iTunes store country |
 | `CURIO_AUTO_COVERS` | No | `true` | Find cover art automatically for items and recommendations that have none |
+| `CURIO_PDF_COVERS` | No | `true` | Put cover thumbnails in PDF exports (downloaded from the providers' image servers only); `false` uses drawn artwork tiles |
 | `CURIO_PROFILE` | No | `false` | Log every request with its time and SQL statements, and add a `Server-Timing` header (see [Performance and profiling](#performance-and-profiling)) |
 | `CURIO_SLOW_REQUEST_MS` | No | `1000` | Requests slower than this are always logged as warnings |
 | `CURIO_SLOW_QUERY_MS` | No | `300` | SQL statements slower than this are always logged as warnings (the SQL text only, never the values) |
@@ -274,7 +277,8 @@ Every page is server-rendered, but the main data is also available as JSON for t
 * **Hand-written migrations.** Schema changes are applied by the idempotent steps in `app/migrations.py`, not by a migration framework such as Alembic. That suits this small schema; a larger project would adopt Alembic.
 * **Single-process assumptions.** The failed-login limiter, the metadata and cover caches and the recommendation cache live in memory. They reset on restart and are not shared between multiple server workers. With several workers a cached recommendation list can be up to 5 minutes out of date on the other workers.
 * **Database distance.** Each round trip to a hosted database costs the network distance to its region. Running the app in the same region as the database (or choosing a nearer Neon region) is the single biggest speed-up still available. Neon's free plan also suspends an idle database after about 5 minutes, so the first request after a pause waits for it to wake up.
-* **PDF fonts.** PDFs use the built-in Helvetica font, which covers Western European characters only; titles in other scripts (for example Chinese or Arabic) will not render correctly. Cover images are not embedded in PDFs.
+* **PDF fonts.** PDF headings use the bundled Fraunces font and body text the built-in Helvetica. Together they cover Western and Central European letters (an item title such as "Dvořák" switches to Fraunces). Other scripts (for example Cyrillic, Chinese or Arabic) will not render correctly.
+* **PDF covers.** The server downloads covers for PDFs only from the providers' image servers (TMDB, iTunes, Google Books, Open Library), because a cover address typed into the item form could point anywhere, including the server's own network. Items with a cover from another site, or with no cover yet, get a drawn tile in their type's colours (as on the web, a cover found later appears in the next export). Downloads are limited to 6 MB per image and 15 seconds per export, so a very large library's first export can take a few seconds longer; thumbnails are then cached in memory for 12 hours.
 * **External services.** TMDB needs your own free API key. Google Books without a key has a small shared daily quota. The iTunes API has no "popular by genre" endpoint, so online music suggestions are based on a genre search term. Cover images are loaded directly from the providers' servers.
 * **Recommendation catalogue.** The bundled starter catalogue is intentionally small (65 well-known titles). Wider suggestions come from the community (other users' shared collections) and from the optional online mode.
 * **Accounts.** There is no email verification, password-reset email or administrator role.
@@ -284,10 +288,12 @@ Every page is server-rendered, but the main data is also available as JSON for t
 
 ## Verification status
 
-* The automated test suite (**88 tests**) passes with Python 3.14, FastAPI 0.165, SQLAlchemy 2.0.59, Pydantic 2.14 and ReportLab 5.1. It covers authentication, sessions, CSRF, items, search and filters, collections, sharing, PDF export, statistics and the dashboard charts, recommendations, the Discover page, the metadata endpoints, malformed input and production configuration. It also covers:
+* The automated test suite (**115 tests**) passes with Python 3.14, FastAPI 0.165, SQLAlchemy 2.0.59, Pydantic 2.14 and ReportLab 5.1. It covers authentication, sessions, CSRF, items, search and filters, collections, sharing, PDF export, statistics and the dashboard charts, recommendations, the Discover page, the metadata endpoints, malformed input and production configuration. It also covers:
   * duplicate collection names and memberships, including repeated and simultaneous requests
   * upgrading an old-schema database that contains duplicates
   * a SQL statement budget for every page
+  * shared PDFs leaving out notes, tags and statuses, and PDFs with awkward content (very long words and names, other scripts, markup characters, 5,000-character notes)
+  * PDF cover downloads: only from the providers' image hosts, redirects checked at every hop, unusable responses falling back to drawn tiles, and caching (all with a fake network)
 * A scripted browser run in headless Chrome against a temporary demo database passed **119 checks**, with no unexpected console errors. It covered every page and flow, including the duplicate-name warning, double-clicked buttons, adding from a stale second tab, online suggestions loading in the background, covers looked up only on screen, and phone and tablet layouts.
 * **Performance** was measured against a copy of a 300-item library, with every database round trip delayed 260 ms (the measured distance from the development machine to Neon). In headless Chrome, the time from a sidebar click to a visible page went from 2.7 s to 0.5 s on Discover, from 7.9 s to 1.5 s on the overview, from 2.5 s to 1.2 s on the library and from 2.0 s to 0.4 s on Recommendations.
 * Every page was also checked visually at desktop, tablet (820px) and phone (390px) widths, with no horizontal overflow.

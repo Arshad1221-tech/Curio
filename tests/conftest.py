@@ -20,6 +20,7 @@ os.environ["CURIO_SECRET_KEY"] = "test-secret-key-not-for-production"
 os.environ["TMDB_API_KEY"] = ""
 os.environ["TMDB_READ_ACCESS_TOKEN"] = ""
 os.environ["CURIO_AUTO_COVERS"] = "false"  # tests never call the real metadata APIs
+os.environ["CURIO_PDF_COVERS"] = "false"  # ...or download cover images for PDFs
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

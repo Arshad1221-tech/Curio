@@ -48,5 +48,7 @@ def export_library(db: Session = Depends(get_db), user: User = Depends(get_curre
         owner_name=user.name,
         items=item_service.all_items(db, user),
         empty_message="Your library is empty. Add something you love and export again.",
+        kind="Library",
+        accent="library",
     )
     return _pdf_response(pdf, pdf_export.safe_filename(f"{user.username}-library", "library"))

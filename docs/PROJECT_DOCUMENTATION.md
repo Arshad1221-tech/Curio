@@ -96,7 +96,7 @@ Cross-cutting concerns (configuration, security, CSRF, error handling, templatin
 | **Recommendations** — `services/recommendation_engine.py`, `services/recommendation_service.py`, `routers/recommendations.py` | Candidate pool, scoring, explanations, cold start, saving suggestions |
 | **Dashboard** — `services/stats_service.py`, `services/chart_utils.py`, `routers/dashboard.py` | Aggregated statistics, chart geometry (axis ticks, shares that add up to 100%) and the dashboard page |
 | **Sharing** — `services/sharing_service.py`, `routers/sharing.py` | Share tokens and the public read-only page |
-| **PDF export** — `services/pdf_export.py`, `routers/export.py` | ReportLab document generation and downloads |
+| **PDF export** — `services/pdf_export.py`, `services/pdf_covers.py`, `routers/export.py`, `assets/fonts/` | ReportLab document generation and downloads, styled like the app (emerald opening band, Fraunces headings, cards with cover thumbnails grouped by type) |
 | **Text utilities** — `services/text_utils.py` | Genre canonicalisation, list cleaning, keyword extraction |
 
 ---
@@ -278,9 +278,10 @@ All provider calls are made **server-side** through `app/clients/*`, so API keys
 | Unauthorised data access (IDOR) | Every item and collection lookup checks `user_id`; other users' records return 404. |
 | Open redirects | The `next` parameter after login only accepts local paths. |
 | Cross-site scripting | Jinja2 auto-escaping for all template output; JavaScript builds lookup results with `textContent`; PDF text is XML-escaped before ReportLab renders it. |
+| Server-side request forgery | PDF exports download cover images only over https from the providers' image hosts (TMDB, iTunes, Google Books, Open Library and the Internet Archive it redirects to). Each redirect is checked against the same list, responses must be images under 6 MB, and every export has a time limit. Cover addresses typed into the form for other sites are never fetched by the server. |
 | SQL injection | All queries go through SQLAlchemy with bound parameters; `LIKE` wildcards in search terms are escaped. |
 | Share-link guessing | Share tokens come from `secrets.token_urlsafe(18)` (~144 bits). Disabling sharing deletes the token, which revokes the link immediately. Shared pages carry `noindex` headers. |
-| Privacy of personal data | Public pages and public PDFs never include notes, tags or the owner's email address. |
+| Privacy of personal data | Public pages and public PDFs never include notes, tags, statuses or the owner's email address. |
 | Clickjacking and content sniffing | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` and `Permissions-Policy` headers. |
 | Secret leakage | Secrets are only read from environment variables. `.env` is git-ignored, `.env.example` contains no secrets, and API keys stay on the server. |
 | Input abuse | Pydantic schemas enforce types, lengths and ranges (e.g. rating 1–5, year 1000–2100, URL format, 40 characters per tag, genre or keyword), and the database adds a CHECK constraint on rating. Ids and numbers from the URL or forms are parsed by `core/params.py`: out-of-range ids (beyond SQLite's 64-bit integers) and Unicode "digits" such as `²` become a 404 page or are ignored instead of causing a server error. |
@@ -301,7 +302,7 @@ All provider calls are made **server-side** through `app/clients/*`, so API keys
 * Schema changes are applied by the hand-written, idempotent steps in `app/migrations.py`, not by Alembic.
 * The login limiter, the API and cover caches and the recommendation cache are stored in memory, per process. With several worker processes a cached recommendation list can be up to 5 minutes out of date.
 * Every database statement costs a network round trip, so a distant hosted database (about 260 ms per round trip in development) remains the main source of delay. Running the app in the database's region removes most of it. Neon's free plan also suspends idle databases, so the first request after a pause is slower.
-* PDFs use the built-in Helvetica font: non-Latin scripts are not supported and cover images are not embedded.
+* PDF headings use the bundled Fraunces font and body text the built-in Helvetica. Western and Central European letters are covered; other scripts (for example Cyrillic, Chinese or Arabic) are not. Cover thumbnails are downloaded only from the providers' image servers; other covers, and items without one, get a drawn artwork tile.
 * Online music suggestions use iTunes genre search terms, because there is no popularity-by-genre endpoint.
 * The bundled catalogue is small (65 titles).
 * There is no email verification, password reset by email or administrator interface.
@@ -317,7 +318,7 @@ All provider calls are made **server-side** through `app/clients/*`, so API keys
 
 ## 10. Testing
 
-`tests/` contains 88 pytest tests:
+`tests/` contains 115 pytest tests:
 
 * `test_security_and_text.py`: password hashing, genre canonicalisation, list cleaning and keyword extraction.
 * `test_recommendation_engine.py`: ranking order, exclusion of owned items, negative ratings, media-type filtering, profile requirements and cold-start picks.
@@ -327,8 +328,9 @@ All provider calls are made **server-side** through `app/clients/*`, so API keys
 * `test_metadata_clients.py`: dropped connections to a provider are retried, and an unreachable provider gives a friendly error.
 * `test_collection_integrity.py`: duplicate collection names are refused, whatever the case or spacing, for creating and renaming, by the form and by the database. Different users can share a name. An item added twice (sequentially, from a stale tab, by repeated requests, and by six simultaneous requests) is stored once. The same item can be in two collections. Removing and adding again works. Counts stay correct.
 * `test_migrations.py`: an old-schema database with case-variant duplicate names and duplicate membership rows is upgraded without losing anything. The upgrade is idempotent, and new databases need none.
+* `test_pdf_export.py`: shared PDFs leave out notes, tags and statuses; awkward content (very long words and names, other scripts, markup characters, 5,000-character notes, empty exports) still renders; headings use the bundled Fraunces font, with its licence alongside; cover thumbnails are downloaded only from the providers' image hosts (redirects checked at every hop), cropped to the tile's shape, cached, and replaced by drawn tiles when a response is unusable or downloads are switched off.
 * `test_performance.py`: each page's SQL statement budget, including that it doesn't grow with the library (no N+1 patterns). Also covers the recommendation cache and its invalidation, autocommit for reads, online suggestions loading in the background (and in one go without JavaScript), parallel provider requests, static-file caching and compression, and the profiler's `Server-Timing` header and slow-request log.
 
 Run them with `python -m pytest` after installing `requirements-dev.txt`. The external providers are never called live in tests.
 
-The redesigned interface was additionally exercised in headless Chrome against a temporary demo database (113 scripted checks covering every page, navigation, item and collection CRUD, filters and sorting, online lookup, recommendations, Discover, sharing, PDF exports, authentication, CSRF rejection and phone/tablet layouts) and reviewed visually at desktop, tablet and phone widths.
+The redesigned interface was additionally exercised in headless Chrome against a temporary demo database (119 scripted checks covering every page, navigation, item and collection CRUD, filters and sorting, online lookup, recommendations, Discover, sharing, PDF exports, authentication, CSRF rejection and phone/tablet layouts) and reviewed visually at desktop, tablet and phone widths.

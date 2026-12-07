@@ -24,14 +24,14 @@ This document lists every file in the submission and what it does, followed by t
 | Dashboard with counts and personal statistics | Implemented as a personal overview: compact statistics, recently added, in progress, recommendations, and charts (favourite genres, library mix, ratings, activity, progress, collections, tags), each with tooltips and a table view | `app/services/stats_service.py`, `app/services/chart_utils.py`, `frontend/templates/dashboard.html`, `frontend/static/js/charts.js` |
 | Discover page | Implemented (online search across TMDB, Google Books and iTunes; starter picks; browse by type and genre) | `app/routers/recommendations.py`, `frontend/templates/discover/index.html`, `frontend/static/js/discover.js` |
 | Public sharing links for collections | Implemented (create, copy, revoke; read-only public page) | `app/services/sharing_service.py`, `app/routers/sharing.py` |
-| Export collections to PDF (ReportLab) | Implemented (collection, shared collection, whole library) | `app/services/pdf_export.py`, `app/routers/export.py` |
+| Export collections to PDF (ReportLab) | Implemented (collection, shared collection, whole library), styled like the app: emerald opening band, Fraunces headings, cards with cover thumbnails grouped by type | `app/services/pdf_export.py`, `app/services/pdf_covers.py`, `app/routers/export.py`, `app/assets/fonts/` |
 | Responsive interface for desktop and mobile | Implemented: editorial design system on Bootstrap 5.3 (ivory and cream pages, deep emerald sidebar and hero bands, sage, gold and terracotta) with a collapsible sidebar and phone bottom navigation (checked at desktop, 820px tablet and 390px phone widths) | `frontend/templates/`, `frontend/static/css/curio.css` |
 | Motion | Implemented: scroll reveals, staggered cards, growing charts and a drawing donut, counters, a gliding sidebar marker, artwork tilt, favourite sparks, gliding grid/list switch and navigation feedback; off for reduced motion; no intro screen | `frontend/static/js/motion.js`, `frontend/static/css/curio.css` (sections 19–20) |
 | Curio name and tagline on the landing page and README | Implemented | `frontend/templates/landing.html`, `README.md` |
 | Error handling and input validation | Implemented (HTML error pages, JSON errors for `/api`, field-level form errors, safe parsing of ids and numbers) | `app/core/errors.py`, `app/core/forms.py`, `app/core/params.py`, `app/schemas/` |
 | Performance | Pages need 1–5 database queries. Read-only requests skip BEGIN/ROLLBACK, and idle connections are pinged only after 30 s. Recommendations are cached and invalidated on change. Online suggestions load in the background. Covers are looked up only for cards on screen. Static files are cached and compressed. Request profiling (`CURIO_PROFILE`) is available. See README, "Performance and profiling" | `app/database.py`, `app/core/profiling.py`, `app/services/recommendation_service.py`, `app/services/library_versions.py` |
 | Upgrading existing databases | Automatic, idempotent schema upgrades on start-up (or `python -m scripts.init_db`) | `app/migrations.py` |
-| Automated tests | 88 tests, all passing, plus a scripted browser run of the interface (see README) | `tests/` |
+| Automated tests | 115 tests, all passing, plus a scripted browser run of the interface (see README) | `tests/` |
 
 ## 2. Files and their purposes
 
@@ -104,7 +104,8 @@ This document lists every file in the submission and what it does, followed by t
 | `stats_service.py` | Dashboard statistics (counts, shares, monthly activity, largest collections) from one pass over the library |
 | `chart_utils.py` | Axis ticks and whole-number percentages for the dashboard charts |
 | `sharing_service.py` | Share tokens and public lookup |
-| `pdf_export.py` | ReportLab PDF generation |
+| `pdf_export.py` | ReportLab PDF generation, styled like the app |
+| `pdf_covers.py` | Cover thumbnails for PDFs, downloaded only from the providers' image servers and cached |
 | `text_utils.py` | Genre canonicalisation, list cleaning, keyword extraction |
 | `demo_data.py` | Optional demo account for presentations |
 | `cover_service.py` | Automatic cover art for items and recommendations without an image |

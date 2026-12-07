@@ -68,6 +68,7 @@ def shared_collection_pdf(token: str, db: Session = Depends(get_db)) -> Response
         items=collection_service.sorted_items(collection),
         include_private=False,
         empty_message="This collection doesn't contain any items yet.",
+        kind="Shared collection",
     )
     filename = pdf_export.safe_filename(collection.name)
     return Response(
