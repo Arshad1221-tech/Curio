@@ -6,6 +6,7 @@ import logging
 import re
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor, wait
 from functools import lru_cache
@@ -292,11 +293,20 @@ class ITunesClient(BaseClient):
         """iTunes searches by text, so verify each result against its actual genre."""
         wanted = set(canonical_genres(genre))
         results = self.search(f"{genre} music", entity=entity, limit=100)
-        return [
-            item for item in results
-            if item.media_type == entity and wanted.intersection(canonical_genres(item.genres))
-            and not (entity == "album" and item.title.casefold().endswith(" - single"))
-        ][:limit]
+        artists: Counter[str] = Counter()
+        picks = []
+        for item in results:
+            if item.media_type != entity or not wanted.intersection(canonical_genres(item.genres)):
+                continue
+            if entity == "album" and item.title.casefold().endswith(" - single"):
+                continue
+            if item.creator:
+                artist = item.creator.casefold()
+                artists[artist] += 1
+                if artists[artist] > 2:
+                    continue
+            picks.append(item)
+        return picks[:limit]
 
     def _to_result(self, raw: dict[str, Any], entity: Entity) -> MetadataResult | None:
         artwork = raw.get("artworkUrl100") or raw.get("artworkUrl60")

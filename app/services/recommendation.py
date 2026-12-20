@@ -660,6 +660,25 @@ def _ranking(db: Session, user: User, media_type: str | None, online: bool) -> _
     return ranking
 
 
+def _select_matches(ranked: list[Recommendation], limit: int) -> list[Recommendation]:
+    """Reserve up to half the list for other media without leaving empty slots."""
+    if len(ranked) <= limit:
+        return ranked[:]
+    counts: Counter[str] = Counter()
+    selected, overflow = [], []
+    for rec in ranked:
+        kind = rec.item.media_type
+        counts[kind] += 1
+        if counts[kind] <= (limit + 1) // 2:
+            selected.append(rec)
+            if len(selected) == limit:
+                return selected
+        else:
+            overflow.append(rec)
+    selected.extend(overflow[:limit - len(selected)])
+    return sorted(selected, key=lambda rec: (-rec.score, rec.item.title.lower()))
+
+
 def get_recommendations(
     db: Session,
     user: User,
@@ -669,7 +688,7 @@ def get_recommendations(
     limit: int = 24,
 ) -> RecommendationResult:
     ranking = _ranking(db, user, media_type, include_online)
-    recommendations = ranking.recommendations[:limit]
+    recommendations = _select_matches(ranking.recommendations, limit)
     cold_start = not ranking.recommendations and ranking.library_size < 3
     if cold_start:
         fresh = [c for c in load_catalogue() if not (c.identity_keys & ranking.owned)]

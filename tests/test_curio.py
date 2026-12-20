@@ -858,6 +858,22 @@ def test_music_recommendations_exclude_remasters_of_saved_titles():
     assert [rec.item.title for rec in recommend(library, pool)] == ["Let It Be"]
 
 
+def test_music_discovery_leaves_room_for_other_artists(monkeypatch):
+    client = clients.ITunesClient(get_settings())
+    tracks = [MetadataResult(source="itunes", media_type="song", title=str(i), external_id=str(i),
+                             creator=artist, genres=["Jazz"]) for i, artist in enumerate(["A", "A", "A", "B"])]
+    monkeypatch.setattr(client, "search", lambda *args, **kwargs: tracks)
+    assert [track.creator for track in client.discover("Jazz", limit=3)] == ["A", "A", "B"]
+
+
+def test_mixed_suggestions_balance_types_and_fill_spare_slots():
+    pool = [recommendation.Recommendation(make(str(i), kind), 10-i, [])
+            for i, kind in enumerate(["song"] * 5 + ["movie", "book"])]
+    assert recommendation._select_matches(pool, 4) == [pool[0], pool[1], pool[5], pool[6]]
+    assert recommendation._select_matches(pool[:6], 4) == [pool[0], pool[1], pool[2], pool[5]]
+    assert recommendation._select_matches(pool[:5], 4) == pool[:4]
+
+
 def test_google_books_subject_helps_broad_labels_without_changing_genres(monkeypatch):
     def discover(media_type, genre, limit):
         assert (media_type, genre, limit) == ("book", "Fantasy", 20)
