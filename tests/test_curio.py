@@ -827,6 +827,37 @@ def test_unreachable_provider_gives_a_friendly_error(monkeypatch):
     assert calls["n"] == TMDBClient.MAX_ATTEMPTS
 
 
+def test_tmdb_discovery_reports_a_failed_genre_lookup(monkeypatch):
+    client = _client(lambda request: httpx.Response(503), monkeypatch)
+    with pytest.raises(MetadataClientError, match="503"):
+        client.discover("movie", "Drama")
+
+
+@pytest.mark.parametrize("entity", ["song", "album"])
+def test_music_discovery_checks_genres_before_limiting_results(entity):
+    def respond(request):
+        assert int(request.url.params["limit"]) == 100
+        assert request.url.params["entity"] == entity
+        rows = [
+            {"trackName": "Jazz", "collectionName": "Jazz", "primaryGenreName": "Rock"},
+            {"trackName": "Missing", "collectionName": "Missing"},
+            {"collectionName": "Solo - Single", "primaryGenreName": "Jazz"},
+            {"trackName": "Take Five", "collectionName": "Time Out", "primaryGenreName": "Jazz"},
+        ]
+        return httpx.Response(200, json={"results": [dict(row, trackId=i, collectionId=i) for i, row in enumerate(rows)]})
+
+    client = clients.ITunesClient(get_settings(), httpx.MockTransport(respond))
+    [item] = client.discover("Jazz", entity=entity, limit=1)
+    assert item.title == ("Take Five" if entity == "song" else "Time Out")
+
+
+def test_music_recommendations_exclude_remasters_of_saved_titles():
+    library = [make("Abbey Road", media_type="album", genres=["Rock"])]
+    pool = [make(title, media_type="album", genres=["Rock"])
+            for title in ("Abbey Road (Remastered)", "Abbey Road [2019 Remaster]", "Let It Be")]
+    assert [rec.item.title for rec in recommend(library, pool)] == ["Let It Be"]
+
+
 # --- Migrations -------------------------------------------------------------------------
 
 def _old_database(path, *, membership_primary_key: bool = True):

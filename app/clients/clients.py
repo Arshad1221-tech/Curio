@@ -270,7 +270,7 @@ class ITunesClient(BaseClient):
             "term": query,
             "media": "music",
             "entity": entity,
-            "limit": max(1, min(limit, 25)),
+            "limit": max(1, min(limit, 100)),
             "country": self.settings.itunes_country,
         }
         data = self._get_json(self.SEARCH_URL, params=params, cache_key=f"it:{entity}:{query.lower()}:{limit}")
@@ -289,8 +289,14 @@ class ITunesClient(BaseClient):
         raise ValueError("iTunes did not return that item")
 
     def discover(self, genre: str, entity: Entity = "song", limit: int = 10) -> list[MetadataResult]:
-        """Search by genre term (the public API has no 'popular by genre' endpoint)."""
-        return self.search(genre, entity=entity, limit=limit)
+        """iTunes searches by text, so verify each result against its actual genre."""
+        wanted = set(canonical_genres(genre))
+        results = self.search(f"{genre} music", entity=entity, limit=100)
+        return [
+            item for item in results
+            if item.media_type == entity and wanted.intersection(canonical_genres(item.genres))
+            and not (entity == "album" and item.title.casefold().endswith(" - single"))
+        ][:limit]
 
     def _to_result(self, raw: dict[str, Any], entity: Entity) -> MetadataResult | None:
         artwork = raw.get("artworkUrl100") or raw.get("artworkUrl60")
@@ -449,7 +455,7 @@ class TMDBClient(BaseClient):
 
     def discover(self, kind: Kind, genre: str, limit: int = 10) -> list[MetadataResult]:
         """Popular titles for a genre name (used for online recommendations)."""
-        genres = self._safe_genre_map(kind)
+        genres = self.genre_map(kind)
         target = canonical_genres(genre)
         if not target:
             return []

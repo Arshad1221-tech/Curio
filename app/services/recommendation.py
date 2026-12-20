@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -90,7 +91,10 @@ class ContentItem:
     @property
     def identity_keys(self) -> set[str]:
         """Keys used to detect that two records describe the same work."""
-        keys = {f"{self.media_type}:title:{normalise_label(self.title)}"}
+        title = normalise_label(self.title)
+        if self.media_type in ("album", "song"):
+            title = re.sub(r"\s*[\[(](?:\d{4} )?remaster(?:ed)?(?: \d{4})?[\])]$", "", title)
+        keys = {f"{self.media_type}:title:{title}"}
         if self.external_id:
             keys.add(f"{self.media_type}:{self.source}:{self.external_id}")
         return keys
@@ -358,7 +362,7 @@ logger = logging.getLogger("curio.recommendations")
 CATALOGUE_PATH = APP_DIR / "data" / "catalogue.json"
 MAX_ONLINE_TYPES = 3
 GENRES_PER_TYPE = 2
-ONLINE_RESULTS_PER_QUERY = 8
+ONLINE_RESULTS_PER_QUERY = 20
 CACHE_SECONDS = 300
 COMMUNITY_POOL_SIZE = 1000  # most recently shared items considered
 COMMUNITY_PER_USER = 400
