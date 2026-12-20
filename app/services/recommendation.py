@@ -85,6 +85,7 @@ class ContentItem:
     rating: int | None = None
     is_favourite: bool = False
     starter: bool = False
+    book_subject: str | None = None
     # Memoised feature vector (see feature_vector); never compared or shown.
     vector_cache: dict[str, float] | None = field(default=None, repr=False, compare=False)
 
@@ -123,6 +124,8 @@ def _compute_vector(item: ContentItem) -> dict[str, float]:
     vector: dict[str, float] = {}
     for genre in canonical_genres(item.genres):
         vector[f"genre:{genre}"] = FEATURE_WEIGHTS["genre"]
+    if item.book_subject:
+        vector[f"genre:{item.book_subject}"] = FEATURE_WEIGHTS["genre"] * 0.5
     for tag in item.tags:
         if tag.strip():
             vector[f"tag:{normalise_label(tag)}"] = FEATURE_WEIGHTS["tag"]
@@ -212,7 +215,9 @@ def explain(item: ContentItem, contributions: dict[str, float], max_reasons: int
         if value <= 0:
             continue
         kind, _, name = feature.partition(":")
-        if kind != "type":
+        if kind == "genre" and name == item.book_subject:
+            grouped["subject"].append((value, name))
+        elif kind != "type":
             grouped[kind].append((value, name))
 
     order = sorted(grouped, key=lambda kind: -max(v for v, _ in grouped[kind]))
@@ -222,6 +227,8 @@ def explain(item: ContentItem, contributions: dict[str, float], max_reasons: int
         names = [name for _, name in sorted(grouped[kind], reverse=True)][:2]
         if kind == "genre":
             reasons.append(f"Matches your taste for {_join([display_genre(n) for n in names])}")
+        elif kind == "subject":
+            reasons.append(f"Found in Google Books’ {display_genre(names[0])} results")
         elif kind == "creator":
             reasons.append(f"More from {_join([original_creators.get(n, n.title()) for n in names])}")
         elif kind == "tag":
@@ -415,14 +422,22 @@ def load_catalogue() -> tuple[ContentItem, ...]:
     return tuple(items)
 
 
-def metadata_to_content(result: MetadataResult) -> ContentItem:
+def metadata_to_content(result: MetadataResult, search_genre: str) -> ContentItem:
+    genres = canonical_genres(result.genres)
+    subject = None
+    # A subject search can return books with only a broad shelf label.
+    if result.source == "google_books" and set(genres) <= {"fiction", "young adult", "non-fiction"}:
+        requested = normalise_label(search_genre)
+        if requested not in genres:
+            subject = requested
     return ContentItem(
         media_type=result.media_type,
         title=result.title,
         creator=result.creator,
         release_year=result.release_year,
         description=result.description,
-        genres=[display_genre(g) for g in canonical_genres(result.genres)],
+        genres=[display_genre(g) for g in genres],
+        book_subject=subject,
         keywords=merge_unique(result.keywords, extract_keywords(result.title, result.description), limit=MAX_KEYWORDS_PER_ITEM),
         image_url=result.image_url,
         source=result.source,
@@ -604,10 +619,10 @@ def online_content(library: list[ContentItem], media_type: str | None = None) ->
         outcomes = list(pool.map(_discover, queries))
     candidates: list[ContentItem] = []
     errors: list[str] = []
-    for results, error in outcomes:
+    for (_, genre), (results, error) in zip(queries, outcomes, strict=True):
         if error and error not in errors:
             errors.append(error)
-        candidates.extend(metadata_to_content(r) for r in results)
+        candidates.extend(metadata_to_content(r, genre) for r in results)
     return candidates, errors
 
 

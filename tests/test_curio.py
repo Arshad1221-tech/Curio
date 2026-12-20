@@ -858,6 +858,28 @@ def test_music_recommendations_exclude_remasters_of_saved_titles():
     assert [rec.item.title for rec in recommend(library, pool)] == ["Let It Be"]
 
 
+def test_google_books_subject_helps_broad_labels_without_changing_genres(monkeypatch):
+    def discover(media_type, genre, limit):
+        assert (media_type, genre, limit) == ("book", "Fantasy", 20)
+        return [
+            MetadataResult(source="google_books", media_type="book", title=title, external_id=title, genres=genres)
+            for title, genres in [("Exact", ["Fantasy"]), ("Broad", ["Juvenile Fiction"]),
+                                  ("Missing", []), ("Unrelated", ["Cooking"])]
+        ]
+
+    monkeypatch.setattr(clients, "discover", discover)
+    library = [make("The Hobbit", media_type="book", genres=["Fantasy"])]
+    pool, errors = recommendation.online_content(library)
+    assert not errors
+    matches = {r.item.title: r for r in recommend(library, pool)}
+    assert set(matches) == {"Exact", "Broad", "Missing"}
+    assert matches["Exact"].score > matches["Broad"].score
+    assert matches["Broad"].item.genres == ["Young Adult"]
+    assert matches["Missing"].item.genres == []
+    assert "Google Books" in matches["Broad"].reasons[0]
+    assert "Fantasy" in matches["Exact"].reasons[0]
+
+
 # --- Migrations -------------------------------------------------------------------------
 
 def _old_database(path, *, membership_primary_key: bool = True):
