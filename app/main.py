@@ -1,7 +1,4 @@
-"""FastAPI application entry point for Curio.
-
-Run with:  uvicorn app.main:app --reload
-"""
+"""Run Curio with uvicorn app.main:app from the project root."""
 
 from __future__ import annotations
 
@@ -11,50 +8,27 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from os import PathLike
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app import __version__
-from app.config import STATIC_DIR, get_settings
-from app.core.errors import register_exception_handlers
-from app.core.profiling import ProfilingMiddleware, instrument_engine
-from app.database import engine, init_db
-from app.routers import (
-    auth,
-    collections,
-    dashboard,
-    export,
-    items,
-    metadata,
-    pages,
-    profile,
-    recommendations,
-    sharing,
+from app.core.core import (
+    get_settings,
+    IMAGES,
+    instrument_engine,
+    ProfilingMiddleware,
+    register_exception_handlers,
+    STATIC_DIR,
 )
+from app.database import engine, init_db
+from app.routers.routes import ROUTERS
+
+__version__ = "1.0.0"
+
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
-
-ROUTERS = [
-    pages.router,
-    auth.router,
-    profile.router,
-    profile.api_router,
-    dashboard.router,
-    dashboard.api_router,
-    items.router,
-    items.api_router,
-    collections.router,
-    collections.api_router,
-    metadata.router,
-    recommendations.router,
-    recommendations.api_router,
-    sharing.router,
-    export.router,
-]
-
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -135,6 +109,12 @@ def create_app() -> FastAPI:
         ProfilingMiddleware, enabled=settings.profile, slow_request_ms=settings.slow_request_ms
     )
     instrument_engine(engine, slow_query_ms=settings.slow_query_ms)
+
+    @application.api_route("/static/img/{filename}", methods=["GET", "HEAD"], include_in_schema=False)
+    def image(filename: str) -> Response:
+        if filename not in IMAGES:
+            raise HTTPException(status_code=404)
+        return Response(IMAGES[filename], media_type="image/png")
 
     application.mount("/static", CachedStaticFiles(directory=STATIC_DIR), name="static")
 

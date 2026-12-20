@@ -224,7 +224,7 @@ class Collection(Base):
         UniqueConstraint("user_id", "name", name="uq_collections_user_name"),
         # The real duplicate guard: one name per user, ignoring case and spacing. A unique
         # index (not a table constraint) so new and upgraded databases get the same object;
-        # app/migrations.py adds it to databases created by earlier versions.
+        # app/database.py adds it to databases created by earlier versions.
         Index("uq_collections_user_name_key", "user_id", "name_key", unique=True),
     )
 

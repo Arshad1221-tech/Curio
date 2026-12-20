@@ -107,7 +107,7 @@ class Settings:
     google_books_api_key: str
     itunes_country: str
     auto_covers: bool = True
-    clients: bool = True
+    pdf_covers: bool = True
     # Development profiling.
     profile: bool = False
     slow_request_ms: int = 1000
@@ -157,7 +157,7 @@ def get_settings() -> Settings:
         google_books_api_key=_env_str("GOOGLE_BOOKS_API_KEY"),
         itunes_country=(_env_str("ITUNES_COUNTRY", "US") or "US").upper()[:2],
         auto_covers=_env_bool("CURIO_AUTO_COVERS", True),
-        clients=_env_bool("CURIO_PDF_COVERS", True),
+        pdf_covers=_env_bool("CURIO_PDF_COVERS", True),
         profile=_env_bool("CURIO_PROFILE", False),
         slow_request_ms=_env_int("CURIO_SLOW_REQUEST_MS", 1000),
         slow_query_ms=_env_int("CURIO_SLOW_QUERY_MS", 300),
