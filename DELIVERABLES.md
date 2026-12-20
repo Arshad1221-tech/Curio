@@ -1,8 +1,10 @@
-# Curio — Deliverables
+# Curio — Original deliverables
+
+Use the [current 20-file checklist](docs/PROJECT_DOCUMENTATION.md#files-to-submit) for the refactored application. The inventory and archive below describe the earlier version.
 
 **Curio** · *Collect what you love. Discover what’s next.*
 
-This document lists every file in the submission and what it does, followed by the implementation status of each requested feature.
+This document records the original feature checklist and source layout.
 
 ## 1. Feature checklist
 

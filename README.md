@@ -1,5 +1,7 @@
 # Curio
 
+**Current setup and submission guide** — [Run Curio and find the 20 upload files](docs/PROJECT_DOCUMENTATION.md). The reference below describes the earlier multi-file layout. Use the linked guide for current paths, commands and dependencies.
+
 > **Collect what you love. Discover what’s next.**
 
 Curio is a web application for organising your favourite **books, movies, TV shows, songs, albums** and other personal interests in one place. You can rate, tag, annotate and group items into collections, share collections through public links, export them as PDFs, and get **personalised recommendations** from a content-based recommendation engine written in Python.
