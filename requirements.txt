@@ -12,3 +12,4 @@ pillow>=10  # PDF thumbnails
 python-dotenv>=1.0
 psycopg[binary]>=3.2  # PostgreSQL
 pytest>=8.3
+httpx2>=2.0,<3  # Starlette TestClient
