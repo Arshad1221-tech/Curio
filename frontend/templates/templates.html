@@ -104,13 +104,12 @@
   <meta name="csrf-token" content="{{ csrf_token }}">
   <title>{% block title %}{{ app_name }} — {{ tagline }}{% endblock %}</title>
   <script>
-    /* Runs before first paint: enables JS-only styles, entrance motion and the sidebar state. */
+    /* Set layout and motion before first paint. */
     (function () {
       var root = document.documentElement;
       root.classList.add("js");
       try { if (localStorage.getItem("curio:sidebar") === "collapsed") { root.classList.add("sidebar-collapsed"); } } catch (e) {}
-      // Content waiting to animate in is hidden by CSS only while "motion" is set. If curio.js
-      // never starts (blocked or broken), the class is removed so nothing stays hidden.
+      // Reveal the content if the motion script fails.
       if (!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) && "IntersectionObserver" in window) {
         root.classList.add("motion");
         window.addEventListener("load", function () { if (!window.CurioMotion) { root.classList.remove("motion"); } });
@@ -135,7 +134,7 @@
 
   {% block body %}{% endblock %}
 
-  {# One-time messages from the server; curio.js turns them into toasts that dismiss themselves. #}
+  {# Announce flash messages as toasts. #}
   <div class="toast-stack" id="toast-stack" aria-live="polite">
     {% for flash in flashes %}
     <div class="toast-card" data-flash data-variant="{{ flash.category }}">
@@ -146,7 +145,7 @@
     {% endfor %}
   </div>
 
-  {# Styled confirmation used by forms with data-confirm (falls back to window.confirm). #}
+  {# Confirm destructive actions. #}
   <div class="modal fade" id="confirm-modal" tabindex="-1" aria-labelledby="confirm-title" aria-describedby="confirm-message" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -488,7 +487,7 @@
   </div>
 
   {% if stats.total_items %}
-  {# --- Your collection at a glance --------------------------------------------- #}
+  {# --- Your collection at a glance #}
   <div class="stat-strip" role="group" aria-label="Your collection at a glance">
     <a class="stat" href="/items">
       <div class="stat-label"><i class="bi bi-collection" aria-hidden="true"></i>Total items</div>
@@ -538,7 +537,7 @@
 </section>
 {% else %}
 
-{# --- Recently added ---------------------------------------------------------- #}
+{# --- Recently added #}
 <section class="section" aria-labelledby="recent-heading" data-animate>
   <div class="section-head">
     <div>
@@ -555,7 +554,7 @@
   </div>
 </section>
 
-{# --- Continue exploring ------------------------------------------------------- #}
+{# --- Continue exploring #}
 <section class="section" aria-labelledby="continue-heading" data-animate>
   <div class="section-head">
     <div>
@@ -583,14 +582,14 @@
   {% endif %}
 </section>
 
-{# --- Recommended for you ------------------------------------------------------ #}
+{# --- Recommended for you #}
 {% if suggestions %}
 <div data-fragment-src="/dashboard?suggestions_only=1" aria-busy="true">
   {% include "dashboard/_suggestions.html" %}
 </div>
 {% endif %}
 
-{# --- Your taste ---------------------------------------------------------------- #}
+{# --- Your taste #}
 <section class="section" aria-labelledby="taste-heading" data-animate>
   <div class="section-head">
     <div>
@@ -696,7 +695,7 @@
   </div>
 </section>
 
-{# --- More insights --------------------------------------------------------------- #}
+{# --- More insights #}
 <section class="section" aria-labelledby="insights-heading" data-animate>
   <div class="section-head">
     <div>
@@ -949,11 +948,7 @@
 {% block content %}
 {% set status_icons = {'wishlist': 'bi-bookmark', 'in_progress': 'bi-hourglass-split', 'completed': 'bi-check2-circle'} %}
 
-{#
-  Quick rating/status changes re-submit the normal edit form with every current value,
-  so nothing else about the item changes. curio.js sends it in the background;
-  without JavaScript the "Save" button below submits it normally.
-#}
+{# Quick updates preserve other form values. #}
 <form id="quick-form" method="post" action="/items/{{ item.id }}/edit" data-quick-update data-item-id="{{ item.id }}" hidden>
   {{ ui.csrf_field() }}
   <input type="hidden" name="media_type" value="{{ item.media_type }}">
@@ -1156,8 +1151,7 @@
 {% endblock %}
 
 {% block content %}
-{# With JavaScript, a new item starts at "find it" and reveals the rest once a result is picked
-   (or manual entry is chosen). Editing, server errors and pre-filled values show everything. #}
+{# Show the full form for edits and validation errors. #}
 {% set show_all = editing or errors or values.title %}
 {% set status_icons = {'wishlist': 'bi-bookmark', 'in_progress': 'bi-hourglass-split', 'completed': 'bi-check2-circle'} %}
 
@@ -1180,7 +1174,7 @@
   <input type="hidden" name="external_url" id="external_url" value="{{ values.external_url or '' }}">
   <input type="hidden" name="keywords" id="keywords" value="{{ values.keywords or '' }}">
 
-  {# 1. Type ------------------------------------------------------------------ #}
+  {# 1. Type #}
   <section class="flow-step" aria-labelledby="step-type-title">
     <div class="flow-step-head">
       <span class="step-num" aria-hidden="true">1</span>
@@ -1196,7 +1190,7 @@
     {{ ui.field_error(errors, 'media_type') }}
   </section>
 
-  {# 2. Find it online ----------------------------------------------------------- #}
+  {# 2. Find it online #}
   <section class="flow-step" id="lookup-panel" aria-labelledby="step-find-title">
     <div class="flow-step-head">
       <span class="step-num" aria-hidden="true">2</span>
@@ -1221,7 +1215,7 @@
     <noscript><p class="small text-muted mt-3 mb-0">Online lookup needs JavaScript. You can still enter the details below.</p></noscript>
   </section>
 
-  {# 3. Details ------------------------------------------------------------------------ #}
+  {# 3. Details #}
   <section class="flow-step" id="details-step" aria-labelledby="step-details-title" data-reveal>
     <div class="flow-step-head">
       <span class="step-num" aria-hidden="true">3</span>
@@ -1300,7 +1294,7 @@
     </div>
   </section>
 
-  {# 4. Personal ---------------------------------------------------------------------- #}
+  {# 4. Personal #}
   <section class="flow-step" aria-labelledby="step-personal-title" data-reveal>
     <div class="flow-step-head">
       <span class="step-num" aria-hidden="true">4</span>
@@ -1516,7 +1510,7 @@
 {% block body_class %}public-body landing-body{% endblock %}
 
 {% block content %}
-{# The tagline is set word by word so the words can rise in turn; the plain sentence stays for screen readers. #}
+{# Preserve the full tagline for screen readers. #}
 {% set sentences = tagline.split('. ', 1) %}
 <section class="landing-hero" aria-labelledby="hero-title">
   <div class="hero-glow" aria-hidden="true"><span></span><span></span></div>
@@ -1690,7 +1684,7 @@
 {% endblock %}
 
 <!-- TEMPLATE: layouts/app.html -->
-{#- Signed-in application shell: sidebar (desktop), top bar with search, bottom navigation (mobile). -#}
+{#- Signed-in navigation -#}
 {% extends "base.html" %}
 {% import "partials/_macros.html" as ui with context %}
 
@@ -1813,7 +1807,7 @@
 {% endblock %}
 
 <!-- TEMPLATE: layouts/auth.html -->
-{#- Log in / register: brand panel beside the form (the panel is hidden on small screens). -#}
+{#- Authentication layout -#}
 {% extends "base.html" %}
 
 {% block body_class %}auth-body{% endblock %}
@@ -1856,7 +1850,7 @@
 {% endblock %}
 
 <!-- TEMPLATE: layouts/public.html -->
-{#- Public pages (landing, shared collections, errors for visitors): marketing header and footer. -#}
+{#- Public layout -#}
 {% extends "base.html" %}
 
 {% block body_class %}public-body{% endblock %}
@@ -1929,12 +1923,7 @@
 {% endblock %}
 
 <!-- TEMPLATE: partials/_item_card.html -->
-{#
-  Item card for grid and list views (the list layout is a CSS class on the grid).
-  Expects: item
-  Optional: readonly (bool)           - public/shared pages: no links or buttons
-            remove_from (Collection)  - shows a "remove from this collection" button
-#}
+{# Shared cards are read-only. #}
 {% import "partials/_macros.html" as ui with context %}
 <article class="item-card">
   <div class="item-card-art">
@@ -1979,9 +1968,9 @@
 <img src="/static/img/logo-mark.png" alt="" width="36" height="34">
 
 <!-- TEMPLATE: partials/_macros.html -->
-{# Reusable UI macros. Import with: {% import "partials/_macros.html" as ui with context %} #}
+{# Import these macros with context. #}
 
-{# --- Forms ----------------------------------------------------------------- #}
+{# --- Forms #}
 {% macro csrf_field() -%}
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 {%- endmacro %}
@@ -2009,7 +1998,7 @@
 {% endif %}
 {%- endmacro %}
 
-{# Star rating input. The extra hidden radio (value "") means "not rated"; a clear button can select it. #}
+{# The empty radio clears the rating. #}
 {% macro star_input(value, id_prefix="rating", form_id=None, label_id=None) -%}
 <div class="star-input" role="radiogroup" {% if label_id %}aria-labelledby="{{ label_id }}"{% else %}aria-label="Your rating"{% endif %}>
   {% for v in [5, 4, 3, 2, 1] %}
@@ -2020,7 +2009,7 @@
 <input type="radio" class="d-none" id="{{ id_prefix }}-none" name="rating" value=""{% if form_id %} form="{{ form_id }}"{% endif %} {{ 'checked' if not value }} tabindex="-1" aria-hidden="true">
 {%- endmacro %}
 
-{# --- Navigation ------------------------------------------------------------ #}
+{# --- Navigation #}
 {% macro nav_link(href, icon, label, current=False, avatar=None, key=None) -%}
 <li>
   <a class="nav-item-link" href="{{ href }}" data-nav="{{ key or label|lower }}" data-tooltip="{{ label }}"{% if current %} aria-current="page"{% endif %}>
@@ -2041,9 +2030,8 @@
 </nav>
 {%- endmacro %}
 
-{# --- Artwork & labels ------------------------------------------------------ #}
-{# lookup='item'   -> a missing cover is found and saved for this library item
-   lookup='search' -> a missing cover is found for a title outside the library (recommendations) #}
+{# --- Artwork & labels #}
+{# Only library lookups save the cover. #}
 {% macro cover(obj, mini=False, lookup=None) -%}
 {% set mtype = obj.media_type or "other" %}
 {% set auto = lookup and user and not obj.image_url and mtype in ('book', 'movie', 'tv', 'song', 'album') %}
@@ -2090,7 +2078,7 @@
 <span class="type-label"><i class="bi {{ meta.icon }}" aria-hidden="true"></i>{{ meta.label }}</span>
 {%- endmacro %}
 
-{# --- Feedback --------------------------------------------------------------- #}
+{# --- Feedback #}
 {% macro empty_state(icon, title, text, action_url=None, action_label=None, secondary_url=None, secondary_label=None, art=False) -%}
 <div class="empty">
   {% if art %}
@@ -2114,7 +2102,7 @@
 <button class="scroller-btn next" type="button" data-scroll="1" aria-label="Scroll forward"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
 {%- endmacro %}
 
-{# --- Charts ------------------------------------------------------------------ #}
+{# --- Charts #}
 {% macro view_toggle() -%}
 <button type="button" class="view-toggle" data-view-toggle aria-pressed="false" title="Switch between the chart and a data table">
   <i class="bi bi-table" aria-hidden="true"></i><span>Table</span>
@@ -2136,8 +2124,7 @@
 </div>
 {%- endmacro %}
 
-{# One ranked bar. The whole row is the hover/focus target (bigger than the mark);
-   when `href` is given the row is a link, otherwise it is focusable for the tooltip. #}
+{# Use the whole row as a tooltip target. #}
 {% macro hbar_row(label, count, percent, series=None, href=None, tip_label=None) -%}
 {% set tip = tip_label or label %}
 {% set items_text = count ~ ' item' ~ ('s' if count != 1 else '') %}
@@ -2159,7 +2146,7 @@
 </li>
 {%- endmacro %}
 
-{# --- Pagination ---------------------------------------------------------------- #}
+{# --- Pagination #}
 {% macro pagination(page, pages, params) -%}
 {% if pages > 1 %}
 <nav aria-label="Pagination">
@@ -2185,8 +2172,7 @@
 {%- endmacro %}
 
 <!-- TEMPLATE: partials/_recommendation_card.html -->
-{# Recommendation card. Expects: rec (Recommendation), next_url (str).
-   Optional: rec_layout = 'row' for the wide horizontal card used on the overview. #}
+{# Use rec_layout=row for dashboard cards. #}
 {% import "partials/_macros.html" as ui with context %}
 {% set c = rec.item %}
 <article class="rec-card{{ ' rec-card-row' if rec_layout == 'row' }}">
@@ -2398,9 +2384,7 @@
 {% endblock %}
 
 <!-- TEMPLATE: recommendations/_results.html -->
-{# The results part of the Recommendations page. Rendered inside the page, and on its own by
-   /recommendations/results when online suggestions arrive in the background.
-   Expects: result, selected_type, next_url. #}
+{# Render the same results on first load and background refresh. #}
 {% import "partials/_macros.html" as ui with context %}
 {% if result.online_used %}
 <span hidden data-fragment-message="Online matches are ready."></span>
@@ -2545,7 +2529,7 @@
 <div id="rec-results" class="rec-results"
      {%- if online_pending %} data-fragment-src="/recommendations/results{{ query_string(query) }}" aria-busy="true"{% endif %}>
   {% if online_pending %}
-  {# Shown only with JavaScript, which fetches the online matches and replaces this whole block. #}
+  {# Replace local picks when online matches arrive. #}
   <div class="loading-banner js-only" data-fragment-status role="status">
     <span class="spinner" aria-hidden="true"></span>
     <span>Searching online for more matches…</span>

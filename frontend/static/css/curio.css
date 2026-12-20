@@ -1,27 +1,6 @@
-/* ==========================================================================
-   Curio — design system and interface styles
-   "Collect what you love. Discover what's next."
+/* Curio styles for Bootstrap 5.3. */
 
-   Built on Bootstrap 5.3 (loaded first). Contents:
-    1. Tokens               9. Galleries & recommendation cards
-    2. Base & typography   10. Feedback: toasts, modals, menus, empty, skeleton
-    3. Buttons             11. Library toolbar, filters, pagination
-    4. Forms               12. Dashboard
-    5. Chips, badges, stars 13. Charts (tooltips + table views)
-    6. Surfaces & headings 14. Item detail & add-item flow
-    7. App shell           15. Collections
-    8. Covers & item cards 16. Discover, recommendations, profile
-                           17. Landing, auth, shared, errors
-                           18. Motion, accessibility, print
-                           19. Deep surfaces (emerald hero bands)
-                           20. Motion system (reveals, charts, marker)
-
-   Colour story: warm ivory and cream pages, deep emerald for the sidebar and
-   hero bands, sage for quiet fills, muted gold for highlights and terracotta
-   for favourites and warm accents.
-   ========================================================================== */
-
-/* 1. Tokens ================================================================ */
+/* 1. Tokens */
 :root {
   /* Ivory — page and surface backgrounds */
   --ivory-0: #fffdf9;
@@ -244,7 +223,7 @@
   --bs-form-invalid-border-color: var(--clay-600);
 }
 
-/* 2. Base & typography ===================================================== */
+/* 2. Base & typography */
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--topbar-h) + 1rem); }
 body {
   margin: 0;
@@ -314,7 +293,7 @@ h1 em, h2 em, .page-title em, .display-heading em, .hero-title em {
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--ivory-300); border-radius: 999px; border: 2px solid var(--bg); }
 
-/* 3. Buttons =============================================================== */
+/* 3. Buttons */
 .btn {
   --bs-btn-padding-x: 1rem;
   --bs-btn-padding-y: 0.5625rem;
@@ -400,7 +379,7 @@ h1 em, h2 em, .page-title em, .display-heading em, .hero-title em {
 .btn-icon { --bs-btn-padding-x: 0; --bs-btn-padding-y: 0; width: 2.5rem; height: 2.5rem; flex-shrink: 0; }
 .btn-icon.btn-sm { width: 2rem; height: 2rem; }
 
-/* 4. Forms ================================================================= */
+/* 4. Forms */
 .form-label { font-size: var(--fs-sm); font-weight: 600; color: var(--ink-700); margin-bottom: 0.375rem; }
 .form-label .optional { color: var(--text-muted); font-weight: 400; }
 .form-text { font-size: var(--fs-xs); color: var(--text-muted); margin-top: 0.35rem; }
@@ -487,7 +466,7 @@ textarea.form-control { min-height: 6.5rem; line-height: 1.6; }
 .btn-check:checked + .segmented-option { background: var(--surface); color: var(--forest-800); box-shadow: var(--sh-sm), inset 0 0 0 1px var(--line); }
 .btn-check:focus-visible + .segmented-option { box-shadow: var(--focus-ring); }
 
-/* 5. Chips, badges, stars ================================================== */
+/* 5. Chips, badges, stars */
 .chip {
   display: inline-flex; align-items: center; gap: 0.4rem;
   padding: 0.4rem 0.85rem; border-radius: var(--r-pill);
@@ -556,7 +535,7 @@ textarea.form-control { min-height: 6.5rem; line-height: 1.6; }
   box-shadow: 0 0 0 4px var(--bg), 0 0 0 5px var(--line-strong);
 }
 
-/* 6. Surfaces & headings =================================================== */
+/* 6. Surfaces & headings */
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--sh-xs); }
 .panel-body { padding: var(--sp-6); }
 .panel-sunken { background: var(--bg-sunken); border: 1px solid var(--line); border-radius: var(--r-lg); }
@@ -582,11 +561,11 @@ textarea.form-control { min-height: 6.5rem; line-height: 1.6; }
 .breadcrumbs a:hover { color: var(--forest-800); text-decoration: underline; }
 .breadcrumbs [aria-current="page"] { color: var(--text-strong); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* 7. App shell ============================================================= */
+/* 7. App shell */
 .app {
   --sb: var(--sidebar-w);
   min-height: 100vh; display: grid; grid-template-columns: var(--sb) minmax(0, 1fr);
-  /* Paints the sidebar colour down the full height of the page behind the sticky sidebar. */
+  /* Extend the sidebar colour to the page bottom. */
   background: linear-gradient(90deg, var(--emerald-900) var(--sb), transparent var(--sb));
 }
 .sidebar-collapsed .app { --sb: var(--sidebar-w-collapsed); }
@@ -646,7 +625,7 @@ textarea.form-control { min-height: 6.5rem; line-height: 1.6; }
 .nav-item-link:hover .bi { color: var(--gold-300); transform: scale(1.12); }
 .nav-item-link:focus-visible { outline-color: var(--gold-300); }
 .nav-item-link .avatar { background: var(--gold-400); color: var(--emerald-950); }
-/* The current page: a cream pill. With JavaScript one shared marker glides between items. */
+/* Active page indicator */
 .nav-item-link[aria-current="page"] { background: var(--cream-100); color: var(--emerald-900); font-weight: 600; box-shadow: 0 8px 20px -12px rgba(0, 0, 0, 0.55); }
 .nav-item-link[aria-current="page"] .bi { color: var(--emerald-600); }
 .nav-item-link[aria-current="page"]::before {
@@ -797,7 +776,7 @@ textarea.form-control { min-height: 6.5rem; line-height: 1.6; }
 }
 @media (min-width: 992px) { .search-toggle { display: none; } }
 
-/* 8. Covers & item cards =================================================== */
+/* 8. Covers & item cards */
 .cover {
   position: relative; aspect-ratio: 2 / 3; overflow: hidden; isolation: isolate;
   border-radius: var(--r-art); background: var(--ivory-200); box-shadow: var(--sh-art);
@@ -809,7 +788,7 @@ textarea.form-control { min-height: 6.5rem; line-height: 1.6; }
   transition: transform 0.5s var(--ease);
   animation: fade-in 0.35s ease both;
 }
-/* A light sheen sweeps across artwork on hover; with [data-tilt] it follows the pointer. */
+/* Follow the pointer with a highlight. */
 .cover::before {
   content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0;
   background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.3) 50%, transparent 65%);
@@ -853,8 +832,7 @@ textarea.form-control { min-height: 6.5rem; line-height: 1.6; }
 .cover[data-type="other"] .cover-placeholder { color: var(--ink-900); }
 
 .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.25rem, 1fr)); gap: 0 var(--sp-5); }
-/* Each card spans two rows of its grid (artwork + text) via subgrid: covers stand on one shelf line,
-   titles start together, and a row is only as tall as its tallest artwork. */
+/* Subgrid aligns artwork and titles across each row. */
 .item-card { position: relative; display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; min-width: 0; }
 .item-card-art { position: relative; align-self: end; margin-bottom: 0.75rem; }
 .item-grid > .item-card .item-card-body { padding-bottom: var(--sp-8); }
@@ -937,7 +915,7 @@ textarea.form-control { min-height: 6.5rem; line-height: 1.6; }
   .is-list .item-card-meta .type-label { display: none; }
 }
 
-/* 9. Galleries & recommendation cards ====================================== */
+/* 9. Galleries & recommendation cards */
 .scroller { position: relative; }
 .scroller-track {
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(9.5rem, 11rem);
@@ -1010,8 +988,8 @@ textarea.form-control { min-height: 6.5rem; line-height: 1.6; }
 .rec-card.rec-card-row .match-badge { top: 0.35rem; left: 0.35rem; font-size: 0.625rem; padding: 0.15rem 0.4rem; }
 @media (max-width: 767.98px) { .rec-rows { grid-template-columns: minmax(0, 1fr); } }
 
-/* 10. Feedback: toasts, modals, menus, empty states, skeletons ============= */
-/* Toasts appear top-right, below the top bar, so they never cover sticky action buttons. */
+/* 10. Feedback: toasts, modals, menus, empty states, skeletons */
+/* Position toasts below the toolbar. */
 .toast-stack {
   position: fixed; right: 1.25rem; top: calc(var(--topbar-h) + 0.75rem); z-index: 1090;
   display: grid; gap: 0.5rem; width: min(24rem, calc(100vw - 2rem)); pointer-events: none;
@@ -1056,8 +1034,7 @@ textarea.form-control { min-height: 6.5rem; line-height: 1.6; }
   --bs-dropdown-link-hover-bg: var(--ivory-100); --bs-dropdown-link-active-bg: var(--forest-700);
   --bs-dropdown-font-size: var(--fs-sm); --bs-dropdown-min-width: 13rem; --bs-dropdown-bg: var(--surface);
   padding: 0.4rem; box-shadow: var(--sh-lg);
-  /* Animates the separate translate/scale properties (not transform) with a "backwards" fill:
-     Popper positions the menu with an inline transform, which a transform animation would override. */
+  /* Keep Popper’s positioning transform intact. */
   animation: menu-in 0.18s var(--ease-out) backwards;
 }
 .dropdown-item { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.65rem; border-radius: var(--r-xs); color: var(--ink-800); font-weight: 500; }
@@ -1110,7 +1087,7 @@ textarea.form-control { min-height: 6.5rem; line-height: 1.6; }
 }
 html:not(.js) .js-only { display: none !important; }
 
-/* Forms being sent: the button stays visible but shows it is working, and can't be pressed twice. */
+/* Pending form state */
 .btn[aria-busy="true"] { position: relative; color: transparent !important; pointer-events: none; }
 .btn[aria-busy="true"] > * { visibility: hidden; }
 .btn[aria-busy="true"]::after {
@@ -1122,7 +1099,7 @@ html:not(.js) .js-only { display: none !important; }
 .btn-secondary[aria-busy="true"], .btn-ghost[aria-busy="true"], .btn-outline-primary[aria-busy="true"],
 .btn-outline-danger[aria-busy="true"] { --busy-color: var(--forest-700); }
 
-/* 11. Library toolbar, filters, pagination ================================= */
+/* 11. Library toolbar, filters, pagination */
 .type-tabs { display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: none; padding: 0.15rem 0.1rem 0.25rem; margin: 0 -0.1rem var(--sp-5); }
 .type-tabs::-webkit-scrollbar { display: none; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-bottom: var(--sp-4); }
@@ -1168,7 +1145,7 @@ html.js .filter-panel-actions .filter-apply { display: none; }
   .item-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-7) var(--sp-4); }
 }
 
-/* 12. Dashboard ============================================================ */
+/* 12. Dashboard */
 .welcome { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--sp-5); margin-bottom: var(--sp-7); }
 .welcome-text { color: var(--text-muted); font-size: var(--fs-md); margin: 0.6rem 0 0; max-width: 40rem; }
 .stat-strip {
@@ -1235,7 +1212,7 @@ html.js .filter-panel-actions .filter-apply { display: none; }
 .onboarding-steps span { color: var(--text-muted); font-size: var(--fs-sm); }
 @media (max-width: 991.98px) { .onboarding { grid-template-columns: minmax(0, 1fr); padding: var(--sp-6); gap: var(--sp-6); } }
 
-/* 13. Charts =============================================================== */
+/* 13. Charts */
 .chart-card { height: 100%; display: flex; flex-direction: column; padding: var(--sp-5) var(--sp-6) var(--sp-6); }
 .chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: var(--sp-5); }
 .chart-title { font-family: var(--font-sans); font-size: var(--fs-md); font-weight: 600; margin: 0; color: var(--text-strong); letter-spacing: 0; }
@@ -1325,7 +1302,7 @@ a.hbar:hover .hbar-label { color: var(--forest-800); text-decoration: underline;
 .viz-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .viz-table tbody tr + tr td { border-top: 1px solid var(--line); }
 
-/* 14. Item detail & add-item flow ========================================== */
+/* 14. Item detail & add-item flow */
 .detail { position: relative; }
 .detail-hero { padding: clamp(1.5rem, 0.9rem + 2.8vw, 3rem); }
 .detail-backdrop { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
@@ -1484,7 +1461,7 @@ html.js .flow[data-stage="search"] .form-actionbar { position: static; backgroun
   .form-actionbar .btn { flex: 1; }
 }
 
-/* 15. Collections ========================================================== */
+/* 15. Collections */
 .collection-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: var(--sp-8) var(--sp-6); }
 .collection-card { position: relative; display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
 .mosaic {
@@ -1549,7 +1526,7 @@ html.js .flow[data-stage="search"] .form-actionbar { position: static; backgroun
   .share-panel { padding: var(--sp-5); }
 }
 
-/* 16. Discover, recommendations, profile =================================== */
+/* 16. Discover, recommendations, profile */
 .discover-hero-head, .rec-hero-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--sp-5); margin-bottom: var(--sp-7); }
 .discover-search {
   position: relative; padding: var(--sp-6); border-radius: var(--r-lg);
@@ -1654,7 +1631,7 @@ html.js [data-tab-inactive] { display: none; }
 .source-state.off { color: var(--gold-700); }
 @media (max-width: 767.98px) { .settings-section { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); padding: var(--sp-7) 0; } }
 
-/* 17. Landing, auth, shared, errors ======================================== */
+/* 17. Landing, auth, shared, errors */
 .public-body { background: var(--bg); }
 .public-header {
   position: sticky; top: 0; z-index: 1030; border-bottom: 1px solid transparent;
@@ -1671,7 +1648,7 @@ html.js [data-tab-inactive] { display: none; }
 @media (max-width: 767.98px) { .public-links { display: none; } .wrap { padding: 0 var(--sp-4); } .public-nav { gap: var(--sp-3); } }
 .public-main { min-height: 60vh; }
 
-/* The landing hero is a deep emerald stage; the header floats over it until the page scrolls. */
+/* Overlay the header until scroll. */
 .landing-body .public-main { margin-top: -4.5rem; }
 .landing-hero > .wrap { position: relative; z-index: 1; }
 .landing-hero {
@@ -1883,7 +1860,7 @@ html.js [data-tab-inactive] { display: none; }
 .error-wrap h1 { font-size: var(--fs-2xl); margin: var(--sp-4) 0 0.5rem; }
 .error-wrap p { color: var(--text-muted); font-size: var(--fs-md); max-width: 30rem; margin: 0 auto; }
 
-/* 18. Motion, accessibility, print ========================================= */
+/* 18. Motion, accessibility, print */
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes page-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
@@ -1897,10 +1874,9 @@ html.js [data-tab-inactive] { display: none; }
 
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
-  /* "backwards" (not "both"): no transform stays applied once the entrance ends, so the page
-     never becomes a stacking context or containing block that would trap fixed dialogs. */
+  /* Release transforms after entry so dialogs stay fixed. */
   .page-enter { animation: page-in 0.42s var(--ease) backwards; }
-  /* Content that arrives after the page (e.g. recommendations with online suggestions). */
+  /* Background results */
   .is-arriving { animation: fade-in var(--dur-slow) var(--ease) backwards; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1919,10 +1895,8 @@ html.js [data-tab-inactive] { display: none; }
   .content { padding: 0; max-width: none; }
 }
 
-/* 19. Deep surfaces (emerald hero bands) ===================================== */
-/* The top of most pages is a deep emerald band with soft glows: rich contrast against the
-   ivory page. Dropdowns inside a band use Popper's fixed strategy, so the band can clip its
-   decoration without clipping menus; z-index keeps those menus above the content below. */
+/* 19. Deep surfaces (emerald hero bands) */
+/* Clip the hero glow while keeping menus visible. */
 .hero-band {
   position: relative; z-index: 2; isolation: isolate; overflow: hidden;
   margin-bottom: var(--sp-8);
@@ -2087,13 +2061,10 @@ html.js [data-tab-inactive] { display: none; }
   to { transform: rotate(var(--a)) translateY(-1.6rem) scale(0.3); opacity: 0; }
 }
 
-/* 20. Motion system (reveals, charts, marker) ================================ */
-/* Everything here is gated on <html class="motion">, which is never set for
-   prefers-reduced-motion. Entrances use "backwards" fills so no transform remains
-   once they finish (a lingering transform would trap fixed dialogs and menus). */
+/* 20. Motion system (reveals, charts, marker) */
+/* Only animate when motion is enabled. */
 @keyframes rise-in { from { opacity: 0; transform: translateY(16px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
-/* Opacity only: a transform or filter on an ancestor would make fixed-position menus inside
-   (the "More actions" dropdowns) position themselves against it instead of the viewport. */
+/* Opacity preserves fixed menu positioning. */
 @keyframes band-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes card-in { from { opacity: 0; transform: translateY(20px) scale(0.97); } to { opacity: 1; transform: none; } }
 @keyframes word-rise { from { opacity: 0; transform: translateY(0.45em); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
@@ -2101,7 +2072,7 @@ html.js [data-tab-inactive] { display: none; }
 @keyframes glow-drift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-8%, 10%, 0) scale(1.15); } }
 @keyframes nav-progress { 0% { transform: scaleX(0); } 25% { transform: scaleX(0.45); } 100% { transform: scaleX(0.94); } }
 
-/* Page entrance: the header area rises into focus straight away (CSS only, no waiting on JS). */
+/* Animate the header before JavaScript loads. */
 html.motion .hero-band, html.motion .page-head { animation: band-in 0.6s var(--ease-out) backwards; }
 html.motion .hero-copy > *, html.motion .page-head > div:first-child > * { animation: rise-in var(--dur-enter) var(--ease-out) backwards; }
 html.motion .hero-copy > :nth-child(2), html.motion .page-head > div:first-child > :nth-child(2) { animation-delay: 70ms; }

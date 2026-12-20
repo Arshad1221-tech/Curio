@@ -1,9 +1,4 @@
-/* ==========================================================================
-   Curio — core helpers and shared interface behaviour (loaded on every page)
-
-   window.Curio exposes: csrfToken, getJSON, postJSON, submitForm, flashesFrom,
-   showToast, confirm, cover, observeCovers, debounce, MEDIA.
-   ========================================================================== */
+/* Shared interface helpers. */
 (function () {
   "use strict";
 
@@ -65,11 +60,7 @@
     return data;
   }
 
-  /**
-   * Submit an ordinary HTML form in the background. The server answers with a
-   * redirect (Post/Redirect/Get), which fetch follows; the page it lands on is
-   * parsed so its one-time flash messages can be shown as toasts.
-   */
+  /* Submit a form without leaving the page. */
   async function submitForm(form) {
     var response = await fetch(form.action, {
       method: "POST",
@@ -89,15 +80,12 @@
     });
   }
 
-  // Dialogs live in page templates; Bootstrap expects them as direct children of <body> so no
-  // ancestor (transforms, isolation, stacking contexts) can ever place them under the backdrop.
+  // Keep Bootstrap dialogs above their backdrop.
   document.querySelectorAll(".modal").forEach(function (modal) {
     if (modal.parentElement !== document.body) { document.body.appendChild(modal); }
   });
 
-  /* ------------------------------------------------------------------------
-     Toasts
-     ------------------------------------------------------------------------ */
+  /* Toasts */
   var TOAST_ICONS = {
     success: "bi-check-circle-fill",
     danger: "bi-exclamation-octagon-fill",
@@ -156,7 +144,7 @@
     if (close) { dismissToast(close.closest(".toast-card")); }
   });
 
-  // Server-rendered flash messages: re-add them as toasts so screen readers announce them.
+  // Announce server messages as toasts.
   (function promoteFlashes() {
     var flashes = Array.prototype.slice.call(document.querySelectorAll("#toast-stack [data-flash]"));
     flashes.forEach(function (el) {
@@ -167,9 +155,7 @@
     });
   })();
 
-  /* ------------------------------------------------------------------------
-     Confirmation dialog (styled modal; falls back to window.confirm)
-     ------------------------------------------------------------------------ */
+  /* Confirmation dialog */
   function confirmDialog(message, options) {
     options = options || {};
     var modalEl = document.getElementById("confirm-modal");
@@ -214,10 +200,8 @@
     });
   }, true);
 
-  /* ------------------------------------------------------------------------
-     Artwork
-     ------------------------------------------------------------------------ */
-  /** Build a cover element like the server's `cover` macro (used for live search results). */
+  /* Cover art */
+  /* Build a cover for live results. */
   function cover(obj, options) {
     options = options || {};
     var type = MEDIA[obj.media_type] ? obj.media_type : "other";
@@ -248,7 +232,7 @@
     return el;
   }
 
-  // Broken images fall back to the styled placeholder underneath (mosaics just hide the tile).
+  // Show placeholders for broken artwork.
   document.addEventListener("error", function (event) {
     var img = event.target;
     if (!img || img.tagName !== "IMG") { return; }
@@ -293,8 +277,7 @@
     return found.image_url;
   }
 
-  // Missing covers are looked up only when they scroll near the screen, a few at a time, and
-  // remembered for this browser session, so coming back to a page doesn't ask the server again.
+  // Cache nearby cover lookups for this session.
   var COVER_MEMORY_KEY = "curio:covers";
   var MAX_COVER_REQUESTS = 3;
   var coverMemory = (function () {
@@ -312,7 +295,7 @@
 
   function rememberCover(coverEl, url) {
     var key = coverMemoryKey(coverEl);
-    // A cover found for a library item is saved with the item, so only misses need remembering there.
+    // Only cache misses for saved items.
     if (!key || (url && key.indexOf("item:") === 0)) { return; }
     coverMemory[key] = url || "";
     try { sessionStorage.setItem(COVER_MEMORY_KEY, JSON.stringify(coverMemory)); } catch (e) { /* storage full or off */ }
@@ -342,7 +325,7 @@
     }, { rootMargin: "320px 320px" })
     : null;
 
-  /** Start watching covers without art inside `root` (pages call this for content they add). */
+  /* Watch for missing artwork under root. */
   function observeCovers(root) {
     (root || document).querySelectorAll(".cover[data-cover-auto]:not([data-cover-watched])").forEach(function (coverEl) {
       coverEl.setAttribute("data-cover-watched", "");
@@ -373,9 +356,7 @@
     setTimeout(function () { sparks.remove(); }, 800);
   }
 
-  /* ------------------------------------------------------------------------
-     Favourites: <button data-favourite-toggle data-item-id="1">
-     ------------------------------------------------------------------------ */
+  /* Favourites */
   document.addEventListener("click", async function (event) {
     var button = event.target.closest("[data-favourite-toggle]");
     if (!button) { return; }
@@ -400,7 +381,7 @@
             : (btn.getAttribute("data-label-off") || "Add to favourites");
         }
       });
-      // Keep the item page's quick-edit form in sync so a later rating change doesn't undo this.
+      // Keep quick edits in sync with the new artwork.
       document.querySelectorAll('form[data-quick-update][data-item-id="' + data.id + '"] [data-quick-favourite]').forEach(function (input) {
         input.value = data.is_favourite ? "1" : "";
       });
@@ -418,9 +399,7 @@
     }
   });
 
-  /* ------------------------------------------------------------------------
-     Save recommendations / search results to the wishlist without leaving the page
-     ------------------------------------------------------------------------ */
+  /* Save to wishlist */
   document.addEventListener("submit", async function (event) {
     var form = event.target;
     if (!form.matches || !form.matches("form[data-ajax-save]")) { return; }
@@ -450,11 +429,8 @@
     }
   });
 
-  /* ------------------------------------------------------------------------
-     Forms that change data are sent once
-     ------------------------------------------------------------------------ */
-  // A double click (or an impatient second click) must not create two collections or add an
-  // item twice. The server refuses duplicates anyway; this keeps the second request from being sent.
+  /* Prevent repeat submissions */
+  // Ignore double clicks.
   var SUBMIT_BUTTONS = 'button[type="submit"], button:not([type]), input[type="submit"]';
   document.addEventListener("submit", function (event) {
     var form = event.target;
@@ -463,7 +439,7 @@
     if (form.getAttribute("data-submitting") === "true") { event.preventDefault(); return; }
     form.setAttribute("data-submitting", "true");
     var submitter = event.submitter;
-    // Wait until the browser has collected the form's values: a disabled button's name would be left out.
+    // Disable buttons after the browser collects their values.
     setTimeout(function () {
       var buttons = Array.prototype.filter.call(form.querySelectorAll(SUBMIT_BUTTONS), function (button) { return !button.disabled; });
       buttons.forEach(function (button) { button.disabled = true; button.setAttribute("data-disabled-while-sending", ""); });
@@ -471,7 +447,7 @@
       if (busy) { busy.setAttribute("aria-busy", "true"); }
     }, 0);
   });
-  // Coming back with the Back button can restore a page from memory: give its buttons back.
+  // Restore buttons after back navigation.
   window.addEventListener("pageshow", function (event) {
     if (!event.persisted) { return; }
     document.querySelectorAll("form[data-submitting]").forEach(function (form) {
@@ -484,11 +460,7 @@
     });
   });
 
-  /* ------------------------------------------------------------------------
-     Collection names: warn about a duplicate before the form is sent
-     <input data-unique-name="#error-id" data-taken-names='["Movies"]' data-current-name="Movies">
-     or data-taken-names-url="/api/collections" to fetch the names when first needed.
-     ------------------------------------------------------------------------ */
+  /* Check collection names before submitting. */
   function nameKey(value) {
     // Same rule as the server: ignore case and extra spaces ("Movies" = " movies ").
     var text = (value || "").normalize ? (value || "").normalize("NFKC") : (value || "");
@@ -550,10 +522,7 @@
     }
   });
 
-  /* ------------------------------------------------------------------------
-     Parts of a page that arrive later: <div data-fragment-src="/url"> is replaced by
-     the HTML the URL returns (e.g. recommendations that include online suggestions).
-     ------------------------------------------------------------------------ */
+  /* Load background page fragments. */
   function loadFragments(root) {
     (root || document).querySelectorAll("[data-fragment-src]").forEach(async function (slot) {
       var src = slot.getAttribute("data-fragment-src");
@@ -581,9 +550,7 @@
   }
   loadFragments(document);
 
-  /* ------------------------------------------------------------------------
-     Small behaviours
-     ------------------------------------------------------------------------ */
+  /* Shared controls */
   // Copy-to-clipboard buttons: <button data-copy="#input-id">
   document.addEventListener("click", async function (event) {
     var button = event.target.closest("[data-copy]");
@@ -631,7 +598,7 @@
     if (window.bootstrap) { window.bootstrap.Modal.getOrCreateInstance(modal).show(); }
   });
 
-  // Instant client-side filtering: <input data-filter-list="#list"> + rows with data-filter-text
+  // Filter rows as the user types.
   document.querySelectorAll("[data-filter-list]").forEach(function (input) {
     var list = document.querySelector(input.getAttribute("data-filter-list"));
     if (!list) { return; }
@@ -643,7 +610,7 @@
     });
   });
 
-  // Star ratings: "Clear" selects the hidden "not rated" radio; the button only shows when rated.
+  // Clear ratings with the hidden radio.
   document.addEventListener("click", function (event) {
     var button = event.target.closest("[data-clear-rating]");
     if (!button) { return; }
@@ -678,8 +645,7 @@
     input.focus();
   });
 
-  // Grid / list switch remembered per page: <div data-layout-switch="library" data-layout-target="#grid">
-  // Switching layout glides every visible card from its old place to its new one (FLIP).
+  // Remember each page’s layout and animate changes.
   function flip(container, change) {
     var cards = Array.prototype.slice.call(container.children, 0, 48);
     if (reducedMotion() || !cards.length || !cards[0].animate) { change(); return; }
@@ -724,7 +690,7 @@
     });
   });
 
-  // Horizontal galleries with previous/next buttons: [data-scroller] > [data-scroller-track]
+  // Gallery navigation
   function initScrollers(root) {
     root.querySelectorAll("[data-scroller]").forEach(function (scroller) {
       var track = scroller.querySelector("[data-scroller-track]");
@@ -748,7 +714,7 @@
   }
   initScrollers(document);
 
-  // Tabs that follow the URL hash: [data-tabs] > [data-tab] controlling [aria-controls] panels.
+  // Synchronise tabs with the URL hash.
   document.querySelectorAll("[data-tabs]").forEach(function (list) {
     var tabs = Array.prototype.slice.call(list.querySelectorAll("[data-tab]"));
     function select(name, focus) {
@@ -808,23 +774,7 @@
   };
 })();
 
-/* ==========================================================================
-   Curio — motion: scroll reveals, staggered cards, growing charts, counters,
-   the sliding sidebar marker, navigation feedback and card tilt.
-
-   Rules:
-   * Nothing here delays rendering or navigation. Content that waits to animate
-     is hidden by CSS only while <html class="motion"> is set (by the pre-paint
-     script in base.html, never for prefers-reduced-motion); base.html removes
-     the class again if this file fails to start.
-   * Markup opts in with attributes:
-       data-animate          the element rises into view
-       data-stagger          its children rise in one after another, row by row
-       data-chart            chart marks grow when the chart scrolls into view
-       data-count-up="12.5"  the number counts up when it scrolls into view
-       data-tilt             artwork tilts a little towards the pointer
-   * Uses CSS and IntersectionObserver only; no animation library.
-   ========================================================================== */
+/* Motion and navigation */
 (function () {
   "use strict";
 
@@ -834,9 +784,7 @@
   var MAX_STAGGER = 10;
   var TARGETS = "[data-animate], [data-stagger], [data-chart], [data-count-up]";
 
-  /* ------------------------------------------------------------------------
-     Counters
-     ------------------------------------------------------------------------ */
+  /* Counters */
   function countUp(el) {
     var target = parseFloat(el.getAttribute("data-count-up"));
     if (!isFinite(target) || el.hasAttribute("data-counted")) { return; }
@@ -857,9 +805,7 @@
     requestAnimationFrame(frame);
   }
 
-  /* ------------------------------------------------------------------------
-     Reveals
-     ------------------------------------------------------------------------ */
+  /* Scroll reveals */
   function indexChartMarks(chart) {
     var groups = chart.querySelectorAll(".hbars, .colchart-plot, .thinbar, .donut");
     groups.forEach(function (group) {
@@ -889,8 +835,7 @@
       });
     }, { rootMargin: "0px 0px -6% 0px", threshold: 0 });
 
-    // Children of a [data-stagger] container are watched one by one, so a long grid fills in
-    // row by row as it scrolls into view; each batch is staggered in reading order.
+    // Reveal visible cards in reading order.
     childObserver = new IntersectionObserver(function (entries) {
       var arriving = entries.filter(function (entry) { return entry.isIntersecting; }).map(function (entry) { return entry.target; });
       arriving.sort(function (a, b) {
@@ -922,7 +867,7 @@
     if (observer) { observer.observe(el); } else { show(el); }
   }
 
-  /** Start animating everything opted in inside `scope` (also used for content added later). */
+  /* Animate eligible elements within scope. */
   function observe(scope) {
     scope = scope || document;
     if (scope.nodeType === 1 && scope.matches(TARGETS)) { watch(scope); }
@@ -930,7 +875,7 @@
   }
   observe(document);
 
-  // Content added later (online results, background updates, new toasts) is picked up too.
+  // Observe content inserted after loading.
   if (motion && "MutationObserver" in window) {
     new MutationObserver(function (mutations) {
       mutations.forEach(function (mutation) {
@@ -944,9 +889,7 @@
     }).observe(document.body, { childList: true, subtree: true });
   }
 
-  /* ------------------------------------------------------------------------
-     Sidebar: the current-page marker glides from the previous page's item
-     ------------------------------------------------------------------------ */
+  /* Animate the sidebar marker. */
   (function sidebarMarker() {
     var sidebar = document.querySelector(".sidebar");
     var marker = sidebar && sidebar.querySelector(".nav-marker");
@@ -1002,10 +945,7 @@
       .observe(root, { attributes: true, attributeFilter: ["class"] });
   })();
 
-  /* ------------------------------------------------------------------------
-     Navigation feedback: a progress line and a soft fade while the next page
-     loads. The click is never held back.
-     ------------------------------------------------------------------------ */
+  /* Page transition feedback */
   var leaveTimer = null;
   document.addEventListener("click", function (event) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return; }
@@ -1022,9 +962,7 @@
   });
   window.addEventListener("pageshow", function () { root.classList.remove("is-leaving"); });
 
-  /* ------------------------------------------------------------------------
-     Artwork tilt (fine pointers only)
-     ------------------------------------------------------------------------ */
+  /* Artwork tilt for fine pointers */
   if (motion && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
     var tilted = null;
     var pending = null;
@@ -1056,10 +994,7 @@
   window.CurioMotion = { observe: observe, enabled: motion };
 })();
 
-/* ==========================================================================
-   Curio — application shell: collapsible sidebar, mobile search and the
-   global library search (combobox with suggestions and keyboard support).
-   ========================================================================== */
+/* Navigation and search */
 (function () {
   "use strict";
   if (!document.querySelector(".app-body")) { return; }
@@ -1068,9 +1003,7 @@
   var root = document.documentElement;
   if (!Curio) { return; }
 
-  /* ------------------------------------------------------------------------
-     Sidebar: collapse to an icon rail (remembered); tooltips only when collapsed
-     ------------------------------------------------------------------------ */
+  /* Remember the collapsed sidebar. */
   var toggle = document.querySelector("[data-sidebar-toggle]");
 
   function syncTooltips() {
@@ -1106,7 +1039,7 @@
     syncTooltips();
   }
 
-  // Profile and Settings share one page; keep the sidebar's "current" marker on the right one.
+  // Keep the sidebar in sync with profile tabs.
   document.addEventListener("curio:tab", function (event) {
     var profile = document.querySelector('.sidebar [data-nav="profile"]');
     var settings = document.querySelector('.sidebar [data-nav="settings"]');
@@ -1117,9 +1050,7 @@
     if (onSettings) { settings.setAttribute("aria-current", "page"); } else { profile.setAttribute("aria-current", "page"); }
   });
 
-  /* ------------------------------------------------------------------------
-     Global search
-     ------------------------------------------------------------------------ */
+  /* Global search */
   var form = document.querySelector("[data-global-search]");
   if (!form) { return; }
   var input = form.querySelector('input[type="search"]');
@@ -1236,7 +1167,7 @@
     return el;
   }
 
-  // Callers reset `options` and build their option nodes (which registers them) before rendering.
+  // Register options before rendering.
   function render(nodes) {
     panel.replaceChildren.apply(panel, nodes);
     setActive(-1);
@@ -1388,10 +1319,7 @@
   }
 })();
 
-/* ==========================================================================
-   Curio — dashboard charts: shared tooltip, chart/table toggle and
-   in-segment label fitting. Every value is also available in the table view.
-   ========================================================================== */
+/* Dashboard charts and tooltips */
 (function () {
   "use strict";
   if (!document.querySelector("[data-chart]")) { return; }
@@ -1431,7 +1359,7 @@
     var angle = parseFloat(mark.getAttribute("data-tip-angle"));
     var svg = mark.closest("svg");
     if (isFinite(angle) && svg) {
-      // Donut segments: point at the middle of the arc (angles run clockwise from the top).
+      // Measure angles clockwise from the top.
       var box = svg.getBoundingClientRect();
       var radius = box.width * 46 / 120;
       var rad = angle * Math.PI / 180;
@@ -1480,8 +1408,7 @@
     hideTip();
   });
 
-  // A label printed inside a segment is shown only when it fits with padding
-  // (never clipped); otherwise the legend, tooltip and table view carry it.
+  // Hide labels that would clip.
   function fitSegmentLabels() {
     document.querySelectorAll("[data-fit]").forEach(function (label) {
       label.hidden = false;
@@ -1498,13 +1425,7 @@
   fitSegmentLabels();
 })();
 
-/* ==========================================================================
-   Curio — add / edit item flow
-   1. choose a type  2. search online as you type  3. pick a result to fill the
-   details (or enter them by hand)  4. make it yours. Steps 3–4 appear once a
-   result is chosen; editing and server errors show everything straight away.
-   Searches go through the server (/api/metadata/*) so API keys stay private.
-   ========================================================================== */
+/* Item form and metadata lookup */
 (function () {
   "use strict";
 
@@ -1528,7 +1449,7 @@
   var preview = document.getElementById("lookup-preview");
   var manualButton = form.querySelector("[data-manual-entry]");
 
-  // Fields a search result fills in (rating, status, tags and notes are never touched).
+  // Preserve ratings, status, tags and notes.
   var LOOKUP_FIELDS = {
     title: "title", creator: "creator", release_year: "release_year", description: "description",
     genres: "genres", image_url: "image_url", external_source: "source", external_id: "external_id",
@@ -1562,7 +1483,7 @@
     if (el) { el.scrollIntoView({ behavior: Curio.reducedMotion() ? "auto" : "smooth", block: "start" }); }
   }
 
-  /* --- Type ----------------------------------------------------------------- */
+  /* --- Type */
   function refreshForType() {
     var type = currentType();
     latestSearch++; // drop any search still running for the previous type
@@ -1599,7 +1520,7 @@
     });
   });
 
-  /* --- Results --------------------------------------------------------------- */
+  /* --- Results */
   function skeleton(count) {
     var nodes = [];
     for (var i = 0; i < count; i++) {
@@ -1672,7 +1593,7 @@
     if (event.key === "Enter") { event.preventDefault(); runSearch(false); } // never submit the item form from here
   });
 
-  /* --- Filling the form ---------------------------------------------------------- */
+  /* --- Filling the form */
   function setField(id, value, overwriteWithEmpty) {
     var field = document.getElementById(id);
     if (!field) { return; }
@@ -1683,11 +1604,7 @@
     field.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
-  /**
-   * replace=true  (a result was picked): every lookup field is replaced, so nothing
-   *               from a previously picked result is left behind.
-   * replace=false (extra details arrived): only fill in values the details provide.
-   */
+  /* Replace fields on selection, otherwise fill blanks. */
   function fillForm(result, replace) {
     Object.keys(LOOKUP_FIELDS).forEach(function (fieldId) {
       setField(fieldId, result[LOOKUP_FIELDS[fieldId]], replace);
@@ -1753,7 +1670,7 @@
     });
   });
 
-  // Never send a half-hidden form: if steps 3–4 are still hidden, reveal them instead.
+  // Reveal hidden fields before submitting.
   form.addEventListener("submit", function (event) {
     if (form.getAttribute("data-stage") !== "details") {
       event.preventDefault();
@@ -1761,7 +1678,7 @@
     }
   });
 
-  /* --- Start ------------------------------------------------------------------------ */
+  /* --- Start */
   refreshForType();
   var titleInput = document.getElementById("title");
   var prefill = new URLSearchParams(window.location.search).get("q");
@@ -1774,12 +1691,7 @@
   }
 })();
 
-/* ==========================================================================
-   Curio — item page: change the rating or status with one click.
-   The hidden #quick-form holds every current value of the item and is
-   re-submitted to the normal edit route in the background, so nothing else
-   changes. On failure the controls snap back and an error toast appears.
-   ========================================================================== */
+/* Quick rating and status updates */
 (function () {
   "use strict";
 
@@ -1848,7 +1760,7 @@
     try {
       var result = await Curio.submitForm(form);
       if (result.url.pathname === "/login") { window.location.href = result.url.href; return; }
-      // Success redirects back to the item page; a validation error re-renders the edit form.
+      // Validation errors return the edit form.
       if (!result.response.ok || /\/edit$/.test(result.url.pathname)) {
         throw new Error("Couldn’t save that change. Please try again.");
       }
@@ -1873,12 +1785,7 @@
   });
 })();
 
-/* ==========================================================================
-   Curio — Discover: search TMDB, Google Books and iTunes as you type.
-   Results already in the library are marked and linked; anything else can be
-   saved to the wishlist in one click or opened in the add-item flow.
-   The query and type are kept in the URL so a reload shows the same results.
-   ========================================================================== */
+/* Discover search and wishlist actions */
 (function () {
   "use strict";
 
