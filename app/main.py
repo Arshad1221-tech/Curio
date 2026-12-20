@@ -35,13 +35,13 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(messa
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Create missing tables and apply schema upgrades on start-up (safe to run repeatedly)."""
+    """Create missing tables and apply schema upgrades."""
     init_db()
     yield
 
 
 class CachedStaticFiles(StaticFiles):
-    """Static files; fingerprinted URLs (``?v=…`` from ``static_url``) are cached for a year."""
+    """Cache fingerprinted files for one year."""
 
     def file_response(
         self, full_path: PathLike, stat_result: os.stat_result, scope: Scope, status_code: int = 200
@@ -53,12 +53,7 @@ class CachedStaticFiles(StaticFiles):
 
 
 class CompressStaticFiles:
-    """Gzip CSS and JavaScript (curio.css shrinks from ~110 KB to ~20 KB).
-
-    Pages are deliberately not compressed: they contain the CSRF token, and
-    compressing secrets next to text a visitor can influence enables BREACH-style
-    attacks. Static files contain no secrets.
-    """
+    """Compress static files only to avoid exposing CSRF tokens through compression."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -72,7 +67,7 @@ class CompressStaticFiles:
 
 
 def create_app() -> FastAPI:
-    """Application factory: configures middleware, static files, routes and error handlers."""
+    """Create the FastAPI app with middleware, routes and error handlers."""
     settings = get_settings()
 
     application = FastAPI(

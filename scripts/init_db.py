@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
-# Also support python scripts/init_db.py.
+# Allow direct script execution.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.core.core import get_settings
@@ -47,7 +47,7 @@ DEMO_COLLECTIONS = [
 
 
 def create_demo_account(db: Session) -> tuple[bool, str]:
-    """Create the demo user with sample items and collections. Returns (created, message)."""
+    """Seed the demo account and return its creation status."""
     if services.get_user_by_username(db, DEMO_USERNAME):
         return False, f"Demo account already exists (username: {DEMO_USERNAME})."
 
@@ -90,7 +90,7 @@ def create_demo_account(db: Session) -> tuple[bool, str]:
         )
         created[title] = item.id
 
-    # Cover art from Google Books / TMDB / iTunes (skipped quietly when offline).
+    # Skip unavailable cover art.
     covers = services.fill_missing_covers(db, services.all_items(db, user))
 
     for name, description, titles, shared in DEMO_COLLECTIONS:

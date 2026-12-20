@@ -37,16 +37,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 
-# --- Config -----------------------------------------------------------------------------
-# Application configuration.
-#
-# All settings are read from environment variables (optionally loaded from a
-# local ``.env`` file). Secrets such as API keys are never hard-coded.
+# Settings
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 APP_DIR = BASE_DIR / "app"
 DATA_DIR = BASE_DIR / "data"
-# The interface (Jinja2 templates, CSS, JavaScript, images) lives outside the Python package.
+# Keep frontend files outside the Python package.
 FRONTEND_DIR = BASE_DIR / "frontend"
 TEMPLATES_DIR = FRONTEND_DIR / "templates"
 STATIC_DIR = FRONTEND_DIR / "static"
@@ -122,12 +118,7 @@ class Settings:
 
 @lru_cache
 def get_settings() -> Settings:
-    """Return the cached application settings.
-
-    ``CURIO_ENV=production`` hardens the defaults: a real ``CURIO_SECRET_KEY`` is
-    required, cookies are marked Secure unless explicitly disabled, and debug
-    mode (which shows tracebacks) is never enabled.
-    """
+    """Validate and cache environment settings."""
     production = _env_str("CURIO_ENV", "development").lower() == "production"
 
     secret = _env_str("CURIO_SECRET_KEY")
@@ -164,7 +155,7 @@ def get_settings() -> Settings:
     )
 
 
-# --- Constants --------------------------------------------------------------------------
+# Constants
 
 MEDIA_TYPES: dict[str, dict[str, str]] = {
     "book": {"label": "Book", "plural": "Books", "icon": "bi-book", "creator": "Author"},
@@ -211,18 +202,7 @@ MAX_KEYWORDS_PER_ITEM = 20
 MAX_LABEL_LENGTH = 40  # longest single tag, genre or keyword
 
 
-# --- Params -----------------------------------------------------------------------------
-# Safe parsing of numeric request input (path ids, query numbers, form id lists).
-#
-# Two classes of input used to crash the app with HTTP 500:
-#
-# * integers larger than SQLite's 64-bit INTEGER (``/items/99999999999999999999``)
-#   raise ``OverflowError`` inside the database driver;
-# * Unicode "digits" such as ``²`` pass ``str.isdigit()`` but make ``int()`` raise
-#   ``ValueError``.
-#
-# Every id or number that comes from the client goes through this module, so bad
-# input becomes a 404 page or is simply ignored.
+# Request parameters
 
 MAX_ID = 2**63 - 1  # largest value an SQLite INTEGER column can hold
 
@@ -231,7 +211,7 @@ EntityId = Annotated[int, PathParam(ge=1, le=MAX_ID)]
 
 
 def parse_int(value: object, *, minimum: int = 1, maximum: int = MAX_ID) -> int | None:
-    """Parse a plain ASCII integer within ``[minimum, maximum]``; otherwise return ``None``."""
+    """Return a bounded ASCII integer or None."""
     if not isinstance(value, str):
         return None
     text = value.strip()
@@ -242,7 +222,7 @@ def parse_int(value: object, *, minimum: int = 1, maximum: int = MAX_ID) -> int 
 
 
 def parse_id_list(values: Iterable[object]) -> list[int]:
-    """Valid, de-duplicated ids from a list of raw form values (invalid entries are skipped)."""
+    """Parse unique valid IDs from submitted values."""
     ids: list[int] = []
     for value in values:
         number = parse_int(value)
@@ -258,21 +238,11 @@ def form_text(form: FormData, name: str) -> str:
 
 
 async def form_data(request: Request) -> FormData:
-    """Dependency that parses the request form once, so endpoints can stay synchronous.
-
-    Synchronous endpoints run in FastAPI's thread pool, which keeps the blocking
-    SQLAlchemy calls off the event loop.
-    """
+    """Parse the form before running synchronous handlers."""
     return await request.form()
 
 
-# --- Security ---------------------------------------------------------------------------
-# Password hashing and token utilities.
-#
-# Passwords are hashed with PBKDF2-HMAC-SHA256 from the Python standard library
-# (600,000 iterations, 16-byte random salt per password, OWASP 2023 guidance).
-# Hashes are stored as ``pbkdf2_sha256$<iterations>$<salt>$<hash>`` so the
-# work factor can be increased later without breaking existing accounts.
+# Password hashing
 
 ALGORITHM = "pbkdf2_sha256"
 DEFAULT_ITERATIONS = 600_000
@@ -320,11 +290,7 @@ def needs_rehash(stored_hash: str, iterations: int = DEFAULT_ITERATIONS) -> bool
 
 
 def session_fingerprint(password_hash: str) -> str:
-    """Short digest of the stored hash, kept in the session.
-
-    When the password changes the fingerprint changes too, so every other
-    session that was signed in with the old password stops being accepted.
-    """
+    """Invalidate other sessions when the password hash changes."""
     return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:24]
 
 
@@ -339,12 +305,7 @@ def generate_token(nbytes: int = 18) -> str:
     return secrets.token_urlsafe(nbytes)
 
 
-# --- Csrf -------------------------------------------------------------------------------
-# Cross-Site Request Forgery (CSRF) protection.
-#
-# A random token is stored in the signed session cookie. Every state-changing
-# request must echo it back, either as a ``csrf_token`` form field or as an
-# ``X-CSRF-Token`` header (used by JavaScript ``fetch`` calls).
+# CSRF protection
 
 SESSION_KEY = "csrf_token"
 HEADER_NAME = "X-CSRF-Token"
@@ -388,12 +349,7 @@ async def verify_csrf(request: Request) -> None:
         )
 
 
-# --- Rate limit -------------------------------------------------------------------------
-# Very small in-memory limiter for failed login attempts.
-#
-# It slows down password-guessing against a single account from a single client.
-# State lives in process memory, so it resets on restart and is not shared
-# between multiple server processes (documented limitation).
+# Login throttling
 
 class LoginAttemptLimiter:
     def __init__(self, max_attempts: int = 5, window_seconds: int = 600, max_keys: int = 10_000) -> None:
@@ -446,7 +402,7 @@ class LoginAttemptLimiter:
 login_limiter = LoginAttemptLimiter()
 
 
-# --- Templating -------------------------------------------------------------------------
+# Templating
 
 def _load_templates() -> Jinja2Templates:
     # Keep the original names so that Jinja extends, include and import still work.
@@ -469,7 +425,7 @@ IMAGES = {
 FLASH_KEY = "_flashes"
 
 
-# --- Template filters and globals --------------------------------------------
+# Template filters and globals
 def _format_date(value: datetime | None, fmt: str = "%d %b %Y") -> str:
     return value.strftime(fmt) if value else ""
 
@@ -482,7 +438,7 @@ def query_string(params: dict[str, Any] | None = None, **overrides: Any) -> str:
     """Build ``?a=1&b=2`` from current filter values, dropping empty entries."""
     merged: dict[str, Any] = dict(params or {})
     merged.update(overrides)
-    # Explicit checks: `v not in (None, "", False)` would also drop the number 0 (0 == False).
+    # Preserve zero when dropping empty values.
     clean = {k: v for k, v in merged.items() if v is not None and v is not False and v != "" and v != []}
     return f"?{urlencode(clean, doseq=True)}" if clean else ""
 
@@ -493,11 +449,7 @@ def _content_hash(path: str, _modified_ns: int) -> str:
 
 
 def static_url(path: str) -> str:
-    """URL of a CSS/JS file with a content fingerprint: ``/static/css/curio.css?v=1a2b3c4d5e6f``.
-
-    The fingerprint changes whenever the file does, so browsers may cache these
-    files for a year without asking the server again (see ``CachedStaticFiles``).
-    """
+    """Fingerprint static URLs for browser caching."""
     try:
         modified = (STATIC_DIR / path).stat().st_mtime_ns
     except OSError:
@@ -521,7 +473,7 @@ templates.env.globals.update(
 templates.env.filters["datefmt"] = _format_date
 
 
-# --- Flash messages ------------------------------------------------------------
+# Flash messages
 def flash(request: Request, message: str, category: str = "success") -> None:
     """Queue a one-time message shown on the next rendered page."""
     if "session" not in request.scope:
@@ -537,7 +489,7 @@ def _pop_flashes(request: Request) -> list[dict[str, str]]:
     return request.session.pop(FLASH_KEY, [])
 
 
-# --- Rendering -----------------------------------------------------------------
+# Rendering
 def render(
     request: Request,
     template_name: str,
@@ -546,11 +498,7 @@ def render(
     *,
     fragment: bool = False,
 ) -> HTMLResponse:
-    """Render a template with the shared context every page needs.
-
-    ``fragment=True`` is for parts of a page fetched in the background: they don't
-    show flash messages, so the messages are left for the next full page.
-    """
+    """Render with shared context and preserve flashes on partial updates."""
     base_context: dict[str, Any] = {
         "request": request,
         "user": getattr(request.state, "user", None),
@@ -573,16 +521,12 @@ def safe_next_url(value: str | None, default: str = "/dashboard") -> str:
     return default
 
 
-# --- Errors -----------------------------------------------------------------------------
-# Domain exceptions and global exception handlers.
-#
-# Browser requests receive friendly HTML error pages; ``/api`` requests receive
-# JSON error bodies.
+# Error handling
 
 errors_logger = logging.getLogger("curio.errors")
 
 
-# --- Domain exceptions -----------------------------------------------------------
+# Domain exceptions
 class CurioError(Exception):
     """Base class for expected, user-facing errors raised by the service layer."""
 
@@ -624,7 +568,7 @@ class LoginRequired(Exception):
         self.next_url = next_url
 
 
-# --- Helpers ---------------------------------------------------------------------
+# Helpers
 ERROR_TITLES = {
     400: "Bad request",
     401: "Please log in",
@@ -670,7 +614,7 @@ def _respond(request: Request, status_code: int, message: str) -> Response:
     return _error_page(request, status_code, message)
 
 
-# --- Registration ----------------------------------------------------------------
+# Registration
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(LoginRequired)
     async def handle_login_required(request: Request, exc: LoginRequired) -> Response:
@@ -694,7 +638,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         errors = exc.errors()
         if wants_json(request):
             return JSONResponse({"detail": jsonable_encoder(errors)}, status_code=422)
-        # A malformed or out-of-range path id (e.g. /items/abc) is effectively a missing page.
+        # Invalid path IDs return 404.
         if any(err.get("loc", [None])[0] == "path" for err in errors):
             return _error_page(request, 404, NOT_FOUND_MESSAGE)
         return _error_page(request, 400, "Some of the information sent was invalid. Please check the form and try again.")
@@ -705,7 +649,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         return _respond(request, 500, "An unexpected error occurred. Please try again in a moment.")
 
 
-# --- Forms ------------------------------------------------------------------------------
+# Forms
 
 def _humanise(message: str) -> str:
     message = message.removeprefix("Value error, ").removeprefix("Assertion failed, ")
@@ -727,19 +671,7 @@ def domain_error(exc: CurioError) -> dict[str, str]:
     return {exc.field or "__all__": exc.message}
 
 
-# --- Profiling --------------------------------------------------------------------------
-# Lightweight request profiling: how long each request took and what the database did.
-#
-# * Every request is timed and its SQL statements are counted. This is cheap: one
-#   context variable and two engine events.
-# * With ``CURIO_PROFILE=true`` every request is logged, for example
-#   ``GET /discover -> 200 in 41.2 ms (3 queries, 5.8 ms in the database)``, and the
-#   response carries a ``Server-Timing`` header, which browser developer tools show
-#   in the Network panel (select a request, then "Timing").
-# * Requests slower than ``CURIO_SLOW_REQUEST_MS`` (default 1000) and SQL statements
-#   slower than ``CURIO_SLOW_QUERY_MS`` (default 300) are always logged as
-#   warnings, so slow pages show up in the console without turning profiling on.
-#   Only the SQL text is logged, never the values sent with it.
+# Request and SQL timing
 
 profiling_logger = logging.getLogger("curio.perf")
 
@@ -762,7 +694,7 @@ _instrumented: set[int] = set()
 
 
 def instrument_engine(engine: Engine, slow_query_ms: float) -> None:
-    """Count and time every SQL statement; log the slow ones. Safe to call more than once."""
+    """Record statement counts and timings per request."""
     if id(engine) in _instrumented:
         return
     _instrumented.add(id(engine))
@@ -830,7 +762,7 @@ class ProfilingMiddleware:
                 )
 
 
-# --- Text utils -------------------------------------------------------------------------
+# Text helpers
 
 _WHITESPACE_RE = re.compile(r"\s+")
 _WORD_RE = re.compile(r"[a-z][a-z'\-]{2,}")
@@ -946,11 +878,7 @@ def to_csv(values: Iterable[str]) -> str:
 
 
 def canonical_genres(values: Iterable[str] | str | None) -> list[str]:
-    """Return lower-case canonical genres, splitting compound labels.
-
-    ``"Sci-Fi & Fantasy"`` -> ``["science fiction", "fantasy"]``
-    ``"Fiction / Science Fiction / General"`` -> ``["fiction", "science fiction"]``
-    """
+    """Split compound genres and merge synonyms."""
     result: list[str] = []
     for raw in _iter_values(values):
         label = normalise_label(raw)
@@ -976,7 +904,7 @@ def display_genre(genre: str) -> str:
 
 
 def extract_keywords(*texts: str | None, limit: int = 12) -> list[str]:
-    """Very small keyword extractor: frequent non-stopword terms, in order of importance."""
+    """Extract common keywords, ignoring stop words."""
     counts: Counter[str] = Counter()
     first_seen: dict[str, int] = {}
     position = 0

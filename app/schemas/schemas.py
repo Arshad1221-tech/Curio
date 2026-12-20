@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from app.services.services import DashboardStats
 
 
-# --- User -------------------------------------------------------------------------------
+# User
 
 USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{3,30}$")
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
@@ -136,7 +136,7 @@ class UserOut(BaseModel):
     created_at: datetime
 
 
-# --- Item -------------------------------------------------------------------------------
+# Item
 
 MediaType = Literal["book", "movie", "tv", "song", "album", "other"]
 Status = Literal["wishlist", "in_progress", "completed"]
@@ -283,7 +283,7 @@ class FavouriteOut(BaseModel):
     is_favourite: bool
 
 
-# --- Collection -------------------------------------------------------------------------
+# Collection
 
 class CollectionIn(BaseModel):
     name: str = Field(min_length=1, max_length=100)
@@ -319,7 +319,7 @@ class CollectionOut(BaseModel):
     updated_at: datetime
 
 
-# --- Metadata ---------------------------------------------------------------------------
+# Metadata
 
 MetadataSource = Literal["tmdb", "google_books", "itunes"]
 
@@ -359,7 +359,7 @@ class MetadataSourceStatus(BaseModel):
     note: str
 
 
-# --- Stats ------------------------------------------------------------------------------
+# Stats
 
 class NamedCount(BaseModel):
     name: str
@@ -415,7 +415,7 @@ class DashboardStatsOut(BaseModel):
         )
 
 
-# --- Recommendation ---------------------------------------------------------------------
+# Recommendation
 
 class RecommendationOut(BaseModel):
     media_type: str

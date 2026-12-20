@@ -30,7 +30,7 @@ from app.core.core import (
 from app.schemas.schemas import MetadataResult, MetadataSourceStatus
 
 
-# --- Base -------------------------------------------------------------------------------
+# Base
 
 logger = logging.getLogger("curio.clients")
 
@@ -101,9 +101,7 @@ class BaseClient:
     source: ClassVar[str] = ""
     display_name: ClassVar[str] = ""
 
-    # Attempts for one request when the connection itself fails (reset, refused, dropped).
-    # Some networks intermittently reset new TLS connections to certain hosts (seen with
-    # api.themoviedb.org); a quick retry and connection reuse make lookups dependable.
+    # Retry transient connection failures.
     MAX_ATTEMPTS: ClassVar[int] = 3
     RETRY_DELAYS: ClassVar[tuple[float, ...]] = (0.25, 0.6)
 
@@ -115,7 +113,7 @@ class BaseClient:
         self._http_lock = threading.Lock()
 
     def _client(self) -> httpx.Client:
-        """One pooled client per provider, so requests reuse open (already-secured) connections."""
+        """Reuse one HTTP client per provider."""
         with self._http_lock:
             if self._http is None:
                 transport = self._transport or httpx.HTTPTransport(retries=2)  # retries failed connects
@@ -184,12 +182,7 @@ class BaseClient:
         return data
 
 
-# --- Google books -----------------------------------------------------------------------
-# Google Books API client for book information and covers.
-#
-# Docs: https://developers.google.com/books/docs/v1/using
-# An API key (GOOGLE_BOOKS_API_KEY) is optional; without one a small shared
-# quota applies.
+# Google Books
 
 _VOLUME_ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,40}$")
 
@@ -250,11 +243,7 @@ class GoogleBooksClient(BaseClient):
         )
 
 
-# --- Itunes -----------------------------------------------------------------------------
-# iTunes Search API client for songs, albums and artwork.
-#
-# Docs: https://performance-partners.apple.com/search-api
-# No API key is required. Apple asks clients to stay at roughly 20 calls/minute.
+# iTunes
 
 Entity = Literal["song", "album"]
 
@@ -353,12 +342,7 @@ class ITunesClient(BaseClient):
         )
 
 
-# --- Open library -----------------------------------------------------------------------
-# Open Library client, used only as a fallback source of book covers.
-#
-# Docs: https://openlibrary.org/dev/docs/api/search and https://openlibrary.org/dev/docs/api/covers
-# No API key is required. It is used when Google Books has no match or its
-# keyless shared quota is exhausted.
+# Open Library cover fallback
 
 COVER_URL = "https://covers.openlibrary.org/b/id/{cover_id}-L.jpg"
 
@@ -393,11 +377,7 @@ class OpenLibraryClient(BaseClient):
         return results
 
 
-# --- Tmdb -------------------------------------------------------------------------------
-# TMDB (The Movie Database) client for movie and TV metadata and posters.
-#
-# Docs: https://developer.themoviedb.org/reference/intro/getting-started
-# Requires TMDB_READ_ACCESS_TOKEN (preferred) or TMDB_API_KEY.
+# TMDB
 
 Kind = Literal["movie", "tv"]
 
@@ -414,7 +394,7 @@ class TMDBClient(BaseClient):
     def enabled(self) -> bool:
         return self.settings.tmdb_enabled
 
-    # --- Low-level request -------------------------------------------------------
+    # Low-level request
     def _request(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         if not self.enabled:
             raise MetadataNotConfiguredError(
@@ -430,7 +410,7 @@ class TMDBClient(BaseClient):
         cache_key = "tmdb:" + path + "?" + "&".join(f"{k}={v}" for k, v in sorted(query.items()) if k != "api_key")
         return self._get_json(f"{self.BASE_URL}{path}", params=query, headers=headers, cache_key=cache_key)
 
-    # --- Public API -------------------------------------------------------------
+    # Public API
     def genre_map(self, kind: Kind) -> dict[int, str]:
         data = self._request(f"/genre/{kind}/list")
         return {int(g["id"]): str(g["name"]) for g in data.get("genres", []) if "id" in g and "name" in g}
@@ -479,7 +459,7 @@ class TMDBClient(BaseClient):
         results = [self._to_result(raw, kind, genres) for raw in data.get("results", [])]
         return [r for r in results if r is not None][:limit]
 
-    # --- Helpers ----------------------------------------------------------------
+    # Helpers
     def _safe_genre_map(self, kind: Kind) -> dict[int, str]:
         try:
             return self.genre_map(kind)
@@ -504,11 +484,7 @@ class TMDBClient(BaseClient):
         )
 
 
-# --- Metadata service -------------------------------------------------------------------
-# Facade over the external metadata clients.
-#
-# Chooses the right provider for each media type and converts client errors
-# into user-facing domain errors.
+# Provider selection
 
 metadata_logger = logging.getLogger("curio.metadata")
 
@@ -609,7 +585,7 @@ def details(media_type: str, source: str, external_id: str) -> MetadataResult:
 
 
 def discover(media_type: str, genre: str, limit: int = 10) -> list[MetadataResult]:
-    """Genre-based candidates from the online catalogue (raises ``CurioError`` on failure)."""
+    """Find genre matches or raise a provider error."""
     if media_type == "book":
         return _call("google_books", lambda: google_books_client().discover(genre, limit=limit))
     if media_type in ("movie", "tv"):
@@ -622,22 +598,7 @@ def discover(media_type: str, genre: str, limit: int = 10) -> list[MetadataResul
     return []
 
 
-# --- Pdf covers -------------------------------------------------------------------------
-# Cover thumbnails for PDF exports.
-#
-# The web page shows covers straight from the providers' image servers; a PDF has to carry them, so
-# the server downloads them while building the export. Downloads are limited on purpose:
-#
-# * only from the image hosts the metadata providers use (TMDB, iTunes, Google Books, Open Library and
-#   the Internet Archive it redirects to). A cover address typed into the item form could point
-#   anywhere, including the server's own network, and the public share link lets anyone start an
-#   export, so other addresses keep the drawn artwork tile instead;
-# * https only, redirects followed only to those same hosts, at most 6 MB per image, a few seconds per
-#   request and a deadline for the whole export, with several downloads at once;
-# * each cover is cropped to the tile's shape (2:3, or square for music, like the web's object-fit:
-#   cover) and shrunk to a small JPEG, then kept in memory so the next export is instant.
-#
-# Set ``CURIO_PDF_COVERS=false`` to turn downloads off (exports then use drawn tiles only).
+# PDF thumbnails from trusted hosts
 
 pdf_logger = logging.getLogger(__name__)
 
@@ -655,7 +616,7 @@ MAX_PIXELS = 40_000_000  # refuse absurd images before decoding them
 MAX_REDIRECTS = 3
 DEADLINE_SECONDS = 15.0  # for all of one export's downloads together
 WORKERS = 8
-THUMB_WIDTH = 240  # pixels: about 380 dpi on a card, 240 dpi on the cover band's larger tiles
+THUMB_WIDTH = 240  # pixels
 PORTRAIT, SQUARE = 1.5, 1.0  # height / width
 
 _thumbnails = TTLCache(ttl_seconds=12 * 3600, max_entries=1000)
@@ -665,7 +626,7 @@ _client_lock = Lock()
 
 
 def is_allowed(url: str | None) -> bool:
-    """True for an https address on one of the providers' image hosts (no other port, no credentials)."""
+    """Allow approved HTTPS image hosts without credentials or custom ports."""
     if not url:
         return False
     try:
@@ -717,7 +678,7 @@ def _download(url: str) -> bytes | None:
 
 
 def _thumbnail(data: bytes, ratio: float) -> bytes | None:
-    """Crop to the tile's shape (centred, like object-fit: cover) and save as a small JPEG."""
+    """Crop and resize a cover for PDF export."""
     with Image.open(BytesIO(data)) as image:
         if image.width * image.height > MAX_PIXELS:
             return None
@@ -740,7 +701,7 @@ def _fetch(key: str, url: str, ratio: float) -> None:
     try:
         data = _download(url)
         thumb = _thumbnail(data, ratio) if data else None
-    except Exception as exc:  # noqa: BLE001 - a cover is optional: any failure means a drawn tile
+    except Exception as exc:  # noqa: BLE001 - fall back to a tile
         pdf_logger.info("PDF cover not available (%s): %s", type(exc).__name__, urlsplit(url).hostname)
         thumb = None
     if thumb:
@@ -750,7 +711,7 @@ def _fetch(key: str, url: str, ratio: float) -> None:
 
 
 def fetch_covers(wanted: Iterable[tuple[str | None, bool]]) -> dict[tuple[str, bool], bytes]:
-    """Thumbnails for (image address, is square) pairs, keyed the same way; missing ones are left out."""
+    """Return available thumbnails keyed by URL and shape."""
     if not get_settings().pdf_covers:
         return {}
     found: dict[tuple[str, bool], bytes] = {}

@@ -1,4 +1,4 @@
-"""Curio regression and integration tests. Run python -m pytest from the submission root."""
+"""Curio regression and integration tests."""
 
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ from app.services.recommendation import (
 from app.services.services import axis_ticks, percentages, share_of
 
 
-# --- Shared fixtures --------------------------------------------------------------------
+# Fixtures
 
 CSRF_RE = re.compile(r'name="csrf-token" content="([^"]+)"')
 
@@ -120,7 +120,7 @@ def logged_in(client, csrf):
     return client
 
 
-# --- App flows --------------------------------------------------------------------------
+# App flows
 
 def _create_item(client, **overrides):
     token = extract_csrf(client.get("/items/new").text)
@@ -334,9 +334,9 @@ def test_profile_update_and_account_deletion(logged_in, csrf):
     assert client.get("/dashboard", follow_redirects=False).status_code == 303
 
 
-# --- Collection integrity ---------------------------------------------------------------
+# Collection integrity
 
-# --- Helpers ---------------------------------------------------------------------------
+# Helpers
 def _membership_create_collection(client, name, description=""):
     token = extract_csrf(client.get("/collections").text)
     return client.post(
@@ -393,7 +393,7 @@ def _register(username):
         ).id
 
 
-# --- Collection names ---------------------------------------------------------------------
+# Collection names
 def test_name_key_ignores_case_and_spacing():
     assert collection_name_key("Movies") == collection_name_key("movies") == collection_name_key("MOVIES")
     assert collection_name_key("Movies   ") == collection_name_key("  movies") == "movies"
@@ -457,8 +457,7 @@ def test_repeated_create_requests_make_one_collection(logged_in):
 
 
 def test_simultaneous_creates_make_one_collection(logged_in, monkeypatch):
-    """Every request passes the "does it exist?" check before any of them inserts;
-    the database's unique index still lets only one through."""
+    """Synchronise the inserts to test concurrent duplicate protection."""
     original = services.find_by_name
     barrier = threading.Barrier(4)
 
@@ -499,7 +498,7 @@ def test_database_index_rejects_duplicates_even_without_the_service(logged_in):
             db.commit()
 
 
-# --- Collection membership ------------------------------------------------------------------
+# Collection membership
 def test_adding_an_item_twice_keeps_one_membership(logged_in):
     item_id = _membership_create_item(logged_in, "Interstellar")
     collection_id = _collection_id(_membership_create_collection(logged_in, "Favourite Movies"))
@@ -625,7 +624,7 @@ def test_database_rejects_a_duplicate_membership_row(logged_in):
 
 
 def test_double_submitted_item_edit_with_collections_does_not_fail(logged_in):
-    """Saving the edit form twice at once links the collection once, without an error page."""
+    """Repeated edits must preserve unique memberships."""
     item_id = _membership_create_item(logged_in, "Interstellar")
     collection_id = _collection_id(_membership_create_collection(logged_in, "Favourite Movies"))
     token = extract_csrf(logged_in.get(f"/items/{item_id}/edit").text)
@@ -660,7 +659,7 @@ def test_collection_counts_stay_correct(logged_in):
         assert db.scalar(select(func.count()).select_from(Item)) == 3
 
 
-# --- Covers and ui ----------------------------------------------------------------------
+# Covers and UI
 
 def _result(title, image="https://img.example/x.jpg", year=None, creator=None):
     return MetadataResult(source="google_books", external_id="x", media_type="book", title=title,
@@ -728,7 +727,7 @@ def test_password_fields_have_show_hide_toggle(client, logged_in):
     assert 'data-password-toggle="#password"' in register and 'data-password-toggle="#confirm_password"' in register
 
 
-# --- Discover ---------------------------------------------------------------------------
+# Discover
 
 def _add_item(client, **fields):
     data = {"csrf_token": extract_csrf(client.get("/items/new").text), "media_type": "book", "title": "Dune"}
@@ -772,7 +771,7 @@ def test_discover_genre_filter_matches_case_insensitively(logged_in):
     assert "No suggestions in “Polka Noir” right now." in unknown
 
 
-# --- Metadata clients -------------------------------------------------------------------
+# Metadata clients
 
 def test_provider_credentials_stay_out_of_logs(caplog):
     settings = replace(get_settings(), google_books_api_key="books-test-key",
@@ -896,7 +895,7 @@ def test_google_books_subject_helps_broad_labels_without_changing_genres(monkeyp
     assert "Fantasy" in matches["Exact"].reasons[0]
 
 
-# --- Migrations -------------------------------------------------------------------------
+# Migrations
 
 def _old_database(path, *, membership_primary_key: bool = True):
     """A SQLite database with the schema of the previous release."""
@@ -1006,7 +1005,7 @@ def test_upgrade_removes_duplicate_memberships_when_the_table_allowed_them(tmp_p
         conn.exec_driver_sql("INSERT INTO collection_items (collection_id, item_id, added_at) VALUES (1, 2, '2026-02-01')")
 
 
-# --- Pdf export -------------------------------------------------------------------------
+# PDF export
 
 def _item(index: int, **fields) -> Item:
     values = {
@@ -1023,7 +1022,7 @@ def _item(index: int, **fields) -> Item:
 
 @pytest.fixture
 def readable_pdfs(monkeypatch):
-    """Uncompressed output, so text drawn in the built-in fonts can be searched in the bytes."""
+    """Disable PDF compression for text assertions."""
     monkeypatch.setattr(rl_config, "pageCompression", 0)
 
 
@@ -1073,7 +1072,7 @@ def test_headings_use_the_bundled_fraunces_font():
     assert "SIL Open Font License, Version 1.1" in licence
 
 
-# --- Cover thumbnails (downloads are faked: tests never touch the network) ----------------------------
+# Mocked cover downloads
 TMDB = "https://image.tmdb.org/t/p/w500/poster.jpg"
 ITUNES = "https://is3-ssl.mzstatic.com/image/thumb/Music/v4/cover.jpg/600x600bb.jpg"
 
@@ -1090,7 +1089,7 @@ def _image_response(request: httpx.Request) -> httpx.Response:
 
 @pytest.fixture
 def covers_on(monkeypatch):
-    """Turn cover downloads on, with a fake HTTP transport; returns a function that installs a handler."""
+    """Enable cover downloads through a mock transport."""
     settings = replace(get_settings(), pdf_covers=True)
     monkeypatch.setattr(clients, "get_settings", lambda: settings)
     clients.clear_cache()
@@ -1192,7 +1191,7 @@ def test_cover_downloads_can_be_switched_off(monkeypatch):
     assert pdf.startswith(b"%PDF")
 
 
-# --- Performance ------------------------------------------------------------------------
+# Performance
 
 @contextmanager
 def count_queries():
@@ -1244,7 +1243,7 @@ def _queries_for(client, url) -> int:
     return len(statements)
 
 
-# --- Statement counts -------------------------------------------------------------------
+# Statement counts
 def test_page_query_counts_stay_small_and_do_not_grow_with_the_library(logged_in):
     ids, collection_id = _library(logged_in, size=12)
     budgets = {
@@ -1265,7 +1264,7 @@ def test_page_query_counts_stay_small_and_do_not_grow_with_the_library(logged_in
     over = {url: (used[url], budget) for url, budget in budgets.items() if used[url] > budget}
     assert not over, f"pages over their query budget (used, budget): {over}; all pages: {used}"
 
-    # Twelve more items (with tags, in the collection) must not add queries: no N+1 patterns.
+    # The query count must stay constant as the library grows.
     more = [_perf_create_item(logged_in, f"Film {n}") for n in range(12, 24)]
     _perf_add(logged_in, collection_id, more)
     for url in ("/dashboard", "/items", f"/collections/{collection_id}", f"/collections/{collection_id}/export.pdf"):
@@ -1310,7 +1309,7 @@ def test_read_pages_use_autocommit_and_writes_use_transactions(logged_in):
     assert None in isolation  # the POST ran in an ordinary transaction
 
 
-# --- Online suggestions load in the background ----------------------------------------------
+# Background recommendations
 def _fake_discover(calls):
     def discover(media_type, genre, limit=10):
         calls.append((media_type, genre))
@@ -1435,7 +1434,7 @@ def test_online_providers_are_queried_in_parallel(monkeypatch):
     assert time.perf_counter() - started < 0.2 * 6
 
 
-# --- Static files and profiling ----------------------------------------------------------------
+# Static files and profiling
 def test_static_files_are_fingerprinted_cached_and_compressed(client):
     page = client.get("/login").text
     css_url = re.search(r'href="(/static/css/curio\.css\?v=[0-9a-f]{12})"', page).group(1)
@@ -1456,7 +1455,7 @@ def test_profiler_adds_server_timing_and_logs_slow_requests(caplog):
                for record in caplog.records)
 
 
-# --- Recommendation engine --------------------------------------------------------------
+# Recommendation engine
 
 def make(title, media_type="movie", genres=(), creator=None, tags=(), keywords=(), rating=None, fav=False, **kw):
     return ContentItem(
@@ -1533,7 +1532,7 @@ def test_starter_picks_for_cold_start():
     assert [r.item.title for r in starter_picks(pool, media_type="book")] == ["C"]
 
 
-# --- Regressions ------------------------------------------------------------------------
+# Regressions
 
 def _regression_add_item(client, **fields):
     data = {"csrf_token": extract_csrf(client.get("/items/new").text), "media_type": "book", "title": "Dune"}
@@ -1541,7 +1540,7 @@ def _regression_add_item(client, **fields):
     return client.post("/items/new", data=data, follow_redirects=False)
 
 
-# --- Safe number parsing ----------------------------------------------------------
+# Safe number parsing
 def test_parse_int_rejects_unicode_digits_and_out_of_range_values():
     assert parse_int("42") == 42
     assert parse_int(" 7 ") == 7
@@ -1584,7 +1583,7 @@ def test_api_rejects_out_of_range_ids_without_crashing(logged_in):
     assert logged_in.get("/api/items/99999999999999999999").status_code == 422
 
 
-# --- Validation limits -------------------------------------------------------------
+# Validation limits
 def test_genres_are_length_limited(logged_in):
     item_url = _regression_add_item(logged_in, genres="G" * 5000 + ", Fantasy").headers["location"]
     genres = logged_in.get("/api" + item_url).json()["genres"]
@@ -1592,7 +1591,7 @@ def test_genres_are_length_limited(logged_in):
     assert "Fantasy" in genres
 
 
-# --- Collections stay up to date -----------------------------------------------------
+# Collections stay up to date
 def test_collection_updated_at_changes_when_membership_changes(logged_in):
     item_id = int(_regression_add_item(logged_in).headers["location"].rsplit("/", 1)[1])
     token = extract_csrf(logged_in.get("/collections").text)
@@ -1609,7 +1608,7 @@ def test_collection_updated_at_changes_when_membership_changes(logged_in):
         assert db.get(Collection, collection_id).updated_at.year != 2000
 
 
-# --- Sessions ----------------------------------------------------------------------
+# Sessions
 def test_password_change_signs_out_other_sessions(logged_in, csrf):
     with TestClient(app) as other_device:
         token = extract_csrf(other_device.get("/login").text)
@@ -1635,7 +1634,7 @@ def test_account_deletion_removes_all_user_data(logged_in, csrf):
         assert db.scalar(select(func.count(Tag.id))) == 0
 
 
-# --- Configuration -----------------------------------------------------------------
+# Configuration
 def test_production_requires_a_secret_key(monkeypatch):
     monkeypatch.setenv("CURIO_ENV", "production")
     monkeypatch.setenv("CURIO_SECRET_KEY", "")
@@ -1651,7 +1650,7 @@ def test_production_requires_a_secret_key(monkeypatch):
         get_settings.cache_clear()
 
 
-# --- Dashboard ---------------------------------------------------------------------
+# Dashboard
 def test_chart_helpers():
     assert axis_ticks(0) == [0, 1]
     assert axis_ticks(3) == [0, 1, 2, 3]
@@ -1676,7 +1675,7 @@ def test_dashboard_renders_charts_with_table_views(logged_in):
     assert sum(entry["count"] for entry in stats["monthly_additions"]) == 2
 
 
-# --- Security and text ------------------------------------------------------------------
+# Security and text
 
 def test_password_hash_round_trip():
     stored = hash_password("Secret123")

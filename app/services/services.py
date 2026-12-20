@@ -93,21 +93,7 @@ from app.schemas.schemas import (
 )
 
 
-# --- Library versions -------------------------------------------------------------------
-# Version numbers that change whenever a user's library or the community pool changes.
-#
-# Cached results (recommendations) remember the versions they were computed
-# from; when a version has moved on, the cached result is out of date and is
-# recomputed on next use.
-#
-# Versions are bumped automatically after a successful commit that inserted,
-# changed or deleted items, tags or collections (SQLAlchemy session events), so
-# service functions don't have to remember to do it. Code that changes rows with
-# bulk Core statements calls ``touch_library`` / ``touch_community`` itself.
-#
-# The numbers live in this process. If Curio ever runs as several worker
-# processes, caches built on them also expire after a few minutes (see
-# ``recommendation.CACHE_SECONDS``), so other workers catch up shortly.
+# Invalidate rankings only after commit.
 
 _lock = threading.Lock()
 _library: dict[int, int] = {}
@@ -162,7 +148,7 @@ def _discard_changes(session: Session) -> None:
     session.info.pop(_PENDING, None)
 
 
-# --- User service -----------------------------------------------------------------------
+# User service
 
 @dataclass(frozen=True)
 class AccountSummary:
@@ -258,7 +244,7 @@ def account_summary(db: Session, user: User) -> AccountSummary:
     return AccountSummary(item_count=item_count, collection_count=collection_count, favourite_count=favourite_count)
 
 
-# --- Item service -----------------------------------------------------------------------
+# Item service
 
 LIKE_ESCAPE = "\\"
 
@@ -269,7 +255,7 @@ def _like_pattern(value: str) -> str:
     return f"%{escaped}%"
 
 
-# --- Filtering -----------------------------------------------------------------
+# Filtering
 @dataclass
 class ItemFilters:
     q: str = ""
@@ -389,7 +375,7 @@ _SORTS = {
 
 
 def _fetch_page(db: Session, stmt, page: int, per_page: int, with_tags: bool) -> tuple[int, list[Item]]:
-    """One page of items plus the total number of matches, in a single query (``count(*) OVER ()``)."""
+    """Fetch a page and the total count in one query."""
     stmt = stmt.add_columns(func.count().over().label("total")).offset((page - 1) * per_page).limit(per_page)
     if with_tags:
         stmt = stmt.options(selectinload(Item.tags))
@@ -398,11 +384,7 @@ def _fetch_page(db: Session, stmt, page: int, per_page: int, with_tags: bool) ->
 
 
 def list_items(db: Session, user: User, filters: ItemFilters, *, with_tags: bool = True) -> ItemPage:
-    """Search, filter, sort and paginate the user's items.
-
-    Item cards don't show tags, so pages pass ``with_tags=False``; the JSON API
-    keeps them.
-    """
+    """Filter, sort and paginate the user's library."""
     stmt = _filtered_statement(user, filters).order_by(*_SORTS.get(filters.sort, _SORTS["recent"]))
     page = max(1, filters.page)
     total, items = _fetch_page(db, stmt, page, filters.per_page, with_tags)
@@ -423,7 +405,7 @@ def all_items(db: Session, user: User) -> list[Item]:
     return list(db.scalars(stmt).all())
 
 
-# --- CRUD ------------------------------------------------------------------------
+# CRUD
 def get_item(db: Session, user: User, item_id: int) -> Item:
     item = db.get(Item, item_id)
     if item is None or item.user_id != user.id:
@@ -464,13 +446,7 @@ def prune_unused_tags(db: Session, user: User, *, commit: bool = True) -> None:
 
 
 def _save(db: Session, build: Callable[[], Item]) -> Item:
-    """Apply changes with ``build`` and commit.
-
-    If a simultaneous request got there first (e.g. a double-clicked Save that
-    links the same collection, or creates the same new tag), the commit fails
-    on a unique constraint; the changes are then re-applied once on top of the
-    other request's result, which normally succeeds with nothing left to do.
-    """
+    """Retry once after a concurrent write conflict."""
     for attempt in (1, 2):
         try:
             item = build()  # may flush, so the conflict can surface here too
@@ -492,7 +468,7 @@ def owned_collections(db: Session, user: User, collection_ids: Iterable[int]) ->
 
 
 def _assign_collections(db: Session, user: User, item: Item, collection_ids: Iterable[int]) -> None:
-    """Set an item's collections and bump ``updated_at`` on every collection that changed."""
+    """Update collection memberships for an item."""
     new_collections = owned_collections(db, user, collection_ids)
     changed = {c.id for c in item.collections} ^ {c.id for c in new_collections}
     now = utcnow()
@@ -582,7 +558,7 @@ def set_item_collections(db: Session, user: User, item_id: int, collection_ids: 
 
 
 def find_duplicate(db: Session, user: User, media_type: str, title: str, external_id: str | None = None) -> Item | None:
-    """Return an existing item that looks like the same title (used to avoid duplicates)."""
+    """Find a duplicate by provider ID or title."""
     stmt = select(Item).where(Item.user_id == user.id, Item.media_type == media_type)
     if external_id:
         match = db.scalar(stmt.where(Item.external_id == external_id))
@@ -591,7 +567,7 @@ def find_duplicate(db: Session, user: User, media_type: str, title: str, externa
     return db.scalar(stmt.where(func.lower(Item.title) == title.strip().lower()))
 
 
-# --- Facets used by filters and the dashboard ------------------------------------
+# Facets used by filters and the dashboard
 def library_facets(db: Session, user: User) -> tuple[dict[str, int], list[tuple[str, int]]]:
     """Item counts per media type and per genre, from a single query."""
     types = {key: 0 for key in MEDIA_TYPE_KEYS}
@@ -629,20 +605,7 @@ def genre_counts(db: Session, user: User) -> list[tuple[str, int]]:
     return sorted(counter.items(), key=lambda pair: (-pair[1], pair[0]))
 
 
-# --- Collection service -----------------------------------------------------------------
-# Collection management: create, rename, delete and organise items.
-#
-# Duplicate protection
-# --------------------
-# * **Names** - a user can't have two collections whose names differ only by case or
-#   spacing ("Movies", "movies", "MOVIES", "Movies  "). Names are compared through
-#   ``Collection.name_key`` and the unique index ``uq_collections_user_name_key``
-#   backs the check up, so two simultaneous requests can't both succeed. Different
-#   users may use the same name.
-# * **Membership** - an item can be in a collection only once (composite primary
-#   key on ``collection_items``). Adding uses ``INSERT ... ON CONFLICT DO NOTHING``,
-#   so repeated clicks and simultaneous requests are harmless. The same item may
-#   belong to any number of *different* collections.
+# Collection management
 
 MOSAIC_SIZE = 4
 
@@ -672,7 +635,7 @@ class AddItemsResult:
         return text, "success"
 
 
-# --- Reading ---------------------------------------------------------------------
+# Reading
 def collection_overview(
     db: Session,
     user: User,
@@ -681,14 +644,7 @@ def collection_overview(
     member_of: int | None = None,
     only_id: int | None = None,
 ) -> list[Collection]:
-    """The user's collections in name order, each annotated with its item count.
-
-    One query instead of loading every item of every collection:
-
-    * ``covers=True`` also fetches up to four cover images per collection (mosaics).
-    * ``member_of=<item id>`` sets ``collection.has_item`` for that item.
-    * ``only_id=<collection id>`` limits the result to that collection.
-    """
+    """List collections with item counts in name order."""
     sizes = (
         select(collection_items.c.collection_id, func.count().label("size"))
         .join(Collection, Collection.id == collection_items.c.collection_id)
@@ -759,7 +715,7 @@ def get_collection(db: Session, user: User, collection_id: int) -> Collection:
 
 
 def get_collection_summary(db: Session, user: User, collection_id: int) -> Collection:
-    """One collection with its item count and mosaic covers, in a single query (collection page)."""
+    """Fetch a collection, its item count and its cover mosaic."""
     found = collection_overview(db, user, covers=True, only_id=collection_id)
     if not found:
         raise NotFoundError("That collection doesn't exist or doesn't belong to you.")
@@ -767,7 +723,7 @@ def get_collection_summary(db: Session, user: User, collection_id: int) -> Colle
 
 
 def get_collection_with_items(db: Session, user: User, collection_id: int) -> Collection:
-    """A collection with its items and their tags loaded up front (PDF export: no query per item)."""
+    """Preload items and tags for PDF export."""
     collection = db.scalar(
         select(Collection)
         .where(Collection.id == collection_id, Collection.user_id == user.id)
@@ -797,7 +753,7 @@ def items_not_in_collection(db: Session, user: User, collection: Collection) -> 
     return list(db.scalars(stmt).all())
 
 
-# --- Names -------------------------------------------------------------------------
+# Names
 def find_by_name(db: Session, user: User, name: str, exclude_id: int | None = None) -> Collection | None:
     """The user's collection whose name matches ``name`` ignoring case and spacing."""
     stmt = select(Collection).where(Collection.user_id == user.id, Collection.name_key == collection_name_key(name))
@@ -819,7 +775,7 @@ def _ensure_unique_name(db: Session, user: User, name: str, exclude_id: int | No
 
 
 def _commit_unique(db: Session, name: str) -> None:
-    """Commit; a simultaneous request that created the same name first loses with a friendly error."""
+    """Report concurrent name conflicts on commit."""
     try:
         db.commit()
     except IntegrityError as exc:
@@ -853,9 +809,9 @@ def delete_collection(db: Session, user: User, collection_id: int) -> str:
     return name
 
 
-# --- Membership ---------------------------------------------------------------------
+# Membership
 def _insert_memberships(db: Session, collection_id: int, item_ids: list[int]) -> set[int]:
-    """Insert (collection, item) rows, skipping any that exist. Returns the ids actually inserted."""
+    """Return IDs of newly inserted memberships."""
     if not item_ids:
         return set()
     now = utcnow()
@@ -882,7 +838,7 @@ def _insert_memberships(db: Session, collection_id: int, item_ids: list[int]) ->
 
 
 def add_items(db: Session, user: User, collection_id: int, item_ids: Iterable[int]) -> AddItemsResult:
-    """Add the user's items to a collection; items already in it are reported, never duplicated."""
+    """Add owned items and report existing memberships."""
     collection = get_collection(db, user, collection_id)
     wanted = list(dict.fromkeys(item_ids))
     if not wanted:
@@ -921,13 +877,7 @@ def remove_item(db: Session, user: User, collection_id: int, item_id: int) -> st
     return title
 
 
-# --- Sharing service --------------------------------------------------------------------
-# Public, read-only share links for collections.
-#
-# A shared collection gets a random 24-character URL-safe token
-# (``secrets.token_urlsafe(18)``, ~144 bits of entropy), so links cannot be
-# guessed. Turning sharing off deletes the token, which immediately revokes the
-# old link; sharing again issues a brand-new token.
+# Public sharing
 
 _TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 
@@ -959,7 +909,7 @@ def get_shared_collection(db: Session, token: str) -> Collection:
     stmt = (
         select(Collection)
         .where(Collection.share_token == token)
-        # Shared pages and PDFs never show tags, so only the items and the owner are loaded.
+        # Skip private tags in shared views.
         .options(selectinload(Collection.items), joinedload(Collection.owner))
     )
     collection = db.scalar(stmt)
@@ -968,14 +918,7 @@ def get_shared_collection(db: Session, token: str) -> Collection:
     return collection
 
 
-# --- Cover service ----------------------------------------------------------------------
-# Automatic cover art for items and recommendations that have no image.
-#
-# Covers come from the same providers as the metadata lookup (Google Books,
-# TMDB, iTunes). A result is only accepted when its title matches, so a wrong
-# cover is less likely than a missing one. Lookups are cached in memory (misses
-# too), and covers found for library items are saved to the database, so each
-# title is looked up at most once.
+# Cover lookup
 
 _cache = TTLCache(ttl_seconds=24 * 3600, max_entries=2000)
 _NON_WORD_RE = re.compile(r"[^\w\s]")
@@ -1020,7 +963,7 @@ def _cache_key(media_type: str, title: str, creator: str | None, year: int | Non
 
 
 def known_cover(media_type: str, title: str, creator: str | None = None, year: int | None = None) -> str | None:
-    """A cover already found for this title, from memory only (never calls a provider)."""
+    """Use a cached cover without contacting a provider."""
     if not get_settings().auto_covers:
         return None
     return _cache.get(_cache_key(media_type, title, creator, year)) or None
@@ -1048,7 +991,7 @@ def find_cover(media_type: str, title: str, creator: str | None = None, year: in
         match, provider_failed = None, True
 
     if match is None and media_type == "book":
-        # Fallback: Open Library covers need no key (Google Books' keyless quota runs out quickly).
+        # Open Library works without a key.
         try:
             main_title = title.split(":")[0].strip() or title  # subtitles narrow the search too much
             fallback = _open_library().search_covers(main_title, names[0] if names else None)
@@ -1088,15 +1031,10 @@ def fill_missing_covers(db: Session, items: list[Item]) -> int:
     return found
 
 
-# --- Chart utils ------------------------------------------------------------------------
+# Chart utils
 
 def axis_ticks(max_value: int) -> list[int]:
-    """Clean integer y-axis ticks starting at 0 that cover ``max_value``.
-
-    Picks 3-5 intervals with a 1/2/2.5/5 x 10^n step and keeps the lowest top,
-    so bars use as much of the plot height as possible:
-    ``axis_ticks(7) -> [0, 2, 4, 6, 8]``, ``axis_ticks(12) -> [0, 5, 10, 15]``.
-    """
+    """Return integer ticks covering zero through max_value."""
     if max_value <= 0:
         return [0, 1]
     if max_value <= 4:
@@ -1117,7 +1055,7 @@ def axis_ticks(max_value: int) -> list[int]:
 
 
 def percentages(values: Sequence[int]) -> list[int]:
-    """Whole-number shares that always add up to exactly 100 (largest-remainder method)."""
+    """Round shares to whole percentages that sum to 100."""
     total = sum(values)
     if total <= 0:
         return [0] * len(values)
@@ -1135,7 +1073,7 @@ def share_of(part: int, whole: int) -> int:
     return round(100 * part / whole) if whole > 0 else 0
 
 
-# --- Stats service ----------------------------------------------------------------------
+# Stats service
 
 ACTIVITY_MONTHS = 6
 RECENT_LIMIT = 12
@@ -1231,7 +1169,7 @@ def _non_empty(segments: list[Segment]) -> list[Segment]:
 
 
 def _month_keys(now: datetime, months: int) -> list[tuple[int, int]]:
-    """(year, month) pairs for the last ``months`` months, oldest first, ending with ``now``'s month."""
+    """Return recent months in chronological order."""
     year, month = now.year, now.month
     keys: list[tuple[int, int]] = []
     for _ in range(months):
@@ -1274,13 +1212,7 @@ def _tag_counts(db: Session, user: User) -> list[tuple[str, int]]:
 
 
 def get_dashboard_stats(db: Session, user: User) -> DashboardStats:
-    """Everything the overview shows, in four queries.
-
-    One query reads a few small columns of every item and the counts, shares,
-    rating spread, activity and genres are worked out from it; a second loads the
-    items the page shows (recent, in progress, top rated); then collections and
-    tags with their counts.
-    """
+    """Build the overview with four queries."""
     now = utcnow()
     rows = db.execute(
         select(
@@ -1350,31 +1282,11 @@ def get_dashboard_stats(db: Session, user: User) -> DashboardStats:
     )
 
 
-# --- Pdf export -------------------------------------------------------------------------
-# PDF export of collections and libraries using ReportLab, styled like the web app.
-#
-# The look mirrors the design system in frontend/static/css/curio.css:
-#
-# * page one opens with a deep emerald band: soft glows, the Curio mark, a Fraunces display title
-#   (with a gold italic accent word), a fan of artwork tiles, statistics and a type-mix bar;
-# * items follow on warm ivory pages as artwork cards in two columns, grouped by type, with gold
-#   stars, status pills (your own exports only) and a terracotta heart for favourites;
-# * personal notes (your own exports only) close the document.
-#
-# Headings use Fraunces, bundled in app/assets/fonts under the SIL Open Font License; if those files
-# are missing the export falls back to the built-in Times. Body text uses the built-in Helvetica,
-# which covers Latin-1/Windows-1252. Item titles and creators outside that range switch to Fraunces,
-# which also covers Latin Extended; scripts neither font covers (e.g. Chinese, Arabic) are not
-# rendered correctly - a documented limitation.
-#
-# Covers are real thumbnails where possible (see app/clients/clients.py: downloaded only from the
-# providers' image servers, cropped like the web's covers, cached). Items without one, or whose cover
-# could not be downloaded, get a drawn tile in their type's colours with the title's initial, like the
-# web's placeholder.
+# PDF export
 
 logger = logging.getLogger(__name__)
 
-# --- Palette: mirrors the tokens in frontend/static/css/curio.css -----------------------------------
+# PDF palette
 EMERALD_850 = HexColor("#0d2a1f")  # deep band
 EMERALD_700 = HexColor("#154431")  # band glow
 NIGHT_TEXT = HexColor("#f6f1e6")
@@ -1398,7 +1310,7 @@ TERRA_600 = HexColor("#b0502b")
 BLACK = Color(0, 0, 0)
 WHITE = Color(1, 1, 1)
 
-# Artwork placeholders (top colour, bottom colour, letter colour): the web's .cover[data-type] gradients.
+# Cover gradients and initial colours.
 ART = {
     "book": (HexColor("#3d7259"), HexColor("#142e22"), NIGHT_TEXT),
     "movie": (HexColor("#424840"), HexColor("#161815"), NIGHT_TEXT),
@@ -1407,7 +1319,7 @@ ART = {
     "album": (HexColor("#bf9238"), HexColor("#6b4e14"), NIGHT_TEXT),
     "other": (HexColor("#d8cdb7"), HexColor("#b6a684"), INK_900),
 }
-# Chart series colours (--series-*), validated for colour-vision deficiency; used by the mix bar.
+# Accessible colours for the type mix.
 SERIES = {
     "book": HexColor("#2e7d4f"),
     "movie": HexColor("#c48a1a"),
@@ -1437,7 +1349,7 @@ ROW_GAP = 3.2 * mm
 
 
 def _register_display_fonts() -> tuple[str, str]:
-    """Register Fraunces for headings; fall back to the built-in Times if the files are missing."""
+    """Register Fraunces, falling back to Times if unavailable."""
     try:
         fonts = json.loads(FONT_FILE.read_text(encoding="utf-8"))
         for name in ("Fraunces-SemiBold", "Fraunces-SemiBoldItalic"):
@@ -1453,7 +1365,7 @@ DISPLAY, DISPLAY_ITALIC = _register_display_fonts()
 SANS, SANS_BOLD = "Helvetica", "Helvetica-Bold"
 
 
-# --- Small helpers ---------------------------------------------------------------------------------
+# Small helpers
 def _text(value: str | None) -> str:
     """Escape user text for ReportLab's mini-HTML and keep line breaks."""
     return escape(value or "").replace("\n", "<br/>")
@@ -1485,14 +1397,14 @@ def _display_has(char: str) -> bool:
 
 
 def _item_font(text: str, bold: bool = False) -> str:
-    """Helvetica for item text, or Fraunces when the text has letters Helvetica cannot show."""
+    """Use Fraunces for characters Helvetica cannot display."""
     if _in_latin1(text):
         return SANS_BOLD if bold else SANS
     return DISPLAY
 
 
 def _fit(text: str, font: str, size: float, width: float, char_space: float = 0) -> str:
-    """Shorten text with an ellipsis so it fits on one line (``char_space``: extra tracking per letter)."""
+    """Fit text on one line with an ellipsis."""
 
     def measure(value: str) -> float:
         return pdfmetrics.stringWidth(value, font, size) + char_space * len(value)
@@ -1505,7 +1417,7 @@ def _fit(text: str, font: str, size: float, width: float, char_space: float = 0)
 
 
 def _wrap(text: str, font: str, size: float, width: float, max_lines: int) -> list[str]:
-    """Wrap text to at most ``max_lines`` lines, breaking words too long for a line, ending in an ellipsis."""
+    """Wrap and truncate text to the line limit."""
     lines: list[str] = []
     for line in simpleSplit(text, font, size, width) or [""]:
         while len(line) > 1 and pdfmetrics.stringWidth(line, font, size) > width:
@@ -1535,7 +1447,7 @@ def _initial(item: Item) -> str:
 
 
 def _art_size(media_type: str, width: float) -> tuple[float, float]:
-    """Square artwork for music, portrait 2:3 covers and posters for everything else (as on the web)."""
+    """Use square music covers and portrait posters."""
     return (width, width) if media_type in SQUARE_ARTWORK_TYPES else (width, width * clients.PORTRAIT)
 
 
@@ -1558,7 +1470,7 @@ def _clip_round_rect(c: Canvas, x: float, y: float, w: float, h: float, r: float
 
 def _draw_art(c: Canvas, item: Item, x: float, y: float, w: float, h: float, letter_size: float,
               cover: bytes | None = None) -> None:
-    """The item's cover thumbnail, or a drawn tile: the type's gradient, a spine for books, the title's initial."""
+    """Draw a cover or a placeholder tile."""
     radius = min(w, h) * 0.09
     if cover:
         c.saveState()
@@ -1651,7 +1563,7 @@ def _pill(c: Canvas, x: float, cy: float, status: str) -> float:
     return width
 
 
-# --- Flowables -------------------------------------------------------------------------------------
+# Flowables
 class _CoverBand(Flowable):
     """The deep emerald opening band on page one; it bleeds to the page edges."""
 
@@ -1670,7 +1582,7 @@ class _CoverBand(Flowable):
         self.items = list(items)
         self.date_text = date_text
         self.covers = covers
-        # Up to three tiles for the fan: real covers first, then favourites, then the best rated.
+        # Prefer real covers, then favourites and high ratings.
         self.fan = sorted(self.items, key=lambda i: (_cover_for(covers, i) is None, not i.is_favourite,
                                                      -(i.rating or 0)))[:3]
         counts = Counter(item.media_type for item in self.items)
@@ -1684,7 +1596,7 @@ class _CoverBand(Flowable):
             ("Released", (f"{years[0]}–{years[-1]}" if years[0] != years[-1] else str(years[0])) if years else "–", ""),
         ]
 
-    # Layout -------------------------------------------------------------------------------------
+    # Layout
     def _title_markup(self) -> str:
         title = self.title.replace("'", "’")
         accent = (self.accent or "").replace("'", "’")
@@ -1732,7 +1644,7 @@ class _CoverBand(Flowable):
             used += width
         return rows if self.mix else []
 
-    # Drawing ------------------------------------------------------------------------------------
+    # Drawing
     def draw(self) -> None:
         c = self.canv
         c.saveState()
@@ -1803,7 +1715,7 @@ class _CoverBand(Flowable):
         c.restoreState()
 
     def _fan(self, c: Canvas, cx: float, cy: float) -> None:
-        """Up to three artwork tiles fanned like the collection mosaic, the favourite in front."""
+        """Arrange up to three covers in a fan."""
         placements = [(-11.5 * mm, -1.2 * mm, 9), (11.5 * mm, -1.2 * mm, -9), (0, 1 * mm, 0)]
         order = {1: [2], 2: [0, 2], 3: [1, 0, 2]}[len(self.fan)]
         picks = list(reversed(self.fan))  # back tiles first, the top pick last (in front)
@@ -1881,7 +1793,7 @@ class _CoverBand(Flowable):
 
 
 class _TypeHeading(Flowable):
-    """A section heading: the type's colour, its name in Fraunces, the count and a hairline."""
+    """Draw a section heading with the media count."""
 
     def __init__(self, media_type: str, count: int, first: bool) -> None:
         super().__init__()
@@ -1917,7 +1829,7 @@ class _TypeHeading(Flowable):
 
 
 class _Card:
-    """One item card: artwork tile, title, creator and year, rating, status, labels and favourite."""
+    """Lay out one item card."""
 
     PAD = 3 * mm
     TITLE_SIZE, TITLE_LEADING = 9.6, 11.6
@@ -2071,7 +1983,7 @@ class _NumberedCanvas(Canvas):
         super().save()
 
 
-# --- Document --------------------------------------------------------------------------------------
+# Document
 def _page_background(c: Canvas, date_text: str) -> None:
     c.saveState()
     c.setFillColor(IVORY_50)
@@ -2130,12 +2042,7 @@ def build_items_pdf(
     kind: str = "Collection",
     accent: str | None = None,
 ) -> bytes:
-    """Render a list of items as a styled A4 PDF and return the bytes.
-
-    ``include_private=False`` (used for public share links) omits personal notes, tags and
-    statuses, matching the shared web page. ``kind`` labels the document ("Collection",
-    "Library"); ``accent`` is a final word of the title set in gold italic.
-    """
+    """Render items as an A4 PDF, omitting private fields for shared copies."""
     covers = clients.fetch_covers({_cover_key(item) for item in items if item.image_url})
     now = datetime.now()
     date_text = f"{now.day} {now:%B %Y}"
@@ -2179,7 +2086,7 @@ def build_items_pdf(
     if include_private:
         noted = [item for item in items if item.notes]
         if noted:
-            # A note's card is drawn ``pad`` outside its text, so the spacing below leaves room for it.
+            # Allow for padding outside the note.
             pad = 3.4 * mm
             heading = ParagraphStyle("CurioNotesHeading", fontName=DISPLAY, fontSize=15, leading=18,
                                      textColor=INK_900, spaceBefore=7 * mm, spaceAfter=pad + 3 * mm, keepWithNext=1)

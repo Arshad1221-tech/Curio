@@ -17,9 +17,9 @@ from app.core.core import get_settings
 from app.models.models import Base, collection_name_key
 
 
-# --- Database ---------------------------------------------------------------------------
+# Database
 
-# A pooled PostgreSQL connection is tested with a ping only after it has been idle this long.
+# Ping only idle PostgreSQL connections.
 PING_AFTER_IDLE_SECONDS = 30.0
 # Requests that only read data. Their sessions run in autocommit mode (see ``get_db``).
 READ_ONLY_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -37,11 +37,7 @@ def _ensure_sqlite_directory(database_url: str) -> None:
 
 
 def normalise_database_url(database_url: str) -> str:
-    """Use the psycopg 3 driver for PostgreSQL URLs (e.g. the ones Neon provides).
-
-    ``postgres://`` and plain ``postgresql://`` would otherwise make SQLAlchemy
-    look for the older psycopg2 package.
-    """
+    """Use psycopg 3 for PostgreSQL URLs."""
     for prefix in ("postgres://", "postgresql://"):
         if database_url.startswith(prefix):
             return "postgresql+psycopg://" + database_url[len(prefix):]
@@ -49,15 +45,7 @@ def normalise_database_url(database_url: str) -> str:
 
 
 def _ping_idle_connections(new_engine: Engine) -> None:
-    """Test a pooled connection before reuse, but only when it has been sitting idle.
-
-    Hosted PostgreSQL (e.g. Neon) drops idle connections and suspends idle
-    databases, so a connection that has not been used for a while may be dead.
-    SQLAlchemy's ``pool_pre_ping`` would test *every* checkout, which costs one
-    network round trip per request: about a quarter of a second when the
-    database is in a distant region. A connection returned to the pool moments
-    ago is still alive, so the test is skipped for it.
-    """
+    """Ping pooled connections only after an idle period."""
 
     @event.listens_for(new_engine, "connect")
     def _fresh(_dbapi_connection, record) -> None:  # pragma: no cover - driver hook
@@ -94,18 +82,14 @@ def build_engine(database_url: str) -> Engine:
 
         return new_engine
 
-    # Every round trip to a hosted database counts, so the pool keeps reusing the most
-    # recently used connection (LIFO) and only re-tests connections that sat idle.
-    # Opening a new connection costs several round trips (TCP, TLS, authentication),
-    # so connections are recycled every 30 minutes rather than every 5.
+    # Reuse warm connections before opening new ones.
     new_engine = create_engine(database_url, pool_use_lifo=True, pool_recycle=1800)
     _ping_idle_connections(new_engine)
     return new_engine
 
 
 engine = build_engine(get_settings().database_url)
-# Read-only requests use autocommit: PostgreSQL then needs no BEGIN before the first
-# query and no ROLLBACK afterwards, saving two network round trips per page view.
+# Read-only requests skip transaction round trips.
 read_engine = engine.execution_options(isolation_level="AUTOCOMMIT")
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, class_=Session)
@@ -113,11 +97,7 @@ ReadSessionLocal = sessionmaker(bind=read_engine, autoflush=False, expire_on_com
 
 
 def get_db(request: Request) -> Iterator[Session]:
-    """FastAPI dependency that yields a database session per request.
-
-    GET requests only read, so they get an autocommit session. Requests that
-    change data (POST) get an ordinary transaction, committed by the services.
-    """
+    """Use autocommit for reads and transactions for writes."""
     factory = ReadSessionLocal if request.method in READ_ONLY_METHODS else SessionLocal
     db = factory()
     try:
@@ -127,12 +107,9 @@ def get_db(request: Request) -> Iterator[Session]:
 
 
 def init_db(bind: Engine | None = None) -> list[str]:
-    """Create missing tables, then upgrade existing ones.
-
-    Returns a description of each upgrade step that changed something.
-    """
+    """Create missing tables and upgrade older schemas."""
     target = bind or engine
-    # create_all() checks every table separately; one listing is enough when they all exist.
+    # Avoid checking each table separately.
     with target.connect() as conn:
         existing = set(inspect(conn).get_table_names())
     if not set(Base.metadata.tables) <= existing:
@@ -140,31 +117,7 @@ def init_db(bind: Engine | None = None) -> list[str]:
     return upgrade_schema(target)
 
 
-# --- Migrations -------------------------------------------------------------------------
-# Bring an existing database up to date with the current models.
-#
-# ``Base.metadata.create_all()`` only creates *missing tables*; it never changes a
-# table that already exists. Databases created by earlier versions of Curio
-# therefore need these steps, which run automatically at start-up (see
-# ``app.database.init_db``) and can also be run by hand::
-#
-#     python -m scripts.init_db
-#
-# Every step checks the current schema first, so running the upgrade again, or
-# on a brand-new database, changes nothing. Works on SQLite and PostgreSQL.
-#
-# Steps
-# -----
-# 1. ``collections.name_key``: adds the column, fills it in, and renames any
-#    collections whose names differ only by case or spacing ("Movies" and
-#    "movies " for the same user). The oldest one keeps its name; later ones
-#    become "movies (2)", "movies (3)" and so on, so no collection or item is
-#    lost. Then the unique index ``uq_collections_user_name_key`` is created.
-# 2. ``collection_items``: makes sure an item can appear only once in a
-#    collection. Databases made by Curio already enforce this with a composite
-#    primary key; for any database that does not, duplicate rows are removed
-#    (keeping one) and a unique index is added.
-# 3. Indexes that speed up common lookups.
+# Idempotent schema upgrades
 
 logger = logging.getLogger("curio.migrations")
 
@@ -180,13 +133,7 @@ MAX_NAME_LENGTH = 100
 
 
 def _is_current(conn: Connection) -> bool:
-    """One quick query: do all the indexes the upgrade creates exist already?
-
-    The unique name index is created only after ``name_key`` has been filled in
-    and duplicates renamed, so its presence means steps 1-3 have all run. This
-    keeps start-up fast against a distant database (inspecting every table
-    costs a dozen round trips).
-    """
+    """Check all migration indexes in one query."""
     expected = {NAME_KEY_INDEX, *(name for name, _, _ in LOOKUP_INDEXES)}
     if conn.dialect.name == "postgresql":
         found = conn.execute(
@@ -217,13 +164,13 @@ def upgrade_schema(engine: Engine) -> list[str]:
     return changes
 
 
-# --- Helpers --------------------------------------------------------------------
+# Helpers
 def _columns(conn: Connection, table: str) -> set[str]:
     return {column["name"] for column in inspect(conn).get_columns(table)}
 
 
 def _has_unique(conn: Connection, table: str, columns: set[str]) -> bool:
-    """True when a primary key, unique constraint or unique index covers exactly ``columns``."""
+    """Check whether the exact columns form a unique key."""
     inspector = inspect(conn)
     if set(inspector.get_pk_constraint(table).get("constrained_columns") or []) == columns:
         return True
@@ -241,7 +188,7 @@ def _dedupe_name(base: str, number: int) -> str:
     return base[: MAX_NAME_LENGTH - len(suffix)].rstrip() + suffix
 
 
-# --- Step 1: case- and space-insensitive collection names -------------------------
+# Step 1: case- and space-insensitive collection names
 def _collection_name_keys(conn: Connection) -> list[str]:
     changes: list[str] = []
     if "name_key" not in _columns(conn, "collections"):
@@ -293,7 +240,7 @@ def _collection_name_keys(conn: Connection) -> list[str]:
     return changes
 
 
-# --- Step 2: an item appears at most once per collection ---------------------------
+# Step 2: an item appears at most once per collection
 def _unique_memberships(conn: Connection) -> list[str]:
     if _has_unique(conn, "collection_items", {"collection_id", "item_id"}):
         return []  # the composite primary key already guarantees it
@@ -315,7 +262,7 @@ def _unique_memberships(conn: Connection) -> list[str]:
     return changes
 
 
-# --- Step 3: lookup indexes -----------------------------------------------------------
+# Step 3: lookup indexes
 def _lookup_indexes(conn: Connection, tables: set[str]) -> list[str]:
     changes: list[str] = []
     for name, table, columns in LOOKUP_INDEXES:

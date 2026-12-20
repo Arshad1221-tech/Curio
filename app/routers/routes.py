@@ -63,7 +63,7 @@ from app.services.recommendation import Recommendation
 from app.services.services import ItemFilters
 
 
-# --- Dependencies -----------------------------------------------------------------------
+# Dependencies
 
 SESSION_USER_KEY = "user_id"
 SESSION_AUTH_KEY = "auth"
@@ -120,7 +120,7 @@ def logout_user(request: Request) -> None:
     request.state.user = None
 
 
-# --- Pages ------------------------------------------------------------------------------
+# Pages
 
 pages_router = APIRouter(include_in_schema=False)
 
@@ -131,7 +131,7 @@ def landing(request: Request, _user: User | None = Depends(get_current_user_opti
     return render(request, "landing.html", {"active": "home"})
 
 
-# --- Auth -------------------------------------------------------------------------------
+# Auth
 
 
 @pages_router.get("/register")
@@ -223,7 +223,7 @@ def logout(request: Request) -> Response:
     return redirect("/")
 
 
-# --- Profile ----------------------------------------------------------------------------
+# Profile
 
 profile_api_router = APIRouter(prefix="/api", tags=["profile"])
 
@@ -312,7 +312,7 @@ def read_current_user(user: User = Depends(get_current_user)) -> User:
     return user
 
 
-# --- Dashboard --------------------------------------------------------------------------
+# Dashboard
 
 dashboard_api_router = APIRouter(prefix="/api/stats", tags=["dashboard"])
 
@@ -345,7 +345,7 @@ def api_stats(db: Session = Depends(get_db), user: User = Depends(get_current_us
     return DashboardStatsOut.from_stats(services.get_dashboard_stats(db, user))
 
 
-# --- Items ------------------------------------------------------------------------------
+# Items
 
 items_api_router = APIRouter(prefix="/api/items", tags=["items"])
 
@@ -362,7 +362,7 @@ class ItemFormData:
 
 
 def read_item_form(form: FormData = Depends(form_data)) -> ItemFormData:
-    """Collect the raw item form fields (kept as strings so the form can be re-displayed)."""
+    """Preserve submitted values for validation errors."""
     values: dict[str, Any] = {name: form_text(form, name) for name in ITEM_TEXT_FIELDS}
     values["is_favourite"] = form_text(form, "is_favourite").strip().lower() in {"1", "true", "on", "yes"}
     return ItemFormData(values=values, collection_ids=parse_id_list(form.getlist("collection_ids")))
@@ -415,7 +415,7 @@ def _render_form(
     return render(request, "items/form.html", context, status_code)
 
 
-# --- Library ---------------------------------------------------------------------
+# Library
 @pages_router.get("/items")
 def library(
     request: Request,
@@ -449,7 +449,7 @@ def library(
     return render(request, "items/list.html", context)
 
 
-# --- Create ----------------------------------------------------------------------
+# Create
 @pages_router.get("/items/new")
 def new_item_page(
     request: Request,
@@ -487,7 +487,7 @@ def create_item(
     return redirect(f"/items/{item.id}")
 
 
-# --- Read / update / delete ------------------------------------------------------
+# Read / update / delete
 @pages_router.get("/items/{item_id}")
 def item_detail(
     request: Request, item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
@@ -561,7 +561,7 @@ def update_item_collections(
     return redirect(f"/items/{item.id}")
 
 
-# --- JSON API --------------------------------------------------------------------
+# JSON API
 @items_api_router.get("", response_model=list[ItemOut])
 def api_list_items(
     q: str = "",
@@ -602,12 +602,12 @@ def api_toggle_favourite(
 def api_fill_cover(
     item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> CoverOut:
-    """Find and save cover art for an item that has none (called by the page as covers load)."""
+    """Find and save missing artwork."""
     item = services.ensure_item_cover(db, user, item_id)
     return CoverOut(image_url=item.image_url)
 
 
-# --- Collections ------------------------------------------------------------------------
+# Collections
 
 collections_api_router = APIRouter(prefix="/api/collections", tags=["collections"])
 
@@ -693,7 +693,7 @@ def collection_detail(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
-    # The header shows the item count and a cover mosaic; both come with the collection in one query.
+    # Fetch the count and cover mosaic together.
     collection = services.get_collection_summary(db, user, collection_id)
     return _render_detail(request, db, user, collection, media_type=media_type, sort=sort, page=page)
 
@@ -759,17 +759,14 @@ def remove_item_from_collection(
     return redirect(f"/collections/{collection_id}")
 
 
-# --- JSON API --------------------------------------------------------------------
+# JSON API
 @collections_api_router.get("", response_model=list[CollectionOut])
 def api_list_collections(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> list[Collection]:
     """List the signed-in user's collections."""
     return services.list_collections(db, user)
 
 
-# --- Metadata ---------------------------------------------------------------------------
-# JSON endpoints that proxy TMDB, Google Books and iTunes lookups.
-#
-# Requests go through the server so API keys never reach the browser.
+# Metadata endpoints
 
 metadata_router = APIRouter(prefix="/api/metadata", tags=["metadata"])
 
@@ -821,7 +818,7 @@ def metadata_details(
     return clients.details(media_type, source, external_id)
 
 
-# --- Recommendations --------------------------------------------------------------------
+# Recommendations
 
 recommendations_api_router = APIRouter(prefix="/api/recommendations", tags=["recommendations"])
 
@@ -834,7 +831,7 @@ SAVE_FIELDS = (
 def _results_context(
     db: Session, user: User, media_type: str, online: bool, *, background: bool = False
 ) -> dict[str, object]:
-    """What the results part of the Recommendations page needs (full page and background update)."""
+    """Prepare full-page or background recommendation results."""
     selected_type = media_type if media_type in MEDIA_TYPE_KEYS else ""
     result = recommendation.get_recommendations(
         db, user, media_type=selected_type or None, include_online=online and not background
@@ -860,7 +857,7 @@ def recommendations_page(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
-    """Show local picks immediately. With wait=1, render online results without JavaScript."""
+    """Show local picks immediately or wait for online results with wait=1."""
     context = _results_context(db, user, media_type, online, background=not wait)
     context.update(active="recommendations", tmdb_enabled=clients.lookup_availability()["movie"])
     return render(request, "recommendations/index.html", context)
@@ -883,7 +880,7 @@ DISCOVER_TYPES = ("book", "movie", "tv", "song", "album")
 
 
 def _unique(recommendations: list[Recommendation]) -> list[Recommendation]:
-    """Drop repeated titles (the same title can be both a personal and a popular pick)."""
+    """Deduplicate personal and starter picks."""
     seen: set[tuple[str, str]] = set()
     unique: list[Recommendation] = []
     for rec in recommendations:
@@ -981,7 +978,7 @@ def api_recommendations(
     )
 
 
-# --- Sharing ----------------------------------------------------------------------------
+# Sharing
 
 
 NO_INDEX = {"X-Robots-Tag": "noindex, nofollow"}
@@ -1046,7 +1043,7 @@ def shared_collection_pdf(token: str, db: Session = Depends(get_db)) -> Response
     )
 
 
-# --- Export -----------------------------------------------------------------------------
+# Export
 
 export_router = APIRouter(tags=["export"])
 

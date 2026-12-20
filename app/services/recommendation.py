@@ -33,26 +33,7 @@ from app.schemas.schemas import MetadataResult
 from app.services import services
 
 
-# --- Recommendation engine --------------------------------------------------------------
-# Content-based recommendation engine (pure Python, no paid AI services).
-#
-# How it works
-# ------------
-# 1. **Feature extraction** - every item becomes a sparse vector of weighted
-#    features: ``genre:*``, ``tag:*``, ``creator:*``, ``keyword:*`` and
-#    ``type:*``. Genres are normalised so "Sci-Fi" and "Science Fiction" match.
-# 2. **User profile** - the vectors of the items in the user's library are summed,
-#    each multiplied by a *preference weight* derived from the user's rating and
-#    favourite flag. Low ratings (1-2 stars) give negative weights, so disliked
-#    traits push candidates down.
-# 3. **IDF weighting** - features that appear on almost every item (e.g. "Drama")
-#    carry less information than rare ones, so each feature is scaled by its
-#    inverse document frequency across the library and the candidate pool.
-# 4. **Scoring** - each candidate the user doesn't already own is scored with
-#    cosine similarity between the profile and the candidate vector. Candidates
-#    that only match on media type are ignored.
-# 5. **Explanations** - the features that contributed most to the score are
-#    turned into human-readable reasons ("You enjoy Science Fiction").
+# Content-based ranking
 
 FEATURE_WEIGHTS: dict[str, float] = {
     "genre": 1.0,
@@ -114,7 +95,7 @@ def _creator_names(creator: str | None) -> list[str]:
 
 
 def feature_vector(item: ContentItem) -> dict[str, float]:
-    """Sparse weighted feature vector for one item (computed once per item, then reused)."""
+    """Compute and cache weighted features per item."""
     if item.vector_cache is None:
         item.vector_cache = _compute_vector(item)
     return item.vector_cache
@@ -139,10 +120,7 @@ def _compute_vector(item: ContentItem) -> dict[str, float]:
 
 
 def preference_weight(rating: int | None, is_favourite: bool) -> float:
-    """How strongly an item should shape the profile.
-
-    Unrated: 1.0 | 1★: -1.2 | 2★: -0.4 | 3★: 0.4 | 4★: 1.2 | 5★: 2.0, plus 1.5 for favourites.
-    """
+    """Convert ratings and favourites into preference weights."""
     weight = 1.0 if rating is None else (rating - 2.5) * 0.8
     if is_favourite:
         weight += FAVOURITE_BONUS
@@ -176,11 +154,7 @@ def cosine_similarity(
     idf: dict[str, float],
     profile_norm: float | None = None,
 ) -> tuple[float, dict[str, float]]:
-    """Cosine similarity with IDF weighting; also returns per-feature contributions.
-
-    ``profile_norm`` is the same for every candidate, so ``recommend`` computes it
-    once instead of once per candidate (the profile can hold thousands of features).
-    """
+    """Return IDF-weighted cosine similarity and each feature's contribution."""
     contributions: dict[str, float] = {}
     dot = 0.0
     for feature, candidate_value in vector.items():
@@ -252,11 +226,7 @@ def recommend(
     media_type: str | None = None,
     profile: dict[str, float] | None = None,
 ) -> list[Recommendation]:
-    """Rank ``candidates`` for a user whose saved items are ``library``.
-
-    ``limit=None`` returns every match (used to cache the full ranking). Pass a
-    ``profile`` already built from ``library`` to avoid building it twice.
-    """
+    """Rank unseen matches, optionally reusing a cached profile."""
     if profile is None:
         profile = build_profile(library)
     if not has_positive_preferences(profile):
@@ -311,11 +281,7 @@ def starter_picks(candidates: Iterable[ContentItem], *, limit: int = 12, media_t
 def top_preferences(
     profile: dict[str, float], library: Iterable[ContentItem] = (), limit: int = 8
 ) -> list[tuple[str, str]]:
-    """Strongest positive genre/creator/tag features as ``(kind, display_name)`` pairs.
-
-    Creator names are shown exactly as the user saved them ("Bong Joon-ho"),
-    not re-capitalised from the normalised feature key.
-    """
+    """Return the strongest positive genres, creators and tags."""
     creator_names: dict[str, str] = {}
     for item in library:
         for name in split_creators(item.creator):
@@ -342,27 +308,7 @@ def top_preferences(
     return result
 
 
-# --- Recommendation service -------------------------------------------------------------
-# Builds the candidate pool and runs the recommendation engine for a user.
-#
-# Candidate sources
-# -----------------
-# * **Curio catalogue** - a bundled list of well-known titles (``app/data/catalogue.json``)
-#   so recommendations work offline and without API keys.
-# * **Community** - items in collections that *other* users have chosen to share publicly.
-# * **Online (default)** - genre-based discovery results from TMDB, Google Books and
-#   iTunes, based on the user's strongest genres per media type. The provider
-#   requests run in parallel, and pages load them in the background.
-#
-# Caching
-# -------
-# Loading the library and the community pool costs database round trips (each one
-# a full network round trip to a hosted database), and scoring every candidate
-# costs CPU. The complete ranking is therefore cached per user and media-type
-# filter. A cached ranking is reused only while the user's library and the shared
-# community pool are unchanged (``services``: any committed change to the
-# user's items, tags or collections makes it stale) and for at most
-# ``CACHE_SECONDS``.
+# Candidate retrieval and caching
 
 logger = logging.getLogger("curio.recommendations")
 
@@ -447,7 +393,7 @@ def metadata_to_content(result: MetadataResult, search_genre: str) -> ContentIte
     )
 
 
-# --- Loading (only the owner's library includes private preferences) --------------------
+# Loading (only the owner's library includes private preferences)
 _PUBLIC_COLUMNS = (
     Item.id, Item.user_id, Item.media_type, Item.title, Item.creator, Item.release_year, Item.genres,
     Item.keywords, Item.image_url, Item.external_source, Item.external_id, Item.external_url,
@@ -511,7 +457,7 @@ def _query_community(db: Session) -> list[tuple[int, ContentItem]]:
     return _load_content(db, stmt.order_by(Item.id.desc()), "community")
 
 
-# --- Caches ------------------------------------------------------------------------------
+# Caches
 @dataclass
 class _Library:
     items: list[ContentItem]
@@ -578,12 +524,7 @@ def community_content(db: Session, user: User, limit: int = COMMUNITY_PER_USER) 
 
 
 def _online_queries(library: list[ContentItem]) -> list[tuple[str, str]]:
-    """Pick (media_type, genre) pairs from the user's strongest preferences.
-
-    Each liked item adds its preference weight to its media type and to each of
-    its genres *within that type*, so "favourite sci-fi films" drives a sci-fi
-    film search rather than a sci-fi song search.
-    """
+    """Select favourite genres separately for each media type."""
     type_weight: dict[str, float] = defaultdict(float)
     genre_weight: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
     for item in library:
@@ -627,7 +568,7 @@ def online_content(library: list[ContentItem], media_type: str | None = None) ->
 
 
 def _ranking(db: Session, user: User, media_type: str | None, online: bool) -> _Ranking:
-    """Every candidate scored against the user's library, best first (cached, see module docstring)."""
+    """Cache ranked matches by user, media type and search mode."""
     key = f"ranking:{user.id}:{media_type or ''}:{int(online)}"
     versions = (services.library_version(user.id), services.community_version())
     cached = _rankings.get(key)
@@ -705,19 +646,14 @@ def get_recommendations(
 
 
 def popular_picks(db: Session, user: User, *, limit: int = 12, media_type: str | None = None) -> list[Recommendation]:
-    """Well-loved catalogue titles the user has not saved yet (the Discover page's starter row)."""
+    """Return unseen starter titles for Discover."""
     owned = _library(db, user).owned
     fresh = [c for c in load_catalogue() if not (c.identity_keys & owned)]
     return starter_picks(fresh, limit=limit, media_type=media_type)
 
 
 def with_known_covers(recommendations: list[Recommendation]) -> list[Recommendation]:
-    """Fill in cover art found earlier (memory only, never a network call).
-
-    Covers are otherwise looked up by the browser after the page loads; once a
-    title's cover is known, later pages include it straight away. Returns copies:
-    cached recommendations are shared and must not be modified.
-    """
+    """Attach cached covers without modifying shared results."""
     filled: list[Recommendation] = []
     for rec in recommendations:
         item = rec.item

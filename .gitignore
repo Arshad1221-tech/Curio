@@ -1,4 +1,4 @@
-# --- Python -------------------------------------------------------------
+# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -8,29 +8,28 @@ __pycache__/
 .coverage
 htmlcov/
 
-# --- Virtual environments -----------------------------------------------
+# Virtual environments
 .venv/
 venv/
 env/
 
-# --- Environment variables and secrets (never commit real credentials) --
+# Local secrets
 .env
 .env.*
 !.env.example
 
-# --- Local database and generated files ---------------------------------
-# Only the root-level data/ folder (SQLite database); app/data/ is source.
+# Keep app/data tracked and ignore runtime data.
 /data/
 *.db
 *.sqlite3
 exports/
 
-# --- Packaging / submission archives -------------------------------------
+# Packaging / submission archives
 *.zip
 dist/
 build/
 
-# --- Editors and operating systems --------------------------------------
+# Editors and operating systems
 .idea/
 .vscode/
 .DS_Store

@@ -27,14 +27,14 @@ class Base(DeclarativeBase):
     """Registry for all Curio tables."""
 
 
-# --- Base -------------------------------------------------------------------------------
+# Base
 
 def utcnow() -> datetime:
     """Naive UTC timestamp (SQLite has no native time-zone support)."""
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-# --- Associations -----------------------------------------------------------------------
+# Associations
 
 # An item can carry many tags; a tag can label many items.
 item_tags = Table(
@@ -46,21 +46,19 @@ item_tags = Table(
     Index("ix_item_tags_tag_id", "tag_id"),
 )
 
-# An item can belong to many collections; a collection holds many items.
-# The composite primary key means an item can appear only once in a collection
-# (the same item can still be in any number of different collections).
+# Each item can appear once per collection.
 collection_items = Table(
     "collection_items",
     Base.metadata,
     Column("collection_id", Integer, ForeignKey("collections.id", ondelete="CASCADE"), primary_key=True),
     Column("item_id", Integer, ForeignKey("items.id", ondelete="CASCADE"), primary_key=True),
     Column("added_at", DateTime, default=utcnow, nullable=False),
-    # The primary key serves lookups by collection; this one serves "which collections hold this item".
+    # Reverse lookup by item.
     Index("ix_collection_items_item_id", "item_id"),
 )
 
 
-# --- User -------------------------------------------------------------------------------
+# User
 
 class User(Base):
     __tablename__ = "users"
@@ -99,7 +97,7 @@ class User(Base):
         return f"<User id={self.id} username={self.username!r}>"
 
 
-# --- Tag --------------------------------------------------------------------------------
+# Tag
 
 class Tag(Base):
     __tablename__ = "tags"
@@ -116,7 +114,7 @@ class Tag(Base):
         return f"<Tag id={self.id} name={self.name!r}>"
 
 
-# --- Item -------------------------------------------------------------------------------
+# Item
 
 def _split_csv(value: str | None) -> list[str]:
     return [part.strip() for part in (value or "").split(",") if part.strip()]
@@ -138,8 +136,7 @@ class Item(Base):
     creator: Mapped[str | None] = mapped_column(String(255))
     release_year: Mapped[int | None] = mapped_column(Integer)
     description: Mapped[str | None] = mapped_column(Text)
-    # Comma-separated lists (normalised by the service layer). Genres and keywords
-    # come from metadata APIs or manual input and feed the recommendation engine.
+    # Store normalised lists as CSV.
     genres: Mapped[str] = mapped_column(String(500), default="", nullable=False)
     keywords: Mapped[str] = mapped_column(String(1000), default="", nullable=False)
     image_url: Mapped[str | None] = mapped_column(String(1000))
@@ -164,7 +161,7 @@ class Item(Base):
         secondary=collection_items, back_populates="items", order_by="Collection.name"
     )
 
-    # --- Convenience properties used by templates and services -----------------
+    # Convenience properties used by templates and services
     @property
     def genre_list(self) -> list[str]:
         return _split_csv(self.genres)
@@ -197,9 +194,9 @@ class Item(Base):
         return f"<Item id={self.id} type={self.media_type} title={self.title!r}>"
 
 
-# --- Collection -------------------------------------------------------------------------
+# Collection
 
-# Case folding can lengthen text ("ß" -> "ss"), so the key column is wider than the 100-character name.
+# Case folding can expand names, e.g. ß to ss.
 NAME_KEY_LENGTH = 300
 
 
@@ -209,13 +206,7 @@ def clean_collection_name(name: str) -> str:
 
 
 def collection_name_key(name: str) -> str:
-    """Comparison key for duplicate detection.
-
-    "Movies", "movies", "MOVIES" and "  Movies  " all share the key "movies".
-    NFKC folds look-alike Unicode forms and ``casefold`` handles non-English
-    letters (e.g. "STRASSE" and "straße"), which SQL ``lower()`` does not do the
-    same way on every database, so the key is computed here and stored.
-    """
+    """Normalise spacing, Unicode and case for duplicate detection."""
     return clean_collection_name(unicodedata.normalize("NFKC", name)).casefold()[:NAME_KEY_LENGTH]
 
 
@@ -223,9 +214,7 @@ class Collection(Base):
     __tablename__ = "collections"
     __table_args__ = (
         UniqueConstraint("user_id", "name", name="uq_collections_user_name"),
-        # The real duplicate guard: one name per user, ignoring case and spacing. A unique
-        # index (not a table constraint) so new and upgraded databases get the same object;
-        # app/database.py adds it to databases created by earlier versions.
+        # Upgrades create the same per-user name index.
         Index("uq_collections_user_name_key", "user_id", "name_key", unique=True),
     )
 
@@ -248,8 +237,7 @@ class Collection(Base):
         secondary=collection_items, back_populates="collections", order_by="Item.title"
     )
 
-    # Filled in by list queries (services.collection_overview) so that pages
-    # showing counts and mosaics don't have to load every item of every collection.
+    # List queries preload counts and covers.
     _item_count_value = None
     _cover_images_value = None
     has_item = False  # set by collection_overview(member_of=...)
