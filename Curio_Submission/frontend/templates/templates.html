@@ -1,0 +1,2661 @@
+<!-- TEMPLATE: auth/login.html -->
+{% extends "layouts/auth.html" %}
+{% import "partials/_macros.html" as ui with context %}
+
+{% block title %}Log in · {{ app_name }}{% endblock %}
+
+{% block content %}
+<h1>Welcome back</h1>
+<p class="lead-text">Log in to your library, collections and recommendations.</p>
+
+{{ ui.form_errors(errors) }}
+
+<form method="post" action="/login" novalidate class="d-grid gap-4">
+  {{ ui.csrf_field() }}
+  <input type="hidden" name="next" value="{{ next_url }}">
+  <div>
+    <label class="form-label" for="identifier">Username or email</label>
+    <input class="form-control{{ ' is-invalid' if errors }}" id="identifier" name="identifier" type="text"
+           value="{{ values.identifier or '' }}" autocomplete="username" required autofocus>
+  </div>
+  <div>
+    <label class="form-label" for="password">Password</label>
+    <div class="password-field">
+      <input class="form-control{{ ' is-invalid' if errors }}" id="password" name="password" type="password"
+             autocomplete="current-password" required>
+      {{ ui.password_toggle('password') }}
+    </div>
+  </div>
+  <button class="btn btn-primary btn-lg w-100" type="submit">Log in</button>
+</form>
+
+<p class="auth-switch">New to {{ app_name }}? <a href="/register">Create an account</a></p>
+{% endblock %}
+
+<!-- TEMPLATE: auth/register.html -->
+{% extends "layouts/auth.html" %}
+{% import "partials/_macros.html" as ui with context %}
+
+{% block title %}Create your account · {{ app_name }}{% endblock %}
+
+{% block content %}
+<h1>Create your account</h1>
+<p class="lead-text">It only takes a minute to start your collection.</p>
+
+{{ ui.form_errors(errors) }}
+
+<form method="post" action="/register" novalidate class="d-grid gap-4">
+  {{ ui.csrf_field() }}
+  <div>
+    <label class="form-label" for="username">Username</label>
+    <input class="form-control{{ ui.invalid(errors, 'username') }}" id="username" name="username" type="text"
+           value="{{ values.username or '' }}" autocomplete="username" required minlength="3" maxlength="30"
+           pattern="[A-Za-z0-9_.\-]{3,30}" aria-describedby="usernameHelp" autofocus>
+    <div id="usernameHelp" class="form-text">3–30 characters: letters, numbers, dots, dashes or underscores.</div>
+    {{ ui.field_error(errors, 'username') }}
+  </div>
+  <div>
+    <label class="form-label" for="email">Email</label>
+    <input class="form-control{{ ui.invalid(errors, 'email') }}" id="email" name="email" type="email"
+           value="{{ values.email or '' }}" autocomplete="email" required maxlength="255">
+    {{ ui.field_error(errors, 'email') }}
+  </div>
+  <div>
+    <label class="form-label" for="display_name">Display name <span class="optional">(optional)</span></label>
+    <input class="form-control{{ ui.invalid(errors, 'display_name') }}" id="display_name" name="display_name" type="text"
+           value="{{ values.display_name or '' }}" autocomplete="name" maxlength="80">
+    {{ ui.field_error(errors, 'display_name') }}
+  </div>
+  <div class="row g-3">
+    <div class="col-sm-6">
+      <label class="form-label" for="password">Password</label>
+      <div class="password-field">
+        <input class="form-control{{ ui.invalid(errors, 'password') }}" id="password" name="password" type="password"
+               autocomplete="new-password" required minlength="8" maxlength="128" aria-describedby="passwordHelp">
+        {{ ui.password_toggle('password') }}
+      </div>
+      {{ ui.field_error(errors, 'password') }}
+    </div>
+    <div class="col-sm-6">
+      <label class="form-label" for="confirm_password">Confirm password</label>
+      <div class="password-field">
+        <input class="form-control{{ ui.invalid(errors, 'confirm_password') }}" id="confirm_password" name="confirm_password"
+               type="password" autocomplete="new-password" required minlength="8" maxlength="128">
+        {{ ui.password_toggle('confirm_password') }}
+      </div>
+      {{ ui.field_error(errors, 'confirm_password') }}
+    </div>
+    <div class="col-12"><div id="passwordHelp" class="form-text mt-0">At least 8 characters, including a letter and a number.</div></div>
+  </div>
+  <button class="btn btn-primary btn-lg w-100" type="submit">Create account</button>
+</form>
+
+<p class="auth-switch">Already have an account? <a href="/login">Log in</a></p>
+{% endblock %}
+
+<!-- TEMPLATE: base.html -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="{{ app_name }} — {{ tagline }}">
+  <meta name="theme-color" content="#fbf8f2">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}{{ app_name }} — {{ tagline }}{% endblock %}</title>
+  <script>
+    /* Runs before first paint: enables JS-only styles, entrance motion and the sidebar state. */
+    (function () {
+      var root = document.documentElement;
+      root.classList.add("js");
+      try { if (localStorage.getItem("curio:sidebar") === "collapsed") { root.classList.add("sidebar-collapsed"); } } catch (e) {}
+      // Content waiting to animate in is hidden by CSS only while "motion" is set. If motion.js
+      // never starts (blocked or broken), the class is removed so nothing stays hidden.
+      if (!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) && "IntersectionObserver" in window) {
+        root.classList.add("motion");
+        window.addEventListener("load", function () { if (!window.CurioMotion) { root.classList.remove("motion"); } });
+      }
+    })();
+  </script>
+  <link rel="icon" href="/static/img/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
+  {# Open the connections to the CDNs early; their CSS blocks the first paint. #}
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Inter:wght@400..700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{{ static_url('css/curio.css') }}" rel="stylesheet">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <div class="nav-progress" aria-hidden="true"></div>
+  <a class="visually-hidden-focusable skip-link" href="#main">Skip to main content</a>
+
+  {% block body %}{% endblock %}
+
+  {# One-time messages from the server; curio.js turns them into toasts that dismiss themselves. #}
+  <div class="toast-stack" id="toast-stack" aria-live="polite">
+    {% for flash in flashes %}
+    <div class="toast-card" data-flash data-variant="{{ flash.category }}">
+      <i class="bi {{ {'success': 'bi-check-circle-fill', 'danger': 'bi-exclamation-octagon-fill', 'warning': 'bi-exclamation-triangle-fill'}.get(flash.category, 'bi-info-circle-fill') }} toast-icon" aria-hidden="true"></i>
+      <div class="toast-message">{{ flash.message }}</div>
+      <button type="button" class="toast-close" aria-label="Dismiss" data-toast-close><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    </div>
+    {% endfor %}
+  </div>
+
+  {# Styled confirmation used by forms with data-confirm (falls back to window.confirm). #}
+  <div class="modal fade" id="confirm-modal" tabindex="-1" aria-labelledby="confirm-title" aria-describedby="confirm-message" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title" id="confirm-title">Are you sure?</h2>
+        </div>
+        <div class="modal-body"><p class="mb-0 text-muted" id="confirm-message"></p></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" id="confirm-cancel">Cancel</button>
+          <button type="button" class="btn btn-danger" id="confirm-ok">Confirm</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{{ static_url('js/curio.js') }}"></script>
+
+
+</body>
+</html>
+
+<!-- TEMPLATE: collections/detail.html -->
+{% extends "layouts/app.html" %}
+{% import "partials/_macros.html" as ui with context %}
+
+{% block title %}{{ collection.name }} · {{ app_name }}{% endblock %}
+{% block topbar %}{{ ui.breadcrumbs([("Collections", "/collections"), (collection.name, None)]) }}{% endblock %}
+
+{% block content %}
+<section class="collection-hero hero-band" aria-labelledby="collection-title">
+  <div class="collection-hero-art" data-tilt>{{ ui.mosaic(collection, square=True) }}</div>
+  <div class="min-w-0">
+    <p class="eyebrow"><i class="bi bi-folder2-open" aria-hidden="true"></i>Collection</p>
+    <h1 class="page-title" id="collection-title">{{ collection.name }}</h1>
+    {% if collection.description %}<p class="page-lead">{{ collection.description }}</p>{% endif %}
+    <div class="collection-hero-meta">
+      <span><strong data-count-up="{{ collection.item_count }}">{{ collection.item_count }}</strong> item{{ 's' if collection.item_count != 1 }}</span>
+      <span>Created {{ collection.created_at|datefmt }}</span>
+      {% if collection.is_shared %}
+      <span class="pill pill-public"><i class="bi bi-globe2" aria-hidden="true"></i>Public link</span>
+      {% else %}
+      <span class="pill pill-private"><i class="bi bi-lock" aria-hidden="true"></i>Private</span>
+      {% endif %}
+    </div>
+    <div class="page-actions mt-4">
+      <button class="btn btn-accent" type="button" data-bs-toggle="modal" data-bs-target="#addItemsModal"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add items</button>
+      <a class="btn btn-glass" href="/collections/{{ collection.id }}/export.pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Export PDF</a>
+      <div class="dropdown">
+        <button class="btn btn-glass btn-icon" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="More collection actions">
+          <i class="bi bi-three-dots" aria-hidden="true"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#editCollectionModal"><i class="bi bi-pencil" aria-hidden="true"></i>Edit details</button></li>
+          <li><a class="dropdown-item" href="/items/new?collection={{ collection.id }}"><i class="bi bi-plus-square" aria-hidden="true"></i>Create a new item here</a></li>
+          <li><hr class="dropdown-divider"></li>
+          <li>
+            <form method="post" action="/collections/{{ collection.id }}/delete"
+                  data-confirm="Delete the collection “{{ collection.name }}”? Its items stay in your library." data-confirm-title="Delete this collection?" data-confirm-label="Delete collection">
+              {{ ui.csrf_field() }}
+              <button class="dropdown-item text-danger" type="submit"><i class="bi bi-trash" aria-hidden="true"></i>Delete collection</button>
+            </form>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="share-panel{{ ' is-on' if collection.is_shared }}" id="share" aria-labelledby="share-heading" data-animate>
+  {% if collection.is_shared %}
+  <div class="min-w-0">
+    <h2 id="share-heading"><i class="bi bi-globe2" aria-hidden="true"></i>Public link is on{% if collection.shared_at %} <span class="fw-normal text-muted small">· since {{ collection.shared_at|datefmt }}</span>{% endif %}</h2>
+    <p>Anyone with this link can see the titles, covers and ratings — never your notes or tags.</p>
+  </div>
+  <div class="share-link">
+    <label class="visually-hidden" for="share-url">Public share link</label>
+    <input id="share-url" class="form-control" type="text" readonly value="{{ share_url }}">
+    <button class="btn btn-primary" type="button" data-copy="#share-url"><i class="bi bi-clipboard" aria-hidden="true"></i>Copy</button>
+    <a class="btn btn-secondary" href="{{ share_url }}" target="_blank" rel="noopener">Open<span class="visually-hidden"> (opens in a new tab)</span></a>
+  </div>
+  <form method="post" action="/collections/{{ collection.id }}/unshare"
+        data-confirm="Turn off the public link? Anyone with the current link will lose access." data-confirm-title="Stop sharing?" data-confirm-label="Stop sharing">
+    {{ ui.csrf_field() }}
+    <button class="btn btn-ghost btn-sm" type="submit"><i class="bi bi-x-circle" aria-hidden="true"></i>Stop sharing</button>
+  </form>
+  {% else %}
+  <div>
+    <h2 id="share-heading"><i class="bi bi-share" aria-hidden="true"></i>Share this collection</h2>
+    <p>Create an unguessable public link that anyone can open without an account. You can turn it off at any time.</p>
+  </div>
+  <form method="post" action="/collections/{{ collection.id }}/share">
+    {{ ui.csrf_field() }}
+    <button class="btn btn-primary" type="submit"><i class="bi bi-link-45deg" aria-hidden="true"></i>Create share link</button>
+  </form>
+  {% endif %}
+</section>
+
+{% if collection.item_count %}
+<div class="section-head">
+  <h2 class="section-title">Items</h2>
+  <form class="d-flex flex-wrap gap-2" method="get" data-autosubmit aria-label="Filter and sort this collection">
+    <label class="visually-hidden" for="type">Type</label>
+    <select class="form-select form-select-sm w-auto" id="type" name="type">
+      <option value="">All types</option>
+      {% for key, meta in MEDIA_TYPES.items() %}<option value="{{ key }}" {{ 'selected' if filters.media_type == key }}>{{ meta.plural }}</option>{% endfor %}
+    </select>
+    <label class="visually-hidden" for="sort">Sort</label>
+    <select class="form-select form-select-sm w-auto" id="sort" name="sort">
+      {% for key, label in SORT_OPTIONS.items() %}<option value="{{ key }}" {{ 'selected' if filters.sort == key }}>{{ label }}</option>{% endfor %}
+    </select>
+    <noscript><button class="btn btn-secondary btn-sm" type="submit">Apply</button></noscript>
+  </form>
+</div>
+
+  {% if result.items %}
+  <div class="item-grid" data-stagger>
+    {% set remove_from = collection %}
+    {% for item in result.items %}{% include "partials/_item_card.html" %}{% endfor %}
+  </div>
+  {{ ui.pagination(result.page, result.pages, query) }}
+  {% else %}
+  {{ ui.empty_state("bi-funnel", "Nothing of this type here", "Try another type filter.", "/collections/" ~ collection.id, "Show everything") }}
+  {% endif %}
+{% else %}
+  {{ ui.empty_state("bi-folder2-open", "This collection is empty",
+     "Add items from your library, or create a new item that goes straight into this collection.",
+     "/items/new?collection=" ~ collection.id, "Create a new item", art=True) }}
+  <div class="text-center" style="margin-top: calc(-1 * var(--sp-6));">
+    <button class="btn btn-secondary" type="button" data-bs-toggle="modal" data-bs-target="#addItemsModal"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add from your library</button>
+  </div>
+{% endif %}
+
+{# Add items #}
+<div class="modal fade" id="addItemsModal" tabindex="-1" aria-labelledby="addItemsTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <form class="modal-content" method="post" action="/collections/{{ collection.id }}/items">
+      {{ ui.csrf_field() }}
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="addItemsTitle">Add to “{{ collection.name }}”</h2>
+          <p class="modal-subtitle">Pick items from your library.</p>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        {% if available_items %}
+        <div class="input-icon mb-3">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input class="form-control" type="search" placeholder="Filter your library…" aria-label="Filter items" data-filter-list="#available-items">
+        </div>
+        <div id="available-items" class="pick-list">
+          {% for candidate in available_items %}
+          <label class="pick-row" data-filter-text="{{ (candidate.title ~ ' ' ~ (candidate.creator or ''))|lower }}">
+            <input class="form-check-input flex-shrink-0 m-0" type="checkbox" name="item_ids" value="{{ candidate.id }}">
+            <span class="thumb">{{ ui.cover(candidate, mini=True) }}</span>
+            <span class="min-w-0">
+              <span class="d-block fw-semibold text-truncate">{{ candidate.title }}</span>
+              <span class="d-block small text-muted text-truncate">{{ candidate.media_label }}{% if candidate.creator %} · {{ candidate.creator }}{% endif %}</span>
+            </span>
+          </label>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">Every item in your library is already in this collection. <a href="/items/new?collection={{ collection.id }}">Add a new item</a>.</p>
+        {% endif %}
+      </div>
+      <div class="modal-footer">
+        <a class="btn btn-ghost me-auto" href="/items/new?collection={{ collection.id }}">Create new item</a>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        {% if available_items %}<button type="submit" class="btn btn-primary">Add selected</button>{% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+{# Edit collection #}
+<div class="modal fade" id="editCollectionModal" tabindex="-1" aria-labelledby="editCollectionTitle" aria-hidden="true"
+     {% if open_edit %}data-open-on-load{% endif %}>
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" action="/collections/{{ collection.id }}/edit" novalidate>
+      {{ ui.csrf_field() }}
+      <div class="modal-header">
+        <h2 class="modal-title" id="editCollectionTitle">Edit collection</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body d-grid gap-3">
+        {{ ui.form_errors(errors) }}
+        <div>
+          <label class="form-label" for="edit-name">Name</label>
+          <input class="form-control{{ ui.invalid(errors, 'name') }}" id="edit-name" name="name" type="text" maxlength="100" required value="{{ values.name }}"
+                 aria-describedby="edit-name-duplicate" data-unique-name="#edit-name-duplicate"
+                 data-taken-names-url="/api/collections" data-current-name="{{ collection.name }}">
+          {{ ui.field_error(errors, 'name') }}
+          <div class="invalid-feedback" id="edit-name-duplicate" aria-live="polite"></div>
+        </div>
+        <div>
+          <label class="form-label" for="edit-description">Description</label>
+          <textarea class="form-control{{ ui.invalid(errors, 'description') }}" id="edit-description" name="description" rows="3" maxlength="1000">{{ values.description }}</textarea>
+          {{ ui.field_error(errors, 'description') }}
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+<!-- TEMPLATE: collections/list.html -->
+{% extends "layouts/app.html" %}
+{% import "partials/_macros.html" as ui with context %}
+
+{% block title %}Collections · {{ app_name }}{% endblock %}
+{% block topbar %}{{ ui.breadcrumbs([("Collections", None)]) }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Curated by you</p>
+    <h1 class="page-title">Your <em>collections</em></h1>
+    <p class="page-lead">Reading lists, watchlists and playlists of your favourites — browse them, share them or export them as a PDF.</p>
+  </div>
+  <div class="page-actions">
+    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#createCollectionModal">
+      <i class="bi bi-folder-plus" aria-hidden="true"></i>New collection
+    </button>
+  </div>
+</div>
+
+{% if collections %}
+<div class="collection-grid" data-stagger>
+  {% for collection in collections %}
+  <article class="collection-card">
+    {{ ui.mosaic(collection) }}
+    <div class="min-w-0">
+      <h2 class="collection-name"><a href="/collections/{{ collection.id }}">{{ collection.name }}</a></h2>
+      {% if collection.description %}<p class="collection-desc clamp-2">{{ collection.description }}</p>{% endif %}
+      <div class="collection-meta">
+        <span>{{ collection.item_count }} item{{ 's' if collection.item_count != 1 }}</span>
+        <span aria-hidden="true">·</span>
+        <span>Created {{ collection.created_at|datefmt }}</span>
+        {% if collection.is_shared %}
+        <span class="pill pill-public"><i class="bi bi-globe2" aria-hidden="true"></i>Public link</span>
+        {% else %}
+        <span class="pill pill-private"><i class="bi bi-lock" aria-hidden="true"></i>Private</span>
+        {% endif %}
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+  <button type="button" class="collection-new" data-bs-toggle="modal" data-bs-target="#createCollectionModal">
+    <i class="bi bi-plus-lg" aria-hidden="true"></i>New collection
+  </button>
+</div>
+{% else %}
+<div class="empty">
+  <div class="empty-art" aria-hidden="true"><span></span><span></span><span></span></div>
+  <h2 class="empty-title">No collections yet</h2>
+  <p class="empty-text">Create collections like “All-time favourite films”, “To read this summer” or “Workout playlist” to keep your library organised.</p>
+  <div class="empty-actions">
+    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#createCollectionModal">Create your first collection</button>
+  </div>
+</div>
+{% endif %}
+
+<div class="modal fade" id="createCollectionModal" tabindex="-1" aria-labelledby="createCollectionTitle" aria-hidden="true"
+     {% if open_create %}data-open-on-load{% endif %}>
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" action="/collections" novalidate>
+      {{ ui.csrf_field() }}
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="createCollectionTitle">New collection</h2>
+          <p class="modal-subtitle">Give it a name — you can add items straight away.</p>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body d-grid gap-3">
+        {{ ui.form_errors(errors) }}
+        <div>
+          <label class="form-label" for="name">Name</label>
+          <input class="form-control{{ ui.invalid(errors, 'name') }}" id="name" name="name" type="text" maxlength="100" required
+                 value="{{ values.name or '' }}" placeholder="e.g. Cosy winter reads" aria-describedby="name-duplicate"
+                 data-unique-name="#name-duplicate" data-taken-names='{{ taken_names|tojson }}'>
+          {{ ui.field_error(errors, 'name') }}
+          <div class="invalid-feedback" id="name-duplicate" aria-live="polite"></div>
+        </div>
+        <div>
+          <label class="form-label" for="description">Description <span class="optional">(optional)</span></label>
+          <textarea class="form-control{{ ui.invalid(errors, 'description') }}" id="description" name="description" rows="3"
+                    maxlength="1000" placeholder="What ties these together?">{{ values.description or '' }}</textarea>
+          {{ ui.field_error(errors, 'description') }}
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create collection</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+<!-- TEMPLATE: dashboard.html -->
+{% extends "layouts/app.html" %}
+{% import "partials/_macros.html" as ui with context %}
+
+{% block title %}Overview · {{ app_name }}{% endblock %}
+{% block topbar %}{{ ui.breadcrumbs([("Overview", None)]) }}{% endblock %}
+
+{% block content %}
+{% set next_url = '/dashboard' %}
+{% set first_name = (user.name.split() or [user.name])[0] %}
+{% set in_progress_count = stats.status_counts.get('in_progress', 0) %}
+
+<section class="hero-band welcome-band" aria-labelledby="dash-heading">
+  <div class="welcome">
+    <div class="hero-copy">
+      <p class="eyebrow">{{ today }}</p>
+      <h1 id="dash-heading" class="page-title">Welcome back, <em>{{ first_name }}</em></h1>
+      <p class="welcome-text">
+        {% if stats.total_items == 0 %}
+          Your library is ready for its first favourite.
+        {% elif in_progress_count %}
+          You have {{ in_progress_count }} thing{{ 's' if in_progress_count != 1 }} on the go{% if stats.added_last_30_days %}, and you’ve added {{ stats.added_last_30_days }} item{{ 's' if stats.added_last_30_days != 1 }} in the last 30 days{% endif %}.
+        {% elif stats.added_last_30_days %}
+          You’ve added {{ stats.added_last_30_days }} item{{ 's' if stats.added_last_30_days != 1 }} in the last 30 days.
+        {% else %}
+          Ready for your next favourite? <em>{{ tagline }}</em>
+        {% endif %}
+      </p>
+    </div>
+    <div class="page-actions">
+      <a class="btn btn-accent" href="/items/new"><i class="bi bi-plus-lg" aria-hidden="true"></i>Quick add</a>
+      <a class="btn btn-glass" href="/discover"><i class="bi bi-compass" aria-hidden="true"></i>Discover</a>
+    </div>
+  </div>
+
+  {% if stats.total_items %}
+  {# --- Your collection at a glance --------------------------------------------- #}
+  <div class="stat-strip" role="group" aria-label="Your collection at a glance">
+    <a class="stat" href="/items">
+      <div class="stat-label"><i class="bi bi-collection" aria-hidden="true"></i>Total items</div>
+      <div class="stat-value"><span data-count-up="{{ stats.total_items }}">{{ stats.total_items }}</span></div>
+      <div class="stat-note">{% if stats.added_this_month %}<span class="up">+{{ stats.added_this_month }}</span> this month{% else %}No new items this month{% endif %}</div>
+    </a>
+    <a class="stat" href="/items?favourites=1">
+      <div class="stat-label"><i class="bi bi-heart" aria-hidden="true"></i>Favourites</div>
+      <div class="stat-value"><span data-count-up="{{ stats.favourites_count }}">{{ stats.favourites_count }}</span></div>
+      <div class="stat-note">{{ stats.favourite_share }}% of your library</div>
+    </a>
+    <a class="stat" href="/collections">
+      <div class="stat-label"><i class="bi bi-folder2-open" aria-hidden="true"></i>Collections</div>
+      <div class="stat-value"><span data-count-up="{{ stats.collections_count }}">{{ stats.collections_count }}</span></div>
+      <div class="stat-note">{{ stats.shared_collections_count }} shared publicly</div>
+    </a>
+    <a class="stat" href="/items?sort=rating">
+      <div class="stat-label"><i class="bi bi-star" aria-hidden="true"></i>Average rating</div>
+      {% if stats.average_rating is not none %}
+      <div class="stat-value"><span data-count-up="{{ '%.1f'|format(stats.average_rating) }}">{{ '%.1f'|format(stats.average_rating) }}</span> <small>/ 5</small></div>
+      <div class="stat-note">From {{ stats.rated_count }} rated item{{ 's' if stats.rated_count != 1 }} ({{ stats.rated_share }}%)</div>
+      {% else %}
+      <div class="stat-value">–</div>
+      <div class="stat-note">No ratings yet</div>
+      {% endif %}
+    </a>
+  </div>
+  {% endif %}
+</section>
+
+{% if stats.total_items == 0 %}
+<section class="panel onboarding" aria-labelledby="start-heading" data-animate>
+  <div>
+    <div class="empty-art ms-0" aria-hidden="true"><span></span><span></span><span></span></div>
+    <h2 id="start-heading" class="section-title">Let’s start your collection</h2>
+    <p class="text-muted mt-2">Your overview fills with recent additions, personal statistics and recommendations as you add things you love.</p>
+    <div class="page-actions mt-4">
+      <a class="btn btn-primary" href="/items/new">Add your first item</a>
+      <a class="btn btn-secondary" href="/discover">Browse popular picks</a>
+    </div>
+  </div>
+  <ol class="onboarding-steps">
+    <li><div><strong>Add a favourite</strong><span>Search TMDB, Google Books or iTunes and {{ app_name }} fills in the details.</span></div></li>
+    <li><div><strong>Rate, tag and organise</strong><span>Group items into collections like “Weekend watchlist”.</span></div></li>
+    <li><div><strong>Discover what’s next</strong><span>Get recommendations ranked by your genres, tags and ratings.</span></div></li>
+  </ol>
+</section>
+{% else %}
+
+{# --- Recently added ---------------------------------------------------------- #}
+<section class="section" aria-labelledby="recent-heading" data-animate>
+  <div class="section-head">
+    <div>
+      <h2 class="section-title" id="recent-heading">Recently added</h2>
+      <p class="section-sub">The latest additions to your library</p>
+    </div>
+    <a class="section-link" href="/items">View library<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+  </div>
+  <div class="scroller" data-scroller>
+    {{ ui.scroller_buttons() }}
+    <div class="scroller-track" data-scroller-track data-stagger>
+      {% for item in recent %}{% include "partials/_item_card.html" %}{% endfor %}
+    </div>
+  </div>
+</section>
+
+{# --- Continue exploring ------------------------------------------------------- #}
+<section class="section" aria-labelledby="continue-heading" data-animate>
+  <div class="section-head">
+    <div>
+      <h2 class="section-title" id="continue-heading">Continue exploring</h2>
+      <p class="section-sub">What you’re reading, watching and listening to right now</p>
+    </div>
+    {% if in_progress %}<a class="section-link" href="/items?status=in_progress">All in progress<i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+  </div>
+  {% if in_progress %}
+  <div class="continue-list" data-stagger>
+    {% for item in in_progress %}
+    <a class="continue-card" href="/items/{{ item.id }}">
+      <div class="thumb">{{ ui.cover(item, mini=True, lookup='item') }}</div>
+      <div class="min-w-0">
+        <span class="continue-title">{{ item.title }}</span>
+        <span class="continue-meta">{{ item.media_label }}{% if item.creator %} · {{ item.creator }}{% endif %}</span>
+        {{ ui.status_pill(item.status, item.status_label) }}
+      </div>
+      <i class="bi bi-chevron-right" aria-hidden="true"></i>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty-inline mb-0">Nothing in progress right now. Set an item’s status to “In progress” to pick it up here — or <a href="/items?status=wishlist">browse your wishlist</a>.</p>
+  {% endif %}
+</section>
+
+{# --- Recommended for you ------------------------------------------------------ #}
+{% if suggestions and suggestions.recommendations %}
+<section class="section" aria-labelledby="suggestions-heading" data-animate>
+  <div class="section-head">
+    <div>
+      <h2 class="section-title" id="suggestions-heading">{{ 'Starter picks for you' if suggestions.cold_start else 'Recommended for you' }}</h2>
+      <p class="section-sub">Chosen from your favourite genres, creators and tags — each one tells you why</p>
+    </div>
+    <a class="section-link" href="/recommendations">See all<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+  </div>
+  <div class="rec-rows" data-stagger>
+    {% set rec_layout = 'row' %}
+    {% for rec in suggestions.recommendations %}{% include "partials/_recommendation_card.html" %}{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# --- Your taste ---------------------------------------------------------------- #}
+<section class="section" aria-labelledby="taste-heading" data-animate>
+  <div class="section-head">
+    <div>
+      <h2 class="section-title" id="taste-heading">Your taste</h2>
+      <p class="section-sub">Favourite genres, the mix of your library and how you rate</p>
+    </div>
+  </div>
+  <div class="taste-grid" data-stagger>
+    <section class="panel chart-card" aria-labelledby="genres-title" data-chart>
+      {% if stats.top_genres %}
+      {{ ui.chart_head("genres-title", "Favourite genres", "Most common across your library") }}
+      <div data-view="chart">
+        <ul class="hbars" aria-label="Items per genre">
+          {% for name, count in stats.top_genres %}
+          {{ ui.hbar_row(name, count, 100 * count / stats.max_genre_count, href='/items?genre=' ~ name|urlencode) }}
+          {% endfor %}
+        </ul>
+      </div>
+      <div data-view="table" hidden>
+        <table class="viz-table">
+          <caption class="visually-hidden">Items per genre</caption>
+          <thead><tr><th scope="col">Genre</th><th scope="col" class="num">Items</th></tr></thead>
+          <tbody>{% for name, count in stats.top_genres %}<tr><td>{{ name }}</td><td class="num">{{ count }}</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      {% else %}
+      {{ ui.chart_head("genres-title", "Favourite genres", None, toggle=False) }}
+      <p class="chart-empty">Add genres to your items to see your favourite genres here.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel chart-card" aria-labelledby="mix-title" data-chart>
+      {{ ui.chart_head("mix-title", "Library mix", stats.total_items ~ " items across " ~ stats.type_segments|length ~ " type" ~ ('s' if stats.type_segments|length != 1 else '')) }}
+      <div data-view="chart">
+        <div class="donut-wrap">
+          <svg class="donut" viewBox="0 0 120 120" role="group" aria-label="Library split by type">
+            <circle class="donut-track" cx="60" cy="60" r="46" pathLength="100"></circle>
+            {% set ns = namespace(offset=0) %}
+            {% for seg in stats.type_segments %}
+            {% set share = 100 * seg.count / stats.total_items %}
+            {% set mid = ns.offset + share / 2 %}
+            <a class="donut-link" href="/items?type={{ seg.key }}" data-series="{{ seg.key }}"
+               data-tip-value="{{ seg.count }} item{{ 's' if seg.count != 1 }} · {{ seg.share }}%" data-tip-label="{{ seg.label }}"
+               data-tip-angle="{{ (mid * 3.6)|round(1) }}"
+               aria-label="{{ seg.label }}: {{ seg.count }} item{{ 's' if seg.count != 1 }}, {{ seg.share }}%">
+              <circle class="donut-seg" cx="60" cy="60" r="46" pathLength="100"
+                      style="--len: {{ [share - (0.8 if stats.type_segments|length > 1 else 0), 0.2]|max|round(3) }}; --off: {{ ns.offset|round(3) }}"></circle>
+            </a>
+            {% set ns.offset = ns.offset + share %}
+            {% endfor %}
+          </svg>
+          <div class="donut-center" aria-hidden="true">
+            <strong data-count-up="{{ stats.total_items }}">{{ stats.total_items }}</strong>
+            <span>item{{ 's' if stats.total_items != 1 }}</span>
+          </div>
+        </div>
+        <ul class="legend" aria-label="Legend">
+          {% for seg in stats.type_segments %}
+          <li data-series="{{ seg.key }}"><span class="swatch" aria-hidden="true"></span>{{ seg.label }} <span class="count">{{ seg.count }}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div data-view="table" hidden>
+        <table class="viz-table">
+          <caption class="visually-hidden">Items by type</caption>
+          <thead><tr><th scope="col">Type</th><th scope="col" class="num">Items</th><th scope="col" class="num">Share</th></tr></thead>
+          <tbody>
+            {% for seg in stats.type_segments %}<tr><td>{{ seg.label }}</td><td class="num">{{ seg.count }}</td><td class="num">{{ seg.share }}%</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel chart-card" aria-labelledby="ratings-title" data-chart>
+      {% if stats.rated_count %}
+      {{ ui.chart_head("ratings-title", "Rating insights", stats.rated_count ~ " rated item" ~ ('s' if stats.rated_count != 1 else '') ~ " · " ~ stats.rated_share ~ "% of your library") }}
+      <div data-view="chart">
+        <div class="rating-summary">
+          <strong>{{ '%.1f'|format(stats.average_rating) }}</strong>
+          <span aria-hidden="true">{{ ui.stars(stats.average_rating|round|int) }}</span>
+          <span class="text-muted small">average</span>
+        </div>
+        <ul class="hbars" aria-label="Items per star rating">
+          {% for star, count in stats.rating_distribution.items() %}
+          {{ ui.hbar_row(star ~ (' stars' if star != 1 else ' star'), count, 100 * count / stats.max_rating_count, series='r' ~ star, tip_label=star ~ '-star ratings') }}
+          {% endfor %}
+        </ul>
+      </div>
+      <div data-view="table" hidden>
+        <table class="viz-table">
+          <caption class="visually-hidden">Items per star rating</caption>
+          <thead><tr><th scope="col">Rating</th><th scope="col" class="num">Items</th></tr></thead>
+          <tbody>
+            {% for star, count in stats.rating_distribution.items() %}<tr><td>{{ star }} star{{ 's' if star != 1 }}</td><td class="num">{{ count }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      {{ ui.chart_head("ratings-title", "Rating insights", None, toggle=False) }}
+      <p class="chart-empty">Rate a few items to see how your ratings are spread. Open any item and give it some stars.</p>
+      {% endif %}
+    </section>
+  </div>
+</section>
+
+{# --- More insights --------------------------------------------------------------- #}
+<section class="section" aria-labelledby="insights-heading" data-animate>
+  <div class="section-head">
+    <div>
+      <h2 class="section-title" id="insights-heading">Insights</h2>
+      <p class="section-sub">Progress, activity, top rated, collections and tags</p>
+    </div>
+    <a class="section-link" href="/export/library.pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Export library PDF</a>
+  </div>
+  <div class="insight-grid" data-stagger>
+    <section class="panel chart-card span-7" aria-labelledby="activity-title" data-chart>
+      {{ ui.chart_head("activity-title", "Activity", "Items added per month · last " ~ stats.activity|length ~ " months") }}
+      {% set top = stats.activity_top %}
+      <div data-view="chart">
+        <div class="colchart">
+          <div class="colchart-axis" aria-hidden="true">
+            {% for tick in stats.activity_ticks %}<span style="--p: {{ (100 * tick / top)|round(2) }}">{{ tick }}</span>{% endfor %}
+          </div>
+          <div class="colchart-plot" role="group" aria-label="Items added per month">
+            {% for tick in stats.activity_ticks if tick > 0 %}<div class="colchart-grid" style="--p: {{ (100 * tick / top)|round(2) }}"></div>{% endfor %}
+            {% for bucket in stats.activity %}
+            <div class="colchart-slot{{ ' is-current' if bucket.is_current }}" tabindex="0" style="--h: {{ (100 * bucket.count / top)|round(2) }}"
+                 data-tip-value="{{ bucket.count }} item{{ 's' if bucket.count != 1 }} added" data-tip-label="{{ bucket.long_label }}"
+                 aria-label="{{ bucket.long_label }}: {{ bucket.count }} item{{ 's' if bucket.count != 1 }} added">
+              <div class="colchart-bar"></div>
+              {% if bucket.is_current and bucket.count %}<span class="colchart-value">{{ bucket.count }}</span>{% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          <div class="colchart-x" aria-hidden="true">
+            {% for bucket in stats.activity %}<span class="{{ 'is-current' if bucket.is_current }}">{{ bucket.label }}</span>{% endfor %}
+          </div>
+        </div>
+      </div>
+      <div data-view="table" hidden>
+        <table class="viz-table">
+          <caption class="visually-hidden">Items added per month</caption>
+          <thead><tr><th scope="col">Month</th><th scope="col" class="num">Items added</th></tr></thead>
+          <tbody>
+            {% for bucket in stats.activity %}<tr><td>{{ bucket.long_label }}</td><td class="num">{{ bucket.count }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel chart-card span-5" aria-labelledby="progress-title" data-chart>
+      {{ ui.chart_head("progress-title", "Progress", "Where everything in your library stands") }}
+      <div data-view="chart">
+        <div class="meter-row"><span>Completed</span><strong>{{ stats.completed_share }}%</strong></div>
+        <div class="thinbar" role="group" aria-label="Items by status">
+          {% for seg in stats.status_segments %}
+          <span data-series="{{ seg.key }}" style="--w: {{ seg.count }}" tabindex="0"
+                data-tip-value="{{ seg.count }} item{{ 's' if seg.count != 1 }} · {{ seg.share }}%" data-tip-label="{{ seg.label }}"
+                aria-label="{{ seg.label }}: {{ seg.count }} item{{ 's' if seg.count != 1 }}, {{ seg.share }}%"></span>
+          {% endfor %}
+        </div>
+        <ul class="split-list">
+          {% for seg in stats.status_rows %}
+          <li data-series="{{ seg.key }}">
+            <span class="swatch" aria-hidden="true"></span>
+            <a class="text-reset text-decoration-none" href="/items?status={{ seg.key }}">{{ seg.label }}</a>
+            <span class="value">{{ seg.count }}</span>
+            <span class="share">{{ seg.share }}%</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div data-view="table" hidden>
+        <table class="viz-table">
+          <caption class="visually-hidden">Items by status</caption>
+          <thead><tr><th scope="col">Status</th><th scope="col" class="num">Items</th><th scope="col" class="num">Share</th></tr></thead>
+          <tbody>
+            {% for seg in stats.status_rows %}<tr><td>{{ seg.label }}</td><td class="num">{{ seg.count }}</td><td class="num">{{ seg.share }}%</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel chart-card span-5" aria-labelledby="top-title">
+      {{ ui.chart_head("top-title", "Top rated", None, toggle=False, link_url="/items?sort=rating", link_label="See more") }}
+      {% if stats.top_rated %}
+      <ul class="mini-list">
+        {% for item in stats.top_rated %}
+        <li>
+          <div class="mini-cover">{{ ui.cover(item, mini=True, lookup='item') }}</div>
+          <div class="min-w-0 flex-grow-1">
+            <a class="mini-title" href="/items/{{ item.id }}">{{ item.title }}</a>
+            <div class="small text-muted text-truncate">{{ item.media_label }}{% if item.release_year %} · {{ item.release_year }}{% endif %}</div>
+          </div>
+          {{ ui.stars(item.rating) }}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="chart-empty">You haven’t rated anything yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel chart-card span-7" aria-labelledby="collections-title" data-chart>
+      {% if stats.collections_overview %}
+      {{ ui.chart_head("collections-title", "Your largest collections", "By number of items", link_url="/collections", link_label="Manage") }}
+      <div data-view="chart">
+        <ul class="hbars" aria-label="Items per collection">
+          {% for collection, count in stats.collections_overview %}
+          {{ ui.hbar_row(collection.name, count, 100 * count / stats.max_collection_count, href='/collections/' ~ collection.id, tip_label=collection.name ~ (' (shared)' if collection.is_shared else '')) }}
+          {% endfor %}
+        </ul>
+      </div>
+      <div data-view="table" hidden>
+        <table class="viz-table">
+          <caption class="visually-hidden">Items per collection</caption>
+          <thead><tr><th scope="col">Collection</th><th scope="col">Shared</th><th scope="col" class="num">Items</th></tr></thead>
+          <tbody>{% for collection, count in stats.collections_overview %}<tr><td>{{ collection.name }}</td><td>{{ 'Yes' if collection.is_shared else 'No' }}</td><td class="num">{{ count }}</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      {% else %}
+      {{ ui.chart_head("collections-title", "Collections", None, toggle=False) }}
+      <p class="chart-empty">Group your items into collections like “Summer reads”. <a href="/collections">Create your first collection</a>.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel chart-card span-12" style="grid-column: 1 / -1" aria-labelledby="tags-title">
+      {{ ui.chart_head("tags-title", "Your tags", stats.tags_count ~ " personal label" ~ ('s' if stats.tags_count != 1 else ''), toggle=False) }}
+      {% if stats.top_tags %}
+      <div class="tag-cloud">
+        {% for name, count in stats.top_tags %}<a class="tag-link" href="/items?tag={{ name|urlencode }}">#{{ name }} <span class="text-muted">{{ count }}</span></a>{% endfor %}
+      </div>
+      {% else %}
+      <p class="chart-empty">Tag items with labels like “comfort read” or “rewatch” to find them in a click.</p>
+      {% endif %}
+    </section>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+<!-- TEMPLATE: discover/index.html -->
+{% extends "layouts/app.html" %}
+{% import "partials/_macros.html" as ui with context %}
+
+{% block title %}Discover · {{ app_name }}{% endblock %}
+{% block topbar %}{{ ui.breadcrumbs([("Discover", None)]) }}{% endblock %}
+
+{% block content %}
+{% set next_url = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') %}
+{% set search_types = [('book', 'bi-book', 'Books'), ('movie', 'bi-film', 'Movies'), ('tv', 'bi-tv', 'TV'), ('song', 'bi-music-note-beamed', 'Songs'), ('album', 'bi-vinyl', 'Albums')] %}
+
+<div data-discover data-unavailable="{{ lookup_unavailable|join(',') }}">
+  <section class="hero-band discover-hero" aria-labelledby="discover-title">
+    <div class="discover-hero-head">
+      <div class="hero-copy">
+        <p class="eyebrow">Explore</p>
+        <h1 class="page-title" id="discover-title">Discover <em>what’s next</em></h1>
+        <p class="page-lead">Search millions of books, films, shows and songs, start with well-loved picks, or follow a genre you love.</p>
+      </div>
+      <div class="page-actions">
+        <a class="btn btn-glass" href="/recommendations"><i class="bi bi-stars" aria-hidden="true"></i>Your recommendations</a>
+      </div>
+    </div>
+
+    <div class="discover-search" aria-labelledby="online-search-title">
+      <h2 class="discover-search-title" id="online-search-title">Search everything</h2>
+      <p class="discover-search-sub">Results come from TMDB, Google Books and iTunes. Save anything to your wishlist in one click.</p>
+      <div class="segmented segmented-glass mb-3" role="radiogroup" aria-label="What to search for">
+        {% for key, icon, label in search_types %}
+        <input type="radio" class="btn-check" name="discover-type" id="discover-{{ key }}" value="{{ key }}" autocomplete="off" {{ 'checked' if loop.first }}>
+        <label class="segmented-option" for="discover-{{ key }}"><i class="bi {{ icon }}" aria-hidden="true"></i>{{ label }}</label>
+        {% endfor %}
+      </div>
+      <form class="lookup-search input-icon" role="search" method="get" action="/discover" data-discover-form>
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <label class="visually-hidden" for="discover-q">Search online by title</label>
+        <input id="discover-q" class="form-control" type="search" name="q" placeholder="Search books by title…" maxlength="120" autocomplete="off" spellcheck="false">
+      </form>
+      <div class="lookup-meta"><span id="discover-status" class="lookup-status" role="status" aria-live="polite"></span></div>
+    </div>
+  </section>
+  <div id="discover-results" class="rec-grid discover-results" aria-label="Online results" data-stagger></div>
+</div>
+
+{% if picks %}
+<section class="section" aria-labelledby="picks-heading" data-animate>
+  <div class="section-head">
+    <div>
+      <h2 class="section-title" id="picks-heading">Popular starter picks</h2>
+      <p class="section-sub">Well-loved titles you haven’t saved yet</p>
+    </div>
+  </div>
+  <div class="scroller" data-scroller>
+    {{ ui.scroller_buttons() }}
+    <div class="scroller-track is-wide" data-scroller-track data-stagger>
+      {% for rec in picks %}{% include "partials/_recommendation_card.html" %}{% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="section" aria-labelledby="types-heading" data-animate>
+  <div class="section-head">
+    <div>
+      <h2 class="section-title" id="types-heading">Browse by type</h2>
+      <p class="section-sub">Personal suggestions for each kind of media</p>
+    </div>
+  </div>
+  <div class="category-grid" data-stagger>
+    {% for key in ['book', 'movie', 'tv', 'song', 'album'] %}
+    {% set meta = MEDIA_TYPES[key] %}
+    <a class="category-tile" data-type="{{ key }}" href="/recommendations?type={{ key }}">
+      <i class="bi {{ meta.icon }}" aria-hidden="true"></i>
+      <span><span class="category-name">{{ meta.plural }}</span><span class="category-note">Suggestions for you</span></span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
+{% if genres %}
+<section class="section" id="genres" aria-labelledby="genres-heading" data-animate>
+  <div class="section-head">
+    <div>
+      <h2 class="section-title" id="genres-heading">Explore by genre</h2>
+      <p class="section-sub">Pick a genre to see matching suggestions</p>
+    </div>
+    {% if selected_genre %}<a class="section-link" href="/discover#genres">Clear genre<i class="bi bi-x-lg" aria-hidden="true"></i></a>{% endif %}
+  </div>
+  <div class="genre-cloud">
+    {% for name in genres %}
+    <a class="chip {{ 'is-active' if selected_genre and name|lower == selected_genre|lower }}" href="/discover?genre={{ name|urlencode }}#genres"{% if selected_genre and name|lower == selected_genre|lower %} aria-current="true"{% endif %}>{{ name }}</a>
+    {% endfor %}
+  </div>
+  {% if selected_genre %}
+  <div class="mt-5">
+    {% if genre_results %}
+    <h3 class="h6 text-muted mb-4">{{ genre_results|length }} suggestion{{ 's' if genre_results|length != 1 }} in {{ selected_genre }}</h3>
+    <div class="rec-grid" data-stagger>
+      {% for rec in genre_results %}{% include "partials/_recommendation_card.html" %}{% endfor %}
+    </div>
+    {% else %}
+    <p class="empty-inline mb-0">No suggestions in “{{ selected_genre }}” right now. Try searching for it above.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if not personal.cold_start %}
+{% for media_type, recs in rows %}
+<section class="section" aria-labelledby="row-{{ media_type }}" data-animate>
+  <div class="section-head">
+    <div>
+      <h2 class="section-title" id="row-{{ media_type }}">{{ MEDIA_TYPES[media_type].plural }} you might like</h2>
+      <p class="section-sub">Matched to your taste</p>
+    </div>
+    <a class="section-link" href="/recommendations?type={{ media_type }}">See all<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+  </div>
+  <div class="scroller" data-scroller>
+    {{ ui.scroller_buttons() }}
+    <div class="scroller-track is-wide" data-scroller-track data-stagger>
+      {% for rec in recs %}{% include "partials/_recommendation_card.html" %}{% endfor %}
+    </div>
+  </div>
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}
+
+<!-- TEMPLATE: errors/error.html -->
+{% extends "layouts/app.html" if user else "layouts/public.html" %}
+
+{% block title %}{{ error_title }} · {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="error-wrap{{ '' if user else ' wrap' }}">
+  <div>
+    <div class="error-code" aria-hidden="true">{{ status_code }}</div>
+    <h1>{{ error_title }}</h1>
+    <p>{{ error_message }}</p>
+    <div class="empty-actions">
+      {% if user %}
+      <a class="btn btn-primary" href="/dashboard"><i class="bi bi-house-door" aria-hidden="true"></i>Back to overview</a>
+      <a class="btn btn-secondary" href="/items">Open your library</a>
+      {% else %}
+      <a class="btn btn-primary" href="/">Go to the home page</a>
+      <a class="btn btn-secondary" href="/login">Log in</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+<!-- TEMPLATE: items/detail.html -->
+{% extends "layouts/app.html" %}
+{% import "partials/_macros.html" as ui with context %}
+
+{% block title %}{{ item.title }} · {{ app_name }}{% endblock %}
+{% block topbar %}{{ ui.breadcrumbs([("My Library", "/items"), (media_meta(item.media_type).plural, "/items?type=" ~ item.media_type), (item.title, None)]) }}{% endblock %}
+
+{% block content %}
+{% set status_icons = {'wishlist': 'bi-bookmark', 'in_progress': 'bi-hourglass-split', 'completed': 'bi-check2-circle'} %}
+
+{#
+  Quick rating/status changes re-submit the normal edit form with every current value,
+  so nothing else about the item changes. item-detail.js sends it in the background;
+  without JavaScript the "Save" button below submits it normally.
+#}
+<form id="quick-form" method="post" action="/items/{{ item.id }}/edit" data-quick-update data-item-id="{{ item.id }}" hidden>
+  {{ ui.csrf_field() }}
+  <input type="hidden" name="media_type" value="{{ item.media_type }}">
+  <input type="hidden" name="title" value="{{ item.title }}">
+  <input type="hidden" name="creator" value="{{ item.creator or '' }}">
+  <input type="hidden" name="release_year" value="{{ item.release_year or '' }}">
+  <textarea name="description" hidden>{{ item.description or '' }}</textarea>
+  <input type="hidden" name="genres" value="{{ item.genre_list|join(', ') }}">
+  <input type="hidden" name="tags" value="{{ item.tag_names|join(', ') }}">
+  <input type="hidden" name="keywords" value="{{ item.keyword_list|join(', ') }}">
+  <input type="hidden" name="image_url" value="{{ item.image_url or '' }}">
+  <input type="hidden" name="external_source" value="{{ item.external_source }}">
+  <input type="hidden" name="external_id" value="{{ item.external_id or '' }}">
+  <input type="hidden" name="external_url" value="{{ item.external_url or '' }}">
+  <textarea name="notes" hidden>{{ item.notes or '' }}</textarea>
+  <input type="hidden" name="is_favourite" value="{{ '1' if item.is_favourite else '' }}" data-quick-favourite>
+  {% for collection in item_collections %}<input type="hidden" name="collection_ids" value="{{ collection.id }}">{% endfor %}
+</form>
+
+<article class="detail">
+  <header class="detail-hero hero-band">
+    {% if item.image_url %}<div class="detail-backdrop" aria-hidden="true"><img src="{{ item.image_url }}" alt="" referrerpolicy="no-referrer"></div>{% endif %}
+    <div class="detail-hero-grid">
+      <div class="detail-cover" data-tilt>{{ ui.cover(item, lookup='item') }}</div>
+      <div class="min-w-0 hero-copy">
+        <p class="eyebrow"><i class="bi {{ item.media_icon }}" aria-hidden="true"></i>{{ item.media_label }}{% if item.release_year %} · {{ item.release_year }}{% endif %}</p>
+        <h1 class="detail-title">{{ item.title }}</h1>
+        {% if item.creator %}<p class="detail-byline">by <a href="/items?q={{ item.creator|urlencode }}" title="Find more by {{ item.creator }} in your library">{{ item.creator }}</a></p>{% endif %}
+        <div class="detail-facts">
+          <span data-hero-rating>{% if item.rating %}{{ ui.stars(item.rating) }}{% endif %}</span>
+          <span data-hero-status>{{ ui.status_pill(item.status, item.status_label) }}</span>
+          {% for genre in item.genre_list[:3] %}<span class="fact">{{ genre }}</span>{% endfor %}
+        </div>
+        <div class="detail-actions">
+          <button type="button" class="btn btn-glass btn-fav {{ 'is-active' if item.is_favourite }}" data-favourite-toggle data-item-id="{{ item.id }}"
+                  aria-pressed="{{ 'true' if item.is_favourite else 'false' }}" data-label-on="Favourite" data-label-off="Add to favourites">
+            <i class="bi {{ 'bi-heart-fill' if item.is_favourite else 'bi-heart' }}" aria-hidden="true"></i>
+            <span data-favourite-label>{{ 'Favourite' if item.is_favourite else 'Add to favourites' }}</span>
+          </button>
+          <a class="btn btn-glass" href="/items/{{ item.id }}/edit"><i class="bi bi-pencil" aria-hidden="true"></i>Edit</a>
+          <div class="dropdown">
+            <button class="btn btn-glass btn-icon" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="More actions">
+              <i class="bi bi-three-dots" aria-hidden="true"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#collectionsModal"><i class="bi bi-folder-plus" aria-hidden="true"></i>Manage collections</button></li>
+              {% if item.external_url %}<li><a class="dropdown-item" href="{{ item.external_url }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>View online</a></li>{% endif %}
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <form method="post" action="/items/{{ item.id }}/delete" data-confirm="Remove “{{ item.title }}” from your library? This cannot be undone." data-confirm-title="Delete this item?" data-confirm-label="Delete">
+                  {{ ui.csrf_field() }}
+                  <button class="dropdown-item text-danger" type="submit"><i class="bi bi-trash" aria-hidden="true"></i>Delete item</button>
+                </form>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <div class="detail-body">
+    <div class="detail-main min-w-0">
+      <div class="detail-controls panel" data-animate>
+        <div>
+          <span class="control-label" id="rating-label">Your rating</span>
+          <div class="star-input-wrap" id="quick-rating">
+            {{ ui.star_input(item.rating, id_prefix="quick-rating", form_id="quick-form", label_id="rating-label") }}
+            <button type="button" class="star-clear" data-clear-rating="#quick-rating"{% if not item.rating %} hidden{% endif %}>Clear</button>
+          </div>
+        </div>
+        <div>
+          <span class="control-label" id="status-label">Status</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="status-label">
+            {% for key, label in STATUSES.items() %}
+            <input type="radio" class="btn-check" name="status" id="status-{{ key }}" value="{{ key }}" form="quick-form" autocomplete="off" {{ 'checked' if item.status == key }}>
+            <label class="segmented-option" for="status-{{ key }}"><i class="bi {{ status_icons[key] }}" aria-hidden="true"></i>{{ label }}</label>
+            {% endfor %}
+          </div>
+        </div>
+        <noscript><button class="btn btn-primary btn-sm" type="submit" form="quick-form">Save rating and status</button></noscript>
+      </div>
+
+      {% if item.description %}
+      <section class="detail-section" aria-labelledby="about-heading">
+        <h2 class="detail-section-title" id="about-heading">About</h2>
+        <p class="prose">{{ item.description }}</p>
+      </section>
+      {% endif %}
+
+      <section class="detail-section" aria-labelledby="notes-heading">
+        <h2 class="detail-section-title" id="notes-heading">Your notes</h2>
+        {% if item.notes %}
+        <div class="note-card">{{ item.notes }}</div>
+        {% else %}
+        <p class="text-muted mb-0">No notes yet. <a href="/items/{{ item.id }}/edit#notes">Add a note</a> about why it mattered — only you can see it.</p>
+        {% endif %}
+        {% if item.tags %}
+        <div class="label-row mt-4" aria-label="Tags">
+          {% for tag in item.tags %}<a class="tag-link" href="/items?tag={{ tag.name|urlencode }}">#{{ tag.name }}</a>{% endfor %}
+        </div>
+        {% endif %}
+      </section>
+
+    </div>
+    <aside class="detail-side min-w-0" aria-label="About this item">
+      {% if item.genre_list %}
+      <section class="detail-section" aria-labelledby="genres-heading">
+        <h2 class="detail-section-title" id="genres-heading">Genres</h2>
+        <div class="label-row">
+          {% for genre in item.genre_list %}<a class="genre-link" href="/items?genre={{ genre|urlencode }}">{{ genre }}</a>{% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      <section class="detail-section" aria-labelledby="item-collections-heading">
+        <h2 class="detail-section-title" id="item-collections-heading">In your collections</h2>
+        {% if item_collections %}
+        <div class="collection-links">
+          {% for collection in item_collections %}
+          <a class="collection-link" href="/collections/{{ collection.id }}"><span class="dot" aria-hidden="true"><i class="bi bi-folder2"></i></span>{{ collection.name }}</a>
+          {% endfor %}
+          <button class="btn btn-ghost btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#collectionsModal"><i class="bi bi-pencil" aria-hidden="true"></i>Manage</button>
+        </div>
+        {% elif collections %}
+        <p class="text-muted mb-3">Not in any collection yet.</p>
+        <button class="btn btn-secondary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#collectionsModal"><i class="bi bi-folder-plus" aria-hidden="true"></i>Add to a collection</button>
+        {% else %}
+        <p class="text-muted mb-3">Group your items into collections like “Summer reads” or “Road-trip playlist”.</p>
+        <a class="btn btn-secondary btn-sm" href="/collections"><i class="bi bi-folder-plus" aria-hidden="true"></i>Create a collection</a>
+        {% endif %}
+      </section>
+
+      <section class="detail-section" aria-labelledby="details-heading">
+        <h2 class="detail-section-title" id="details-heading">Details</h2>
+        <dl class="meta-grid">
+          <div><dt>Type</dt><dd>{{ item.media_label }}</dd></div>
+          {% if item.creator %}<div><dt>{{ item.creator_label }}</dt><dd>{{ item.creator }}</dd></div>{% endif %}
+          {% if item.release_year %}<div><dt>Year</dt><dd>{{ item.release_year }}</dd></div>{% endif %}
+          <div><dt>Status</dt><dd data-status-text>{{ item.status_label }}</dd></div>
+          <div><dt>Added</dt><dd>{{ item.created_at|datefmt }}</dd></div>
+          {% if item.updated_at and item.updated_at.date() != item.created_at.date() %}<div><dt>Updated</dt><dd>{{ item.updated_at|datefmt }}</dd></div>{% endif %}
+          <div>
+            <dt>Source</dt>
+            <dd>
+              {{ EXTERNAL_SOURCES.get(item.external_source, item.external_source) }}
+              {% if item.external_url %} · <a href="{{ item.external_url }}" target="_blank" rel="noopener noreferrer">View online<span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}
+            </dd>
+          </div>
+        </dl>
+      </section>
+    </aside>
+  </div>
+</article>
+
+{# Manage collections #}
+<div class="modal fade" id="collectionsModal" tabindex="-1" aria-labelledby="collectionsModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <form class="modal-content" method="post" action="/items/{{ item.id }}/collections">
+      {{ ui.csrf_field() }}
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="collectionsModalTitle">Collections</h2>
+          <p class="modal-subtitle">Choose where “{{ item.title }}” belongs.</p>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        {% if collections %}
+        <div class="pick-list">
+          {% for collection in collections %}
+          <label class="pick-row" for="detail-col-{{ collection.id }}">
+            <input class="form-check-input m-0 flex-shrink-0" type="checkbox" name="collection_ids" value="{{ collection.id }}" id="detail-col-{{ collection.id }}" {{ 'checked' if collection.id in member_ids }}>
+            <span class="min-w-0"><span class="d-block fw-semibold text-truncate">{{ collection.name }}</span><span class="small text-muted">{{ collection.item_count }} item{{ 's' if collection.item_count != 1 }}</span></span>
+          </label>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">You don’t have any collections yet. <a href="/collections">Create one</a> first.</p>
+        {% endif %}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        {% if collections %}<button type="submit" class="btn btn-primary">Save collections</button>{% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+<!-- TEMPLATE: items/form.html -->
+{% extends "layouts/app.html" %}
+{% import "partials/_macros.html" as ui with context %}
+
+{% block title %}{{ 'Edit ' ~ item.title if editing else 'Add an item' }} · {{ app_name }}{% endblock %}
+{% block topbar %}
+{% if editing %}{{ ui.breadcrumbs([("My Library", "/items"), (item.title, "/items/" ~ item.id), ("Edit", None)]) }}
+{% else %}{{ ui.breadcrumbs([("My Library", "/items"), ("Add item", None)]) }}{% endif %}
+{% endblock %}
+
+{% block content %}
+{# With JavaScript, a new item starts at "find it" and reveals the rest once a result is picked
+   (or manual entry is chosen). Editing, server errors and pre-filled values show everything. #}
+{% set show_all = editing or errors or values.title %}
+{% set status_icons = {'wishlist': 'bi-bookmark', 'in_progress': 'bi-hourglass-split', 'completed': 'bi-check2-circle'} %}
+
+<div class="page-head">
+  <div>
+    <p class="eyebrow">{{ 'Edit item' if editing else 'Add to your library' }}</p>
+    <h1 class="page-title">{% if editing %}Edit “{{ item.title }}”{% else %}Add something you <em>love</em>{% endif %}</h1>
+    <p class="page-lead">{{ 'Update the details, rating and notes for this item.' if editing else 'Search online and Curio fills in the details and artwork — or enter them yourself.' }}</p>
+  </div>
+</div>
+
+{{ ui.form_errors(errors) }}
+
+<form id="item-form" class="flow" method="post" action="{{ '/items/' ~ item.id ~ '/edit' if editing else '/items/new' }}" novalidate
+      data-lookup data-stage="{{ 'details' if show_all else 'search' }}" data-editing="{{ 'true' if editing else 'false' }}"
+      data-unavailable="{{ lookup_unavailable|join(',') }}">
+  {{ ui.csrf_field() }}
+  <input type="hidden" name="external_source" id="external_source" value="{{ values.external_source or 'manual' }}">
+  <input type="hidden" name="external_id" id="external_id" value="{{ values.external_id or '' }}">
+  <input type="hidden" name="external_url" id="external_url" value="{{ values.external_url or '' }}">
+  <input type="hidden" name="keywords" id="keywords" value="{{ values.keywords or '' }}">
+
+  {# 1. Type ------------------------------------------------------------------ #}
+  <section class="flow-step" aria-labelledby="step-type-title">
+    <div class="flow-step-head">
+      <span class="step-num" aria-hidden="true">1</span>
+      <div><h2 class="step-title" id="step-type-title">What are you adding?</h2></div>
+    </div>
+    <div class="type-picker" role="radiogroup" aria-labelledby="step-type-title">
+      {% for key, meta in MEDIA_TYPES.items() %}
+      <input type="radio" class="btn-check" name="media_type" id="type-{{ key }}" value="{{ key }}" autocomplete="off"
+             data-creator-label="{{ meta.creator }}" {{ 'checked' if values.media_type == key }}>
+      <label class="type-option" for="type-{{ key }}"><i class="bi {{ meta.icon }}" aria-hidden="true"></i>{{ meta.label }}</label>
+      {% endfor %}
+    </div>
+    {{ ui.field_error(errors, 'media_type') }}
+  </section>
+
+  {# 2. Find it online ----------------------------------------------------------- #}
+  <section class="flow-step" id="lookup-panel" aria-labelledby="step-find-title">
+    <div class="flow-step-head">
+      <span class="step-num" aria-hidden="true">2</span>
+      <div>
+        <h2 class="step-title" id="step-find-title">{{ 'Refresh from online' if editing else 'Find it online' }}</h2>
+        <p class="step-hint">Start typing a title — pick a result and the details and artwork fill in automatically.</p>
+      </div>
+    </div>
+    <div id="lookup-controls" class="lookup-search input-icon">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <label class="visually-hidden" for="lookup-query">Search online by title</label>
+      <input id="lookup-query" type="search" class="form-control" placeholder="Search by title…" maxlength="120" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="lookup-meta">
+      <span class="lookup-source"><i class="bi bi-cloud" aria-hidden="true"></i>Source: <strong id="lookup-source">{{ {'book': 'Google Books', 'movie': 'TMDB', 'tv': 'TMDB', 'song': 'iTunes', 'album': 'iTunes'}.get(values.media_type, 'Not available') }}</strong></span>
+      <span id="lookup-status" class="lookup-status" role="status" aria-live="polite"></span>
+    </div>
+    <div id="lookup-results" class="lookup-results" aria-label="Search results"></div>
+    {% if not editing %}
+    <button type="button" class="manual-link" data-manual-entry><i class="bi bi-pencil-square" aria-hidden="true"></i>Can’t find it? Enter the details yourself</button>
+    {% endif %}
+    <noscript><p class="small text-muted mt-3 mb-0">Online lookup needs JavaScript. You can still enter the details below.</p></noscript>
+  </section>
+
+  {# 3. Details ------------------------------------------------------------------------ #}
+  <section class="flow-step" id="details-step" aria-labelledby="step-details-title" data-reveal>
+    <div class="flow-step-head">
+      <span class="step-num" aria-hidden="true">3</span>
+      <div>
+        <h2 class="step-title" id="step-details-title">Details</h2>
+        <p class="step-hint">Check what was filled in and change anything you like.</p>
+      </div>
+    </div>
+
+    <div class="selection-card" id="lookup-preview" hidden>
+      <div id="preview-cover"></div>
+      <div class="min-w-0">
+        <span class="type-label" id="preview-type"></span>
+        <h3 class="selection-title" id="preview-title"></h3>
+        <p class="selection-meta" id="preview-meta"></p>
+        <p class="selection-desc clamp-3" id="preview-desc"></p>
+        <button type="button" class="btn btn-link btn-sm px-0 mt-2" data-change-selection><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Choose a different result</button>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-12">
+        <label class="form-label" for="title">Title</label>
+        <input class="form-control{{ ui.invalid(errors, 'title') }}" id="title" name="title" type="text" maxlength="255" required
+               value="{{ values.title or '' }}" placeholder="e.g. The Hobbit">
+        {{ ui.field_error(errors, 'title') }}
+      </div>
+      <div class="col-md-8">
+        <label class="form-label" for="creator"><span id="creator-label">{{ media_meta(values.media_type).creator }}</span></label>
+        <input class="form-control{{ ui.invalid(errors, 'creator') }}" id="creator" name="creator" type="text" maxlength="255" value="{{ values.creator or '' }}">
+        {{ ui.field_error(errors, 'creator') }}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="release_year">Year</label>
+        <input class="form-control{{ ui.invalid(errors, 'release_year') }}" id="release_year" name="release_year" type="number"
+               min="1000" max="2100" inputmode="numeric" value="{{ values.release_year or '' }}">
+        {{ ui.field_error(errors, 'release_year') }}
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="genres">Genres</label>
+        <input class="form-control{{ ui.invalid(errors, 'genres') }}" id="genres" name="genres" type="text"
+               value="{{ values.genres or '' }}" placeholder="e.g. Fantasy, Adventure" aria-describedby="genresHelp">
+        <div id="genresHelp" class="form-text">Separate genres with commas — genres power your recommendations.</div>
+        {{ ui.field_error(errors, 'genres') }}
+      </div>
+      <div class="col-12">
+        <details class="disclosure" {% if editing or errors.get('description') or errors.get('image_url') %}open{% endif %}>
+          <summary><i class="bi bi-image" aria-hidden="true"></i>Description and artwork<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+          <div class="disclosure-body row g-3">
+            <div class="col-12">
+              <label class="form-label" for="description">Description</label>
+              <textarea class="form-control{{ ui.invalid(errors, 'description') }}" id="description" name="description" rows="4"
+                        maxlength="5000" placeholder="What is it about?">{{ values.description or '' }}</textarea>
+              {{ ui.field_error(errors, 'description') }}
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="image_url">Cover image URL</label>
+              <div class="d-flex gap-3 align-items-start">
+                <div id="image-preview" class="image-preview {{ 'd-none' if not values.image_url }}">
+                  <div class="cover" data-type="{{ values.media_type or 'other' }}">
+                    <div class="cover-placeholder is-mini" aria-hidden="true"><i class="bi bi-image"></i></div>
+                    <img class="cover-img" src="{{ values.image_url or '' }}" alt="Cover preview">
+                  </div>
+                </div>
+                <div class="flex-grow-1 min-w-0">
+                  <input class="form-control{{ ui.invalid(errors, 'image_url') }}" id="image_url" name="image_url" type="url" maxlength="1000"
+                         value="{{ values.image_url or '' }}" placeholder="https://…" data-image-preview="#image-preview">
+                  <div class="form-text">Filled automatically when you pick a search result.</div>
+                  {{ ui.field_error(errors, 'image_url') }}
+                </div>
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  {# 4. Personal ---------------------------------------------------------------------- #}
+  <section class="flow-step" aria-labelledby="step-personal-title" data-reveal>
+    <div class="flow-step-head">
+      <span class="step-num" aria-hidden="true">4</span>
+      <div>
+        <h2 class="step-title" id="step-personal-title">Make it yours</h2>
+        <p class="step-hint">Your rating, notes and tags are private — they never appear on shared pages.</p>
+      </div>
+    </div>
+    <div class="row g-4">
+      <div class="col-md-6">
+        <span class="form-label d-block" id="rating-label">Your rating</span>
+        <div class="star-input-wrap" id="rating-group">
+          {{ ui.star_input(values.rating, id_prefix="rating", label_id="rating-label") }}
+          <button type="button" class="star-clear" data-clear-rating="#rating-group"{% if not values.rating %} hidden{% endif %}>Clear</button>
+        </div>
+        {{ ui.field_error(errors, 'rating') }}
+      </div>
+      <div class="col-md-6">
+        <span class="form-label d-block" id="status-label">Status</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="status-label">
+          {% for key, label in STATUSES.items() %}
+          <input type="radio" class="btn-check" name="status" id="status-{{ key }}" value="{{ key }}" autocomplete="off" {{ 'checked' if (values.status or 'completed') == key }}>
+          <label class="segmented-option" for="status-{{ key }}"><i class="bi {{ status_icons[key] }}" aria-hidden="true"></i>{{ label }}</label>
+          {% endfor %}
+        </div>
+        {{ ui.field_error(errors, 'status') }}
+      </div>
+      <div class="col-12">
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" role="switch" id="is_favourite" name="is_favourite" value="1" {{ 'checked' if values.is_favourite }}>
+          <label class="form-check-label" for="is_favourite"><i class="bi bi-heart-fill text-danger" aria-hidden="true"></i> Mark as a favourite</label>
+        </div>
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="tags">Tags</label>
+        <input class="form-control{{ ui.invalid(errors, 'tags') }}" id="tags" name="tags" type="text" list="known-tags"
+               value="{{ values.tags or '' }}" placeholder="e.g. comfort read, rewatch, road trip" aria-describedby="tagsHelp">
+        <datalist id="known-tags">{% for tag in known_tags %}<option value="{{ tag }}"></option>{% endfor %}</datalist>
+        <div id="tagsHelp" class="form-text">Personal labels separated by commas.{% if known_tags %} Existing: {{ known_tags[:8]|join(', ') }}{% endif %}</div>
+        {{ ui.field_error(errors, 'tags') }}
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="notes">Personal notes</label>
+        <textarea class="form-control{{ ui.invalid(errors, 'notes') }}" id="notes" name="notes" rows="4" maxlength="5000"
+                  placeholder="Why do you love it? A favourite quote, scene or lyric?">{{ values.notes or '' }}</textarea>
+        {{ ui.field_error(errors, 'notes') }}
+      </div>
+      <div class="col-12">
+        <span class="form-label d-block" id="collections-label">Collections</span>
+        {% if collections %}
+        <div class="label-row" role="group" aria-labelledby="collections-label">
+          {% for collection in collections %}
+          <input class="btn-check" type="checkbox" name="collection_ids" value="{{ collection.id }}" id="col-{{ collection.id }}" autocomplete="off"
+                 {{ 'checked' if collection.id in selected_collections }}>
+          <label class="chip" for="col-{{ collection.id }}"><i class="bi bi-folder2" aria-hidden="true"></i>{{ collection.name }}</label>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted small mb-0">You don’t have any collections yet. <a href="/collections">Create a collection</a></p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <div class="form-actionbar">
+    <span class="hint" data-reveal>{{ 'Changes are saved when you press Save.' if editing else 'You can change anything later.' }}</span>
+    <a class="btn btn-secondary" href="{{ '/items/' ~ item.id if editing else '/items' }}">Cancel</a>
+    <button class="btn btn-primary" type="submit" data-reveal><i class="bi bi-check2" aria-hidden="true"></i>{{ 'Save changes' if editing else 'Add to library' }}</button>
+  </div>
+</form>
+{% endblock %}
+
+<!-- TEMPLATE: items/list.html -->
+{% extends "layouts/app.html" %}
+{% import "partials/_macros.html" as ui with context %}
+
+{% block title %}My Library · {{ app_name }}{% endblock %}
+{% block topbar %}{{ ui.breadcrumbs([("My Library", None)]) }}{% endblock %}
+
+{% block content %}
+{% set filter_count = [filters.genre, filters.tag, filters.status, filters.min_rating, filters.favourites_only]|select|list|length %}
+
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Your collection</p>
+    <h1 class="page-title">My <em>Library</em></h1>
+    <p class="page-lead"><strong class="lead-number" data-count-up="{{ library_total }}">{{ library_total }}</strong> item{{ 's' if library_total != 1 }} across books, films, shows and music.</p>
+  </div>
+  <div class="page-actions">
+    {% if library_total %}<a class="btn btn-secondary" href="/export/library.pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Export PDF</a>{% endif %}
+    <a class="btn btn-primary" href="/items/new{{ '?type=' ~ filters.media_type if filters.media_type }}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add item</a>
+  </div>
+</div>
+
+{% if library_total == 0 %}
+  {{ ui.empty_state("bi-collection", "Your library is empty",
+     "Start with something you love — a favourite book, a film you rewatch, a song on repeat. Curio fills in the details for you.",
+     "/items/new", "Add your first item", "/discover", "Browse popular picks", art=True) }}
+{% else %}
+
+<nav class="type-tabs" aria-label="Filter by media type">
+  <a class="chip {{ 'is-active' if not filters.media_type }}" href="{{ query_string(query, type='') or '/items' }}"{% if not filters.media_type %} aria-current="true"{% endif %}>
+    <i class="bi bi-grid" aria-hidden="true"></i>All <span class="count">{{ library_total }}</span>
+  </a>
+  {% for key, meta in MEDIA_TYPES.items() if type_counts[key] %}
+  <a class="chip {{ 'is-active' if filters.media_type == key }}" href="{{ query_string(query, type=key) }}"{% if filters.media_type == key %} aria-current="true"{% endif %}>
+    <i class="bi {{ meta.icon }}" aria-hidden="true"></i>{{ meta.plural }} <span class="count">{{ type_counts[key] }}</span>
+  </a>
+  {% endfor %}
+</nav>
+
+<form method="get" action="/items" data-autosubmit role="search" aria-label="Search and filter your library">
+  {% if filters.media_type %}<input type="hidden" name="type" value="{{ filters.media_type }}">{% endif %}
+  <div class="toolbar">
+    <div class="toolbar-search input-icon">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <label class="visually-hidden" for="q">Search your library</label>
+      <input class="form-control" id="q" name="q" type="search" value="{{ filters.q }}"
+             placeholder="Search titles, creators, notes, tags…" maxlength="100" autocomplete="off">
+      {% if filters.q %}<a class="input-clear" href="{{ query_string(query, q='') or '/items' }}" aria-label="Clear search"><i class="bi bi-x-lg" aria-hidden="true"></i></a>{% endif %}
+    </div>
+    <button class="btn btn-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel"
+            aria-expanded="{{ 'true' if filter_count else 'false' }}" aria-controls="filter-panel">
+      <i class="bi bi-sliders" aria-hidden="true"></i><span class="toolbar-label">Filters</span>{% if filter_count %}<span class="filter-count" aria-label="{{ filter_count }} active">{{ filter_count }}</span>{% endif %}
+    </button>
+    <div class="toolbar-spacer"></div>
+    <label class="visually-hidden" for="sort">Sort by</label>
+    <select class="form-select" id="sort" name="sort">
+      {% for key, label in SORT_OPTIONS.items() %}<option value="{{ key }}" {{ 'selected' if filters.sort == key }}>{{ label }}</option>{% endfor %}
+    </select>
+    <div class="view-switch" role="group" aria-label="Layout" data-layout-switch="library" data-layout-target="#library-items">
+      <button type="button" data-layout="grid" aria-pressed="true" aria-label="Grid view" title="Grid view"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i></button>
+      <button type="button" data-layout="list" aria-pressed="false" aria-label="List view" title="List view"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+    </div>
+  </div>
+
+  <div class="collapse{{ ' show' if filter_count }}" id="filter-panel">
+    <div class="filter-panel">
+      <div>
+        <label class="form-label" for="genre">Genre</label>
+        <select class="form-select" id="genre" name="genre">
+          <option value="">All genres</option>
+          {% for name, count in genres %}<option value="{{ name }}" {{ 'selected' if filters.genre|lower == name|lower }}>{{ name }} ({{ count }})</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="tag">Tag</label>
+        <select class="form-select" id="tag" name="tag">
+          <option value="">All tags</option>
+          {% for name, count in tags %}<option value="{{ name }}" {{ 'selected' if filters.tag == name }}>#{{ name }} ({{ count }})</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="status">Status</label>
+        <select class="form-select" id="status" name="status">
+          <option value="">Any status</option>
+          {% for key, label in STATUSES.items() %}<option value="{{ key }}" {{ 'selected' if filters.status == key }}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="rating">Minimum rating</label>
+        <select class="form-select" id="rating" name="rating">
+          <option value="">Any rating</option>
+          {% for r in [5, 4, 3, 2, 1] %}<option value="{{ r }}" {{ 'selected' if filters.min_rating == r }}>{{ r }} star{{ 's' if r > 1 }}{{ ' & up' if r < 5 }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-panel-actions">
+        <div class="form-check form-switch me-auto mb-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="favourites" name="favourites" value="1" {{ 'checked' if filters.favourites_only }}>
+          <label class="form-check-label" for="favourites"><i class="bi bi-heart-fill text-danger" aria-hidden="true"></i> Favourites only</label>
+        </div>
+        {% if filters.has_filters or filters.sort != 'recent' %}<a class="btn btn-ghost btn-sm" href="/items">Reset</a>{% endif %}
+        <button class="btn btn-primary btn-sm filter-apply" type="submit">Apply filters</button>
+      </div>
+    </div>
+  </div>
+</form>
+
+{% if filters.has_filters %}
+<div class="active-filters" aria-label="Active filters">
+  {% if filters.q %}<a class="chip chip-filter" href="{{ query_string(query, q='') or '/items' }}">“{{ filters.q }}”<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove search</span></a>{% endif %}
+  {% if filters.media_type %}<a class="chip chip-filter" href="{{ query_string(query, type='') or '/items' }}">{{ media_meta(filters.media_type).plural }}<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove type filter</span></a>{% endif %}
+  {% if filters.genre %}<a class="chip chip-filter" href="{{ query_string(query, genre='') or '/items' }}">{{ filters.genre }}<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove genre filter</span></a>{% endif %}
+  {% if filters.tag %}<a class="chip chip-filter" href="{{ query_string(query, tag='') or '/items' }}">#{{ filters.tag }}<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove tag filter</span></a>{% endif %}
+  {% if filters.status %}<a class="chip chip-filter" href="{{ query_string(query, status='') or '/items' }}">{{ STATUSES[filters.status] }}<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove status filter</span></a>{% endif %}
+  {% if filters.min_rating %}<a class="chip chip-filter" href="{{ query_string(query, rating='') or '/items' }}">{{ filters.min_rating }}+ stars<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove rating filter</span></a>{% endif %}
+  {% if filters.favourites_only %}<a class="chip chip-filter" href="{{ query_string(query, favourites='') or '/items' }}">Favourites<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove favourites filter</span></a>{% endif %}
+  <a class="btn btn-link btn-sm" href="/items">Clear all</a>
+</div>
+{% endif %}
+
+<h2 class="visually-hidden">Items</h2>
+<p class="results-meta" aria-live="polite">
+  {% if filters.has_filters %}{{ result.total }} matching item{{ 's' if result.total != 1 }}{% else %}Showing {{ result.items|length }} of {{ result.total }}{% endif %}
+</p>
+
+{% if result.items %}
+<div class="item-grid" id="library-items" data-stagger>
+  {% for item in result.items %}{% include "partials/_item_card.html" %}{% endfor %}
+</div>
+<script>try { if (localStorage.getItem("curio:layout:library") === "list") { document.getElementById("library-items").classList.add("is-list"); } } catch (e) {}</script>
+{{ ui.pagination(result.page, result.pages, query) }}
+{% else %}
+  {{ ui.empty_state("bi-search", "No items match your filters",
+     "Try a different search term or remove a filter to see more of your library.", "/items", "Clear filters", "/discover?q=" ~ filters.q|urlencode if filters.q else None, "Search online instead") }}
+{% endif %}
+{% endif %}
+{% endblock %}
+
+<!-- TEMPLATE: landing.html -->
+{% extends "layouts/public.html" %}
+
+{% block body_class %}public-body landing-body{% endblock %}
+
+{% block content %}
+{# The tagline is set word by word so the words can rise in turn; the plain sentence stays for screen readers. #}
+{% set sentences = tagline.split('. ', 1) %}
+<section class="landing-hero" aria-labelledby="hero-title">
+  <div class="hero-glow" aria-hidden="true"><span></span><span></span></div>
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow"><i class="bi bi-stars" aria-hidden="true"></i>Your personal interest library</p>
+      <h1 class="hero-title" id="hero-title"><span class="visually-hidden">{{ tagline }}</span><span class="hero-words" aria-hidden="true">
+        {%- for word in (sentences[0] ~ ('.' if sentences|length > 1 else '')).split() %}<span class="w" style="--w: {{ loop.index0 }}">{{ word }}</span> {% endfor %}
+        {%- if sentences|length > 1 %}<br>{% for word in sentences[1].split() %}<span class="w" style="--w: {{ loop.index0 + 4 }}">{% if loop.first %}<em>{{ word }}</em>{% else %}{{ word }}{% endif %}</span> {% endfor %}{% endif -%}
+      </span></h1>
+      <p class="hero-lead">
+        {{ app_name }} is a calm, beautiful home for the books, films, shows, songs and albums you love.
+        Rate them, annotate them, gather them into collections — and get thoughtful suggestions for what to enjoy next.
+      </p>
+      <div class="hero-actions">
+        {% if user %}
+        <a class="btn btn-accent btn-lg" href="/dashboard">Open your library<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        <a class="btn btn-glass btn-lg" href="/discover">Explore Discover</a>
+        {% else %}
+        <a class="btn btn-accent btn-lg" href="/register">Sign up — it’s free<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        <a class="btn btn-glass btn-lg" href="#how-it-works">Explore {{ app_name }}</a>
+        {% endif %}
+      </div>
+      <div class="hero-sources">
+        <span>Details and artwork from</span>
+        <span class="pill">TMDB</span><span class="pill">Google Books</span><span class="pill">iTunes</span>
+      </div>
+    </div>
+
+    <div class="hero-art" aria-hidden="true">
+      <div class="faux faux-lantern faux-1"><span class="faux-title">The Lantern Keeper</span><span class="faux-by">Mara Ashdown</span></div>
+      <div class="faux faux-atlas poster faux-2"><span class="faux-title">Midnight Atlas</span><span class="faux-by">A film by Ren Okafor</span></div>
+      <div class="faux faux-salt faux-3"><span class="faux-title">Salt &amp; Signal</span><span class="faux-by">Ines Calloway</span></div>
+      <div class="faux faux-moons square faux-4"><span class="faux-title">Paper Moons</span><span class="faux-by">The Quiet Hours</span></div>
+      <div class="faux faux-field square faux-5"><span class="faux-title">Fieldwork</span><span class="faux-by">Okoro Ensemble</span></div>
+      <div class="float-card float-rec"><i class="bi bi-stars"></i><div><strong>Because you love slow sci-fi</strong><small>92% match · Midnight Atlas</small></div></div>
+      <div class="float-card float-col"><i class="bi bi-heart-fill float-heart"></i><div><strong>Weekend watchlist</strong><small>12 items · shared</small></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="landing-section" id="how-it-works" aria-labelledby="how-title">
+  <div class="wrap">
+    <div class="section-intro center" data-animate>
+      <p class="eyebrow">How it works</p>
+      <h2 class="display-heading" id="how-title">From “I loved that” to <em>“what’s next?”</em></h2>
+      <p>{{ app_name }} learns from what you save. The more you rate and tag, the sharper your suggestions become.</p>
+    </div>
+    <ol class="steps" data-stagger>
+      <li class="step-card">
+        <span class="step-n" aria-hidden="true">01</span>
+        <h3>Save what you love</h3>
+        <p>Search TMDB, Google Books or iTunes, pick the right match and {{ app_name }} fills in the details and artwork.</p>
+        <div class="step-visual" aria-hidden="true">
+          <div class="mock-search"><i class="bi bi-search"></i>the lantern keeper</div>
+          <div class="mock-row"><span class="mock-thumb faux-lantern"></span><span class="mock-lines"><span></span><span></span></span></div>
+          <div class="mock-row"><span class="mock-thumb faux-salt"></span><span class="mock-lines"><span></span><span></span></span></div>
+        </div>
+      </li>
+      <li class="step-card">
+        <span class="step-n" aria-hidden="true">02</span>
+        <h3>Make it yours</h3>
+        <p>Rate it, mark it as a favourite, tag it and jot down a private note about why it mattered.</p>
+        <div class="step-visual" aria-hidden="true">
+          <span class="stars stars-lg"><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star"></i></span>
+          <div class="label-row mt-3"><span class="tag-link">#comfort read</span><span class="tag-link">#rainy day</span><span class="genre-link">Mystery</span></div>
+        </div>
+      </li>
+      <li class="step-card">
+        <span class="step-n" aria-hidden="true">03</span>
+        <h3>Discover what’s next</h3>
+        <p>Get ranked suggestions with clear reasons — “because you enjoy Science Fiction and Mystery”.</p>
+        <div class="step-visual" aria-hidden="true">
+          <div class="mock-row mt-0"><span class="mock-thumb faux-atlas"></span><span class="mock-lines"><span></span><span></span></span><span class="pill pill-suggested">94%</span></div>
+          <ul class="rec-reasons"><li><i class="bi bi-stars"></i><span>Because you enjoy Science Fiction</span></li></ul>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="landing-section pt-0" id="features" aria-labelledby="features-title">
+  <div class="wrap">
+    <div class="section-intro" data-animate>
+      <p class="eyebrow">Everything in one place</p>
+      <h2 class="display-heading" id="features-title">A home for every <em>favourite</em></h2>
+      <p>Built for people who love stories, songs and ideas — and want to remember them.</p>
+    </div>
+    <div class="features" data-stagger>
+      <div class="feature">
+        <div class="feature-icon" aria-hidden="true"><i class="bi bi-collection"></i></div>
+        <h3>Everything in one place</h3>
+        <p>Books, films, TV shows, songs and albums side by side, with covers and details filled in automatically.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon" aria-hidden="true"><i class="bi bi-folder2-open"></i></div>
+        <h3>Collections that feel curated</h3>
+        <p>Gather favourites into lists like “Cosy winter reads” or “Road-trip albums” and browse them like a shelf.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon" aria-hidden="true"><i class="bi bi-star"></i></div>
+        <h3>Ratings, notes and tags</h3>
+        <p>Rate on five stars, mark favourites, tag freely and keep private notes about the moments that stayed with you.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon" aria-hidden="true"><i class="bi bi-compass"></i></div>
+        <h3>Suggestions that explain themselves</h3>
+        <p>Every recommendation says why — your genres, creators, tags and ratings shape what comes next.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon" aria-hidden="true"><i class="bi bi-share"></i></div>
+        <h3>Share or export</h3>
+        <p>Publish a collection with an unguessable link, or download it as a polished PDF to keep or print.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon" aria-hidden="true"><i class="bi bi-shield-lock"></i></div>
+        <h3>Private by design</h3>
+        <p>Your notes and tags never appear on shared pages. Your library belongs to you.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="landing-section preview-band" id="discovery" aria-labelledby="discovery-title">
+  <div class="wrap preview-grid">
+    <div data-animate>
+      <p class="eyebrow">Discovery</p>
+      <h2 class="display-heading" id="discovery-title">Recommendations with a <em>reason</em></h2>
+      <p class="text-muted fs-5 mb-0">
+        {{ app_name }} looks at what you rate highly, favourite and tag, then ranks suggestions from its catalogue,
+        the community and — if you like — TMDB, Google Books and iTunes. Each one tells you why it was chosen.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="{{ '/recommendations' if user else '/register' }}">{{ 'See your recommendations' if user else 'Get personal suggestions' }}</a>
+      </div>
+    </div>
+    <div class="preview-cards" aria-hidden="true" data-stagger>
+      <div class="preview-card">
+        <div class="position-relative"><div class="faux faux-atlas poster"><span class="faux-title">Midnight Atlas</span><span class="faux-by">Ren Okafor</span></div><span class="match-badge" style="--m: 94">94% match</span></div>
+        <span class="preview-title">Midnight Atlas</span>
+        <ul class="rec-reasons"><li><i class="bi bi-stars"></i><span>Because you enjoy Science Fiction</span></li></ul>
+      </div>
+      <div class="preview-card">
+        <div class="position-relative"><div class="faux faux-orchard"><span class="faux-title">The Quiet Orchard</span><span class="faux-by">Ada Fenwick</span></div><span class="match-badge" style="--m: 88">88% match</span></div>
+        <span class="preview-title">The Quiet Orchard</span>
+        <ul class="rec-reasons"><li><i class="bi bi-stars"></i><span>Matches your tag #comfort read</span></li></ul>
+      </div>
+      <div class="preview-card">
+        <div class="position-relative"><div class="faux faux-moons square"><span class="faux-title">Paper Moons</span><span class="faux-by">The Quiet Hours</span></div><span class="match-badge" style="--m: 81">81% match</span></div>
+        <span class="preview-title">Paper Moons</span>
+        <ul class="rec-reasons"><li><i class="bi bi-stars"></i><span>Because you love Ambient albums</span></li></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="landing-section" aria-labelledby="cta-title">
+  <div class="wrap">
+    <div class="cta-band" data-animate>
+      <div class="hero-glow" aria-hidden="true"><span></span><span></span></div>
+      <h2 id="cta-title">Start your collection <em>today</em></h2>
+      <p>Add your first favourite in seconds. {{ app_name }} takes care of the details.</p>
+      {% if user %}
+      <a class="btn btn-accent btn-lg" href="/items/new"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add your next favourite</a>
+      {% else %}
+      <a class="btn btn-accent btn-lg" href="/register">Create your free account</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+<!-- TEMPLATE: layouts/app.html -->
+{#- Signed-in application shell: sidebar (desktop), top bar with search, bottom navigation (mobile). -#}
+{% extends "base.html" %}
+{% import "partials/_macros.html" as ui with context %}
+
+{% block body_class %}app-body{% endblock %}
+
+{% block body %}
+<div class="app">
+  <aside class="sidebar" aria-label="Sidebar">
+    <span class="nav-marker" aria-hidden="true"></span>
+    <a class="brand" href="/dashboard">
+      <span class="brand-tile">{% include "partials/_logo.html" %}</span>
+      <span class="brand-name">{{ app_name }}</span>
+    </a>
+
+    <a class="btn btn-primary sidebar-add" href="/items/new" data-tooltip="Add item">
+      <i class="bi bi-plus-lg" aria-hidden="true"></i><span class="nav-label">Add item</span>
+    </a>
+
+    <nav aria-label="Primary">
+      <div class="nav-section">
+        <span class="nav-section-label">Library</span>
+        <ul class="nav-list">
+          {{ ui.nav_link("/dashboard", "bi-house-door", "Overview", active == "dashboard") }}
+          {{ ui.nav_link("/items", "bi-collection", "My Library", active == "items") }}
+          {{ ui.nav_link("/collections", "bi-folder2-open", "Collections", active == "collections") }}
+        </ul>
+      </div>
+      <div class="nav-section">
+        <span class="nav-section-label">Explore</span>
+        <ul class="nav-list">
+          {{ ui.nav_link("/discover", "bi-compass", "Discover", active == "discover") }}
+          {{ ui.nav_link("/recommendations", "bi-stars", "Recommendations", active == "recommendations") }}
+        </ul>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <ul class="nav-list" aria-label="Account">
+        {{ ui.nav_link("/profile", None, "Profile", active == "profile", avatar=user.initials, key="profile") }}
+        {{ ui.nav_link("/profile#settings", "bi-gear", "Settings", False, key="settings") }}
+      </ul>
+      <button type="button" class="nav-item-link sidebar-collapse-btn" data-sidebar-toggle aria-expanded="true" data-tooltip="Expand sidebar">
+        <i class="bi bi-chevron-double-left" aria-hidden="true"></i><span class="nav-label" data-sidebar-toggle-label>Collapse sidebar</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar" data-scroll-header>
+      <a class="brand topbar-brand" href="/dashboard">
+        <span class="brand-tile">{% include "partials/_logo.html" %}</span>
+        <span class="brand-name">{{ app_name }}</span>
+      </a>
+
+      <div class="topbar-context">
+        {% block topbar %}{% endblock %}
+      </div>
+
+      <form class="global-search" role="search" method="get" action="/items" data-global-search>
+        <div class="input-icon">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <label class="visually-hidden" for="global-q">Search your library</label>
+          <input id="global-q" class="form-control" type="search" name="q" maxlength="100"
+                 placeholder="Search your library…" autocomplete="off" spellcheck="false"
+                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="global-results">
+          <kbd class="kbd-hint" aria-hidden="true">/</kbd>
+        </div>
+        <div class="search-panel" id="global-results" role="listbox" aria-label="Search suggestions" hidden></div>
+      </form>
+
+      <div class="topbar-actions">
+        <button class="btn btn-ghost btn-icon search-toggle" type="button" aria-label="Search your library" aria-expanded="false" data-search-toggle>
+          <i class="bi bi-search" aria-hidden="true"></i>
+        </button>
+        <div class="dropdown">
+          <button class="avatar-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for {{ user.name }}">
+            <span class="avatar" aria-hidden="true">{{ user.initials }}</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li>
+              <div class="menu-user">
+                <span class="avatar" aria-hidden="true">{{ user.initials }}</span>
+                <div class="min-w-0"><strong>{{ user.name }}</strong><span>@{{ user.username }}</span></div>
+              </div>
+            </li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="/profile"><i class="bi bi-person" aria-hidden="true"></i>Profile</a></li>
+            <li><a class="dropdown-item" href="/profile#settings"><i class="bi bi-gear" aria-hidden="true"></i>Settings</a></li>
+            <li class="d-lg-none"><a class="dropdown-item" href="/recommendations"><i class="bi bi-stars" aria-hidden="true"></i>Recommendations</a></li>
+            <li><a class="dropdown-item" href="/export/library.pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Export library (PDF)</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li>
+              <form method="post" action="/logout">
+                {{ ui.csrf_field() }}
+                <button class="dropdown-item text-danger" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Log out</button>
+              </form>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="content" tabindex="-1">
+      {% block content %}{% endblock %}
+      <footer class="app-footer">
+        <span>{{ app_name }} · <em>{{ tagline }}</em></span>
+        <span>Metadata from TMDB, Google Books and iTunes. This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+      </footer>
+    </main>
+  </div>
+</div>
+
+<nav class="bottom-nav" aria-label="Primary">
+  <a href="/dashboard"{% if active == "dashboard" %} aria-current="page"{% endif %}><i class="bi bi-house-door" aria-hidden="true"></i>Home</a>
+  <a href="/items"{% if active == "items" %} aria-current="page"{% endif %}><i class="bi bi-collection" aria-hidden="true"></i>Library</a>
+  <a href="/items/new" class="bottom-add"><span class="bottom-add-icon" aria-hidden="true"><i class="bi bi-plus-lg"></i></span>Add</a>
+  <a href="/collections"{% if active == "collections" %} aria-current="page"{% endif %}><i class="bi bi-folder2-open" aria-hidden="true"></i>Collections</a>
+  <a href="/discover"{% if active in ("discover", "recommendations") %} aria-current="page"{% endif %}><i class="bi bi-compass" aria-hidden="true"></i>Discover</a>
+</nav>
+{% endblock %}
+
+<!-- TEMPLATE: layouts/auth.html -->
+{#- Log in / register: brand panel beside the form (the panel is hidden on small screens). -#}
+{% extends "base.html" %}
+
+{% block body_class %}auth-body{% endblock %}
+
+{% block body %}
+<div class="auth">
+  <aside class="auth-aside">
+    <div class="hero-glow" aria-hidden="true"><span></span><span></span></div>
+    <a class="brand" href="/">
+      <span class="brand-tile">{% include "partials/_logo.html" %}</span>
+      <span class="brand-name">{{ app_name }}</span>
+    </a>
+    <div>
+      <div class="auth-art" aria-hidden="true">
+        <div class="faux faux-lantern faux-1"><span class="faux-title">The Lantern Keeper</span><span class="faux-by">Mara Ashdown</span></div>
+        <div class="faux faux-atlas poster faux-2"><span class="faux-title">Midnight Atlas</span><span class="faux-by">Ren Okafor</span></div>
+        <div class="faux faux-salt faux-3"><span class="faux-title">Salt &amp; Signal</span><span class="faux-by">Ines Calloway</span></div>
+        <div class="faux faux-moons square faux-4"><span class="faux-title">Paper Moons</span><span class="faux-by">The Quiet Hours</span></div>
+      </div>
+      <h2>{{ tagline }}</h2>
+      <p>Books, films, shows, songs and albums — gathered in one calm, beautiful library that is entirely yours.</p>
+    </div>
+    <ul class="auth-points">
+      <li><i class="bi bi-check2-circle" aria-hidden="true"></i>Details and artwork filled in for you</li>
+      <li><i class="bi bi-check2-circle" aria-hidden="true"></i>Recommendations that explain themselves</li>
+      <li><i class="bi bi-check2-circle" aria-hidden="true"></i>Share collections or export them as PDFs</li>
+    </ul>
+  </aside>
+
+  <main id="main" class="auth-main page-enter" tabindex="-1">
+    <div class="auth-form">
+      <a class="brand auth-mobile-brand" href="/">
+        <span class="brand-tile">{% include "partials/_logo.html" %}</span>
+        <span class="brand-name">{{ app_name }}</span>
+      </a>
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+{% endblock %}
+
+<!-- TEMPLATE: layouts/public.html -->
+{#- Public pages (landing, shared collections, errors for visitors): marketing header and footer. -#}
+{% extends "base.html" %}
+
+{% block body_class %}public-body{% endblock %}
+
+{% block body %}
+<header class="public-header" data-scroll-header>
+  <div class="wrap public-nav">
+    <a class="brand" href="/">
+      <span class="brand-tile">{% include "partials/_logo.html" %}</span>
+      <span class="brand-name">{{ app_name }}</span>
+    </a>
+    <ul class="public-links">
+      <li><a href="/#how-it-works">How it works</a></li>
+      <li><a href="/#features">Features</a></li>
+      <li><a href="/#discovery">Discovery</a></li>
+    </ul>
+    <div class="public-cta">
+      {% if user %}
+      <a class="btn btn-primary btn-sm" href="/dashboard">Open your library<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      {% else %}
+      <a class="btn btn-ghost btn-sm" href="/login">Log in</a>
+      <a class="btn btn-primary btn-sm" href="/register">Sign up</a>
+      {% endif %}
+    </div>
+  </div>
+</header>
+
+<main id="main" class="public-main" tabindex="-1">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/">
+          <span class="brand-tile">{% include "partials/_logo.html" %}</span>
+          <span class="brand-name">{{ app_name }}</span>
+        </a>
+        <p class="footer-tagline">{{ tagline }}</p>
+      </div>
+      <div>
+        <h3>Product</h3>
+        <ul>
+          <li><a href="/#how-it-works">How it works</a></li>
+          <li><a href="/#features">Features</a></li>
+          <li><a href="/#discovery">Recommendations</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Account</h3>
+        <ul>
+          {% if user %}
+          <li><a href="/dashboard">Overview</a></li>
+          <li><a href="/items">My Library</a></li>
+          <li><a href="/profile">Profile</a></li>
+          {% else %}
+          <li><a href="/login">Log in</a></li>
+          <li><a href="/register">Create an account</a></li>
+          {% endif %}
+        </ul>
+      </div>
+    </div>
+    <div class="footer-small">
+      <span>&copy; {{ current_year() }} {{ app_name }}. Metadata from TMDB, Google Books and iTunes.</span>
+      <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+    </div>
+  </div>
+</footer>
+{% endblock %}
+
+<!-- TEMPLATE: partials/_item_card.html -->
+{#
+  Item card for grid and list views (the list layout is a CSS class on the grid).
+  Expects: item
+  Optional: readonly (bool)           - public/shared pages: no links or buttons
+            remove_from (Collection)  - shows a "remove from this collection" button
+#}
+{% import "partials/_macros.html" as ui with context %}
+<article class="item-card">
+  <div class="item-card-art">
+    {{ ui.cover(item, lookup=None if readonly else 'item') }}
+    {% if not readonly %}
+    <div class="item-card-actions">
+      <a class="art-action" href="/items/{{ item.id }}" tabindex="-1" aria-hidden="true"><i class="bi bi-eye" aria-hidden="true"></i>View</a>
+      <a class="art-action" href="/items/{{ item.id }}/edit"><i class="bi bi-pencil" aria-hidden="true"></i>Edit<span class="visually-hidden"> {{ item.title }}</span></a>
+    </div>
+    <button type="button" class="fav-toggle {{ 'is-active' if item.is_favourite }}" data-favourite-toggle data-item-id="{{ item.id }}"
+            aria-pressed="{{ 'true' if item.is_favourite else 'false' }}" aria-label="Favourite: {{ item.title }}"
+            title="{{ 'Remove from favourites' if item.is_favourite else 'Add to favourites' }}">
+      <i class="bi {{ 'bi-heart-fill' if item.is_favourite else 'bi-heart' }}" aria-hidden="true"></i>
+    </button>
+    {% elif item.is_favourite %}
+    <span class="fav-toggle is-active" title="Favourite"><i class="bi bi-heart-fill" aria-hidden="true"></i><span class="visually-hidden">Favourite</span></span>
+    {% endif %}
+  </div>
+  <div class="item-card-body">
+    <div class="item-card-heading">
+      <h3 class="item-card-title">
+        {% if readonly %}{{ item.title }}{% else %}<a class="item-card-link" href="/items/{{ item.id }}">{{ item.title }}</a>{% endif %}
+      </h3>
+      <p class="item-card-creator">{{ item.creator or '' }}{% if item.creator and item.release_year %} · {% endif %}{{ item.release_year or '' }}{% if not item.creator and not item.release_year %}&nbsp;{% endif %}</p>
+    </div>
+    <div class="item-card-meta">
+      {{ ui.type_label(item.media_type) }}
+      {{ ui.stars(item.rating) }}
+      {% if not readonly %}{{ ui.status_pill(item.status, item.status_label) }}{% endif %}
+    </div>
+    {% if remove_from %}
+    <form class="item-card-extra" method="post" action="/collections/{{ remove_from.id }}/items/{{ item.id }}/remove"
+          data-confirm="Remove “{{ item.title }}” from this collection? It stays in your library." data-confirm-label="Remove">
+      {{ ui.csrf_field() }}
+      <button class="btn btn-sm btn-ghost remove-btn" type="submit"><i class="bi bi-dash-circle" aria-hidden="true"></i>Remove<span class="visually-hidden"> {{ item.title }} from this collection</span></button>
+    </form>
+    {% endif %}
+  </div>
+</article>
+
+<!-- TEMPLATE: partials/_logo.html -->
+<img src="/static/img/logo-mark.png" alt="" width="36" height="34">
+
+<!-- TEMPLATE: partials/_macros.html -->
+{# Reusable UI macros. Import with: {% import "partials/_macros.html" as ui with context %} #}
+
+{# --- Forms ----------------------------------------------------------------- #}
+{% macro csrf_field() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+{%- endmacro %}
+
+{% macro password_toggle(target_id) -%}
+<button type="button" class="password-toggle" data-password-toggle="#{{ target_id }}"
+        aria-label="Show password" aria-pressed="false" title="Show password">
+  <i class="bi bi-eye" aria-hidden="true"></i>
+</button>
+{%- endmacro %}
+
+{% macro invalid(errors, name) -%}
+{% if errors and errors.get(name) %} is-invalid{% endif %}
+{%- endmacro %}
+
+{% macro field_error(errors, name) -%}
+{% if errors and errors.get(name) %}<div class="invalid-feedback d-block">{{ errors[name] }}</div>{% endif %}
+{%- endmacro %}
+
+{% macro form_errors(errors) -%}
+{% if errors and errors.get("__all__") %}
+<div class="form-errors" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><div>{{ errors["__all__"] }}</div></div>
+{% elif errors %}
+<div class="form-errors" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><div>Please correct the highlighted fields below.</div></div>
+{% endif %}
+{%- endmacro %}
+
+{# Star rating input. The extra hidden radio (value "") means "not rated"; a clear button can select it. #}
+{% macro star_input(value, id_prefix="rating", form_id=None, label_id=None) -%}
+<div class="star-input" role="radiogroup" {% if label_id %}aria-labelledby="{{ label_id }}"{% else %}aria-label="Your rating"{% endif %}>
+  {% for v in [5, 4, 3, 2, 1] %}
+  <input type="radio" id="{{ id_prefix }}-{{ v }}" name="rating" value="{{ v }}"{% if form_id %} form="{{ form_id }}"{% endif %} {{ 'checked' if value|string == v|string }}>
+  <label for="{{ id_prefix }}-{{ v }}" title="{{ v }} star{{ 's' if v > 1 }}"><i class="bi bi-star-fill" aria-hidden="true"></i><span class="visually-hidden">{{ v }} star{{ 's' if v > 1 }}</span></label>
+  {% endfor %}
+</div>
+<input type="radio" class="d-none" id="{{ id_prefix }}-none" name="rating" value=""{% if form_id %} form="{{ form_id }}"{% endif %} {{ 'checked' if not value }} tabindex="-1" aria-hidden="true">
+{%- endmacro %}
+
+{# --- Navigation ------------------------------------------------------------ #}
+{% macro nav_link(href, icon, label, current=False, avatar=None, key=None) -%}
+<li>
+  <a class="nav-item-link" href="{{ href }}" data-nav="{{ key or label|lower }}" data-tooltip="{{ label }}"{% if current %} aria-current="page"{% endif %}>
+    {% if avatar %}<span class="avatar avatar-sm" aria-hidden="true">{{ avatar }}</span>{% else %}<i class="bi {{ icon }}" aria-hidden="true"></i>{% endif %}
+    <span class="nav-label">{{ label }}</span>
+  </a>
+</li>
+{%- endmacro %}
+
+{# items: list of (label, href) pairs; the last one is the current page. #}
+{% macro breadcrumbs(items) -%}
+<nav aria-label="Breadcrumb">
+  <ol class="breadcrumbs">
+    {% for label, href in items %}
+    <li>{% if loop.last or not href %}<span aria-current="page">{{ label }}</span>{% else %}<a href="{{ href }}">{{ label }}</a>{% endif %}</li>
+    {% endfor %}
+  </ol>
+</nav>
+{%- endmacro %}
+
+{# --- Artwork & labels ------------------------------------------------------ #}
+{# lookup='item'   -> a missing cover is found and saved for this library item
+   lookup='search' -> a missing cover is found for a title outside the library (recommendations) #}
+{% macro cover(obj, mini=False, lookup=None) -%}
+{% set mtype = obj.media_type or "other" %}
+{% set auto = lookup and user and not obj.image_url and mtype in ('book', 'movie', 'tv', 'song', 'album') %}
+<div class="cover{% if mtype in SQUARE_ARTWORK_TYPES %} cover--square{% endif %}" data-type="{{ mtype }}"
+     {%- if auto %} data-cover-auto="{{ lookup }}"
+       {%- if lookup == 'item' %} data-item-id="{{ obj.id }}"
+       {%- else %} data-cover-title="{{ obj.title }}" data-cover-creator="{{ obj.creator or '' }}" data-cover-year="{{ obj.release_year or '' }}"{% endif %}
+     {%- endif %}>
+  <div class="cover-placeholder{{ ' is-mini' if mini }}" aria-hidden="true">
+    <i class="bi {{ media_meta(mtype).icon }}"></i>
+    {% if not mini %}<span>{{ obj.title }}</span>{% endif %}
+  </div>
+  {% if obj.image_url %}
+  <img class="cover-img" src="{{ obj.image_url }}" alt="Cover of {{ obj.title }}" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{% macro mosaic(collection, square=False) -%}
+{% set covers = collection.cover_images %}
+<div class="mosaic{{ ' mosaic-square' if square }}" data-count="{{ covers|length }}" aria-hidden="true">
+  {% if covers %}
+    {% for url in covers %}<img src="{{ url }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-mosaic-img>{% endfor %}
+  {% else %}
+    <div class="mosaic-empty">{{ collection.name[:1]|upper }}</div>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{% macro stars(rating, show_empty=False) -%}
+{% if rating %}
+<span class="stars" role="img" aria-label="Rated {{ rating }} out of 5">{% for i in range(1, 6) %}<i class="bi {{ 'bi-star-fill' if i <= rating else 'bi-star' }}" aria-hidden="true"></i>{% endfor %}</span>
+{% elif show_empty %}
+<span class="small text-muted">Not rated</span>
+{% endif %}
+{%- endmacro %}
+
+{% macro status_pill(status, label) -%}
+<span class="pill status-pill" data-status="{{ status }}">{{ label }}</span>
+{%- endmacro %}
+
+{% macro type_label(media_type) -%}
+{% set meta = media_meta(media_type) %}
+<span class="type-label"><i class="bi {{ meta.icon }}" aria-hidden="true"></i>{{ meta.label }}</span>
+{%- endmacro %}
+
+{# --- Feedback --------------------------------------------------------------- #}
+{% macro empty_state(icon, title, text, action_url=None, action_label=None, secondary_url=None, secondary_label=None, art=False) -%}
+<div class="empty">
+  {% if art %}
+  <div class="empty-art" aria-hidden="true"><span></span><span></span><span></span></div>
+  {% else %}
+  <div class="empty-icon" aria-hidden="true"><i class="bi {{ icon }}"></i></div>
+  {% endif %}
+  <h2 class="empty-title">{{ title }}</h2>
+  <p class="empty-text">{{ text }}</p>
+  {% if action_url or secondary_url %}
+  <div class="empty-actions">
+    {% if action_url %}<a class="btn btn-primary" href="{{ action_url }}">{{ action_label }}</a>{% endif %}
+    {% if secondary_url %}<a class="btn btn-secondary" href="{{ secondary_url }}">{{ secondary_label }}</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{% macro scroller_buttons() -%}
+<button class="scroller-btn prev" type="button" data-scroll="-1" aria-label="Scroll back"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+<button class="scroller-btn next" type="button" data-scroll="1" aria-label="Scroll forward"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+{%- endmacro %}
+
+{# --- Charts ------------------------------------------------------------------ #}
+{% macro view_toggle() -%}
+<button type="button" class="view-toggle" data-view-toggle aria-pressed="false" title="Switch between the chart and a data table">
+  <i class="bi bi-table" aria-hidden="true"></i><span>Table</span>
+</button>
+{%- endmacro %}
+
+{% macro chart_head(id, title, subtitle=None, toggle=True, link_url=None, link_label=None) -%}
+<div class="chart-head">
+  <div>
+    <h3 id="{{ id }}" class="chart-title">{{ title }}</h3>
+    {% if subtitle %}<p class="chart-sub">{{ subtitle }}</p>{% endif %}
+  </div>
+  {% if link_url or toggle %}
+  <div class="chart-actions">
+    {% if link_url %}<a href="{{ link_url }}">{{ link_label }}</a>{% endif %}
+    {% if toggle %}{{ view_toggle() }}{% endif %}
+  </div>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{# One ranked bar. The whole row is the hover/focus target (bigger than the mark);
+   when `href` is given the row is a link, otherwise it is focusable for the tooltip. #}
+{% macro hbar_row(label, count, percent, series=None, href=None, tip_label=None) -%}
+{% set tip = tip_label or label %}
+{% set items_text = count ~ ' item' ~ ('s' if count != 1 else '') %}
+{% set body %}
+  <span class="hbar-label">{{ label }}</span>
+  <span class="hbar-track">
+    <span class="hbar-fill{{ ' is-zero' if not count }}" style="--p: {{ percent|round(2) }}"></span>
+    <span class="hbar-value">{{ count }}</span>
+  </span>
+{% endset %}
+<li>
+  {% if href %}
+  <a class="hbar" href="{{ href }}" {% if series %}data-series="{{ series }}"{% endif %}
+     data-tip-value="{{ items_text }}" data-tip-label="{{ tip }}" aria-label="{{ tip }}: {{ items_text }}">{{ body }}</a>
+  {% else %}
+  <div class="hbar" tabindex="0" {% if series %}data-series="{{ series }}"{% endif %}
+       data-tip-value="{{ items_text }}" data-tip-label="{{ tip }}" aria-label="{{ tip }}: {{ items_text }}">{{ body }}</div>
+  {% endif %}
+</li>
+{%- endmacro %}
+
+{# --- Pagination ---------------------------------------------------------------- #}
+{% macro pagination(page, pages, params) -%}
+{% if pages > 1 %}
+<nav aria-label="Pagination">
+  <ul class="pagination justify-content-center flex-wrap">
+    <li class="page-item {{ 'disabled' if page <= 1 }}">
+      <a class="page-link" href="{{ query_string(params, page=page - 1) if page > 1 else '#' }}" aria-label="Previous page"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+    </li>
+    {% for p in range(1, pages + 1) %}
+      {% if p == 1 or p == pages or (p - page)|abs <= 2 %}
+      <li class="page-item {{ 'active' if p == page }}" {% if p == page %}aria-current="page"{% endif %}>
+        <a class="page-link" href="{{ query_string(params, page=p) }}">{{ p }}</a>
+      </li>
+      {% elif (p - page)|abs == 3 %}
+      <li class="page-item disabled"><span class="page-link">…</span></li>
+      {% endif %}
+    {% endfor %}
+    <li class="page-item {{ 'disabled' if page >= pages }}">
+      <a class="page-link" href="{{ query_string(params, page=page + 1) if page < pages else '#' }}" aria-label="Next page"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    </li>
+  </ul>
+</nav>
+{% endif %}
+{%- endmacro %}
+
+<!-- TEMPLATE: partials/_recommendation_card.html -->
+{# Recommendation card. Expects: rec (Recommendation), next_url (str).
+   Optional: rec_layout = 'row' for the wide horizontal card used on the overview. #}
+{% import "partials/_macros.html" as ui with context %}
+{% set c = rec.item %}
+<article class="rec-card{{ ' rec-card-row' if rec_layout == 'row' }}">
+  <div class="item-card-art" data-tilt>
+    {{ ui.cover(c, lookup='search') }}
+    {% if rec.match_percent %}<span class="match-badge" style="--m: {{ rec.match_percent }}" title="How closely this matches your taste, compared with your other suggestions">{{ rec.match_percent }}% match</span>{% endif %}
+  </div>
+  <div class="min-w-0">
+    {{ ui.type_label(c.media_type) }}
+    <h3 class="item-card-title mt-1">{{ c.title }}</h3>
+    <p class="item-card-creator">{{ c.creator or '' }}{% if c.creator and c.release_year %} · {% endif %}{{ c.release_year or '' }}</p>
+    {% if rec.reasons %}
+    <ul class="rec-reasons" aria-label="Why it was suggested">
+      {% for reason in rec.reasons %}<li><i class="bi bi-stars" aria-hidden="true"></i><span>{{ reason }}</span></li>{% endfor %}
+    </ul>
+    {% endif %}
+    <p class="rec-source">
+      {% if c.origin == 'online' %}<i class="bi bi-cloud" aria-hidden="true"></i>From {{ EXTERNAL_SOURCES.get(c.source, c.source) }}
+      {% elif c.origin == 'community' %}<i class="bi bi-people" aria-hidden="true"></i>Shared by the community
+      {% else %}<i class="bi bi-bookmark-star" aria-hidden="true"></i>From the {{ app_name }} catalogue{% endif %}
+    </p>
+  </div>
+  <div class="rec-actions">
+    <form method="post" action="/recommendations/save" data-ajax-save>
+      {{ ui.csrf_field() }}
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <input type="hidden" name="media_type" value="{{ c.media_type }}">
+      <input type="hidden" name="title" value="{{ c.title }}">
+      <input type="hidden" name="creator" value="{{ c.creator or '' }}">
+      <input type="hidden" name="release_year" value="{{ c.release_year or '' }}">
+      <input type="hidden" name="description" value="{{ c.description or '' }}">
+      <input type="hidden" name="genres" value="{{ c.genres|join(',') }}">
+      <input type="hidden" name="keywords" value="{{ c.keywords|join(',') }}">
+      <input type="hidden" name="image_url" value="{{ c.image_url or '' }}">
+      <input type="hidden" name="external_source" value="{{ c.source if c.source in EXTERNAL_SOURCES else 'manual' }}">
+      <input type="hidden" name="external_id" value="{{ c.external_id or '' }}">
+      <input type="hidden" name="external_url" value="{{ c.external_url or '' }}">
+      <button class="btn btn-sm btn-outline-primary rec-save-btn" type="submit"><i class="bi bi-bookmark-plus" aria-hidden="true"></i><span>Add to wishlist</span></button>
+    </form>
+    {% if c.external_url %}
+    <a class="btn btn-sm btn-ghost" href="{{ c.external_url }}" target="_blank" rel="noopener noreferrer">View details<i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>
+    {% endif %}
+  </div>
+</article>
+
+<!-- TEMPLATE: profile/profile.html -->
+{% extends "layouts/app.html" %}
+{% import "partials/_macros.html" as ui with context %}
+
+{% block title %}Profile and settings · {{ app_name }}{% endblock %}
+{% block topbar %}{{ ui.breadcrumbs([("Profile and settings", None)]) }}{% endblock %}
+
+{% block content %}
+{# Settings opens first when one of its forms came back with an error. #}
+{% set settings_first = password_errors or delete_errors %}
+
+<section class="profile-head hero-band" aria-labelledby="profile-name">
+  <span class="avatar avatar-xl" aria-hidden="true">{{ user.initials }}</span>
+  <div class="min-w-0">
+    <h1 id="profile-name">{{ user.name }}</h1>
+    <p class="profile-handle">@{{ user.username }} · Member since {{ user.created_at|datefmt("%B %Y") }}</p>
+    {% if user.bio %}<p class="mt-2 mb-0">{{ user.bio }}</p>{% endif %}
+  </div>
+  <div class="profile-stats">
+    <a class="profile-stat text-decoration-none" href="/items"><strong data-count-up="{{ summary.item_count }}">{{ summary.item_count }}</strong><span>Items</span></a>
+    <a class="profile-stat text-decoration-none" href="/collections"><strong data-count-up="{{ summary.collection_count }}">{{ summary.collection_count }}</strong><span>Collections</span></a>
+    <a class="profile-stat text-decoration-none" href="/items?favourites=1"><strong data-count-up="{{ summary.favourite_count }}">{{ summary.favourite_count }}</strong><span>Favourites</span></a>
+  </div>
+</section>
+
+<div class="tabs-underline" role="tablist" aria-label="Profile and settings" data-tabs>
+  <a class="tab" href="#profile" role="tab" id="tab-profile" data-tab="profile" aria-controls="panel-profile" aria-selected="{{ 'false' if settings_first else 'true' }}"><i class="bi bi-person" aria-hidden="true"></i>Profile</a>
+  <a class="tab" href="#settings" role="tab" id="tab-settings" data-tab="settings" aria-controls="panel-settings" aria-selected="{{ 'true' if settings_first else 'false' }}"><i class="bi bi-gear" aria-hidden="true"></i>Settings</a>
+</div>
+
+<section id="panel-profile" role="tabpanel" aria-labelledby="tab-profile" data-tab-panel {% if settings_first %}data-tab-inactive{% endif %}>
+  <div class="settings-section">
+    <div>
+      <h2>Profile details</h2>
+      <p>Your display name appears on collections you share.</p>
+    </div>
+    <div class="settings-body">
+      {{ ui.form_errors(profile_errors) }}
+      <form method="post" action="/profile" novalidate class="row g-3">
+        {{ ui.csrf_field() }}
+        <div class="col-md-6">
+          <label class="form-label" for="username">Username</label>
+          <input class="form-control" id="username" type="text" value="{{ user.username }}" disabled aria-describedby="usernameHelp">
+          <div class="form-text" id="usernameHelp">Usernames can’t be changed.</div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="display_name">Display name</label>
+          <input class="form-control{{ ui.invalid(profile_errors, 'display_name') }}" id="display_name" name="display_name"
+                 type="text" maxlength="80" value="{{ values.display_name }}" autocomplete="name">
+          {{ ui.field_error(profile_errors, 'display_name') }}
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="email">Email</label>
+          <input class="form-control{{ ui.invalid(profile_errors, 'email') }}" id="email" name="email" type="email"
+                 maxlength="255" value="{{ values.email }}" required autocomplete="email">
+          {{ ui.field_error(profile_errors, 'email') }}
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="bio">Bio</label>
+          <textarea class="form-control{{ ui.invalid(profile_errors, 'bio') }}" id="bio" name="bio" rows="3" maxlength="500"
+                    placeholder="A few words about what you love to read, watch and listen to.">{{ values.bio }}</textarea>
+          {{ ui.field_error(profile_errors, 'bio') }}
+        </div>
+        <div class="col-12"><button class="btn btn-primary" type="submit">Save changes</button></div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" data-tab-panel {% if not settings_first %}data-tab-inactive{% endif %}>
+  <div class="settings-section">
+    <div>
+      <h2>Password</h2>
+      <p>Changing your password signs out your other devices.</p>
+    </div>
+    <div class="settings-body">
+      {{ ui.form_errors(password_errors) }}
+      <form method="post" action="/profile/password" novalidate class="row g-3">
+        {{ ui.csrf_field() }}
+        <div class="col-12">
+          <label class="form-label" for="current_password">Current password</label>
+          <div class="password-field">
+            <input class="form-control{{ ui.invalid(password_errors, 'current_password') }}" id="current_password"
+                   name="current_password" type="password" autocomplete="current-password" required>
+            {{ ui.password_toggle('current_password') }}
+          </div>
+          {{ ui.field_error(password_errors, 'current_password') }}
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="new_password">New password</label>
+          <div class="password-field">
+            <input class="form-control{{ ui.invalid(password_errors, 'new_password') }}" id="new_password" name="new_password"
+                   type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+            {{ ui.password_toggle('new_password') }}
+          </div>
+          {{ ui.field_error(password_errors, 'new_password') }}
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="confirm_password">Confirm new password</label>
+          <div class="password-field">
+            <input class="form-control{{ ui.invalid(password_errors, 'confirm_password') }}" id="confirm_password"
+                   name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+            {{ ui.password_toggle('confirm_password') }}
+          </div>
+          {{ ui.field_error(password_errors, 'confirm_password') }}
+        </div>
+        <div class="col-12"><button class="btn btn-primary" type="submit">Update password</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <div>
+      <h2>Your data</h2>
+      <p>Download everything in your library as a printable PDF.</p>
+    </div>
+    <div class="settings-body">
+      <a class="btn btn-secondary" href="/export/library.pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Export library (PDF)</a>
+      <p class="form-text mt-2 mb-0">Includes your ratings, tags and notes. Individual collections can be exported from their own pages.</p>
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <div>
+      <h2>Metadata sources</h2>
+      <p>Where {{ app_name }} looks up details and artwork.</p>
+    </div>
+    <div class="settings-body">
+      <ul class="source-list">
+        {% for source in sources %}
+        <li>
+          <div><strong>{{ source.name }}</strong><span>{{ source.note }}</span></div>
+          <span class="source-state {{ 'on' if source.enabled else 'off' }}">{{ 'Available' if source.enabled else 'Needs a key' }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <div>
+      <h2>Delete account</h2>
+      <p>Permanently removes your account, items, tags, collections and share links.</p>
+    </div>
+    <div class="settings-body danger-zone">
+      {{ ui.form_errors(delete_errors) }}
+      <form method="post" action="/profile/delete" class="row g-2 align-items-end"
+            data-confirm="Delete your {{ app_name }} account and all of its data permanently? This cannot be undone." data-confirm-title="Delete your account?" data-confirm-label="Delete account">
+        {{ ui.csrf_field() }}
+        <div class="col-sm-8">
+          <label class="form-label" for="delete_password">Confirm with your password</label>
+          <div class="password-field">
+            <input class="form-control{{ ui.invalid(delete_errors, 'delete_password') }}" id="delete_password" name="delete_password"
+                   type="password" autocomplete="current-password" required>
+            {{ ui.password_toggle('delete_password') }}
+          </div>
+        </div>
+        <div class="col-sm-4"><button class="btn btn-outline-danger w-100" type="submit">Delete account</button></div>
+        <div class="col-12">{{ ui.field_error(delete_errors, 'delete_password') }}</div>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+<!-- TEMPLATE: recommendations/_results.html -->
+{# The results part of the Recommendations page. Rendered inside the page, and on its own by
+   /recommendations/results when online suggestions arrive in the background.
+   Expects: result, selected_type, next_url, online_merged. #}
+{% import "partials/_macros.html" as ui with context %}
+{% if online_merged and not result.online_errors %}
+{% set online_count = result.recommendations|selectattr("item.origin", "equalto", "online")|list|length %}
+{# Read by curio.js after a background update and shown as a toast. #}
+<span hidden data-fragment-message="{{ ('Added ' ~ online_count ~ ' online suggestion' ~ ('s' if online_count != 1 else '')) if online_count else 'No new online matches this time. Your other suggestions are unchanged.' }}" data-variant="{{ 'success' if online_count else 'info' }}"></span>
+{% endif %}
+{% if result.online_errors %}
+<div class="notice" role="alert">
+  <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+  <div>Some online suggestions couldn’t be loaded: {{ result.online_errors|join(' ') }} Showing catalogue and community picks instead.</div>
+</div>
+{% endif %}
+
+{% if result.recommendations %}
+  {% set featured = result.recommendations[0] if not result.cold_start else None %}
+  {% if featured %}
+  {% set c = featured.item %}
+  <section class="rec-feature rec-card" aria-labelledby="featured-title" data-animate>
+    <div class="item-card-art" data-tilt>
+      {{ ui.cover(c, lookup='search') }}
+    </div>
+    <div class="min-w-0">
+      <p class="eyebrow"><i class="bi bi-trophy" aria-hidden="true"></i>Top match{% if featured.match_percent %} · {{ featured.match_percent }}%{% endif %}</p>
+      {{ ui.type_label(c.media_type) }}
+      <h2 class="rec-feature-title" id="featured-title">{{ c.title }}</h2>
+      <p class="text-muted mb-2">{{ c.creator or '' }}{% if c.creator and c.release_year %} · {% endif %}{{ c.release_year or '' }}</p>
+      {% if c.description %}<p class="clamp-3 mb-0">{{ c.description }}</p>{% endif %}
+      {% if featured.reasons %}
+      <ul class="rec-reasons" aria-label="Why it was suggested">
+        {% for reason in featured.reasons %}<li><i class="bi bi-stars" aria-hidden="true"></i><span>{{ reason }}</span></li>{% endfor %}
+      </ul>
+      {% endif %}
+      <div class="rec-feature-actions">
+        <form method="post" action="/recommendations/save" data-ajax-save>
+          {{ ui.csrf_field() }}
+          <input type="hidden" name="next" value="{{ next_url }}">
+          <input type="hidden" name="media_type" value="{{ c.media_type }}">
+          <input type="hidden" name="title" value="{{ c.title }}">
+          <input type="hidden" name="creator" value="{{ c.creator or '' }}">
+          <input type="hidden" name="release_year" value="{{ c.release_year or '' }}">
+          <input type="hidden" name="description" value="{{ c.description or '' }}">
+          <input type="hidden" name="genres" value="{{ c.genres|join(',') }}">
+          <input type="hidden" name="keywords" value="{{ c.keywords|join(',') }}">
+          <input type="hidden" name="image_url" value="{{ c.image_url or '' }}">
+          <input type="hidden" name="external_source" value="{{ c.source if c.source in EXTERNAL_SOURCES else 'manual' }}">
+          <input type="hidden" name="external_id" value="{{ c.external_id or '' }}">
+          <input type="hidden" name="external_url" value="{{ c.external_url or '' }}">
+          <button class="btn btn-primary rec-save-btn" type="submit"><i class="bi bi-bookmark-plus" aria-hidden="true"></i><span>Add to wishlist</span></button>
+        </form>
+        {% if c.external_url %}<a class="btn btn-secondary" href="{{ c.external_url }}" target="_blank" rel="noopener noreferrer">View details<i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>{% endif %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <section aria-labelledby="more-heading">
+    <div class="section-head">
+      <h2 class="section-title" id="more-heading">{{ 'Starter picks' if result.cold_start else 'More for you' }}</h2>
+    </div>
+    <div class="rec-grid" data-stagger>
+      {% for rec in result.recommendations[(1 if featured else 0):] %}{% include "partials/_recommendation_card.html" %}{% endfor %}
+    </div>
+  </section>
+{% else %}
+  {% if selected_type %}
+  {{ ui.empty_state("bi-compass", "No " ~ media_meta(selected_type).plural|lower ~ " to suggest yet",
+     "Save and rate a few " ~ media_meta(selected_type).plural|lower ~ " — or switch on online suggestions — to see matches here.",
+     "/items/new?type=" ~ selected_type, "Add " ~ media_meta(selected_type).label|lower, "/recommendations", "Show everything") }}
+  {% else %}
+  {{ ui.empty_state("bi-compass", "No new suggestions right now",
+     "You already own most of what matches your taste in the catalogue. Switch on online suggestions to search further, or add and rate more items.",
+     "/items/new", "Add an item", "/discover", "Browse Discover") }}
+  {% endif %}
+{% endif %}
+
+<!-- TEMPLATE: recommendations/index.html -->
+{% extends "layouts/app.html" %}
+{% import "partials/_macros.html" as ui with context %}
+
+{% block title %}Recommendations · {{ app_name }}{% endblock %}
+{% block topbar %}{{ ui.breadcrumbs([("Recommendations", None)]) }}{% endblock %}
+
+{% block content %}
+{% set pref_icons = {'genre': 'bi-bookmark-heart', 'creator': 'bi-person', 'tag': 'bi-tag'} %}
+
+<section class="hero-band rec-hero" aria-labelledby="rec-title">
+  <div class="rec-hero-head">
+    <div class="hero-copy">
+      <p class="eyebrow">For you</p>
+      <h1 class="page-title" id="rec-title">Recommended for you</h1>
+      <p class="page-lead">Suggestions ranked by how closely they match the genres, creators, tags and themes you rate highly — each one tells you why.</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn btn-glass" href="/discover"><i class="bi bi-compass" aria-hidden="true"></i>Browse Discover</a>
+    </div>
+  </div>
+  <div class="taste-card" role="region" aria-labelledby="taste-heading">
+    <div>
+      {% if result.cold_start %}
+      <h2 id="taste-heading"><i class="bi bi-lightbulb text-accent" aria-hidden="true"></i> Let’s get to know your taste</h2>
+      <p class="text-muted mb-4">
+        {% if result.library_size == 0 %}Your library is empty, so here are some well-loved starter picks.
+        {% else %}You have {{ result.library_size }} item{{ 's' if result.library_size != 1 }} so far — add a few more and rate them to unlock personal suggestions.{% endif %}
+        Every item you add, rate, tag or favourite sharpens your recommendations.
+      </p>
+      <a class="btn btn-accent btn-sm" href="/items/new"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add something you love</a>
+      {% else %}
+      <h2 id="taste-heading">Your taste <em>profile</em></h2>
+      <p class="text-muted mb-4">Built from the {{ result.library_size }} item{{ 's' if result.library_size != 1 }} in your library. Favourites and high ratings count the most.</p>
+      {% if result.preferences %}
+      <div class="label-row">
+        {% for kind, label in result.preferences %}
+        <span class="pref-chip" data-kind="{{ kind }}"><i class="bi {{ pref_icons[kind] }}" aria-hidden="true"></i>{{ label }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% endif %}
+    </div>
+    <form class="taste-options" method="get" action="/recommendations" data-autosubmit>
+      {% if selected_type %}<input type="hidden" name="type" value="{{ selected_type }}">{% endif %}
+      <h3 class="h6 mb-2">Search beyond the catalogue</h3>
+      <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="online" name="online" value="1" {{ 'checked' if online }}>
+        <label class="form-check-label" for="online">Include online suggestions</label>
+      </div>
+      <p class="small text-muted mb-0">
+        Adds popular titles from {{ 'Google Books, iTunes and TMDB' if tmdb_enabled else 'Google Books and iTunes' }} in your favourite genres.
+        {% if not tmdb_enabled %}Add a TMDB key to include movies and TV.{% endif %}
+      </p>
+      <noscript><button class="btn btn-sm btn-glass mt-2" type="submit">Apply</button></noscript>
+    </form>
+  </div>
+</section>
+
+<nav class="type-tabs" aria-label="Filter recommendations by type">
+  <a class="chip {{ 'is-active' if not selected_type }}" href="{{ query_string(query, type='') or '/recommendations' }}"{% if not selected_type %} aria-current="true"{% endif %}><i class="bi bi-grid" aria-hidden="true"></i>Everything</a>
+  {% for key, meta in MEDIA_TYPES.items() if key != 'other' %}
+  <a class="chip {{ 'is-active' if selected_type == key }}" href="{{ query_string(query, type=key) }}"{% if selected_type == key %} aria-current="true"{% endif %}><i class="bi {{ meta.icon }}" aria-hidden="true"></i>{{ meta.plural }}</a>
+  {% endfor %}
+</nav>
+
+<div id="rec-results" class="rec-results"
+     {%- if online_pending %} data-fragment-src="/recommendations/results{{ query_string(query) }}" aria-busy="true"{% endif %}>
+  {% if online_pending %}
+  {# Shown only with JavaScript, which fetches the online matches and replaces this whole block. #}
+  <div class="loading-banner js-only" data-fragment-status role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <span>Searching {{ 'TMDB, Google Books and iTunes' if tmdb_enabled else 'Google Books and iTunes' }} for more matches… The suggestions below are ready now.</span>
+  </div>
+  <noscript>
+    <p class="notice"><i class="bi bi-cloud" aria-hidden="true"></i><span>Online suggestions take a few seconds. <a href="/recommendations{{ query_string(query, wait='1') }}">Load them now</a>.</span></p>
+  </noscript>
+  {% endif %}
+  {% include "recommendations/_results.html" %}
+</div>
+{% endblock %}
+
+<!-- TEMPLATE: shared/collection.html -->
+{% extends "layouts/public.html" %}
+{% import "partials/_macros.html" as ui with context %}
+
+{% block title %}{{ collection.name }} by {{ owner_name }} · {{ app_name }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block content %}
+<div class="wrap">
+  <section class="shared-hero" aria-labelledby="shared-title">
+    {{ ui.mosaic(collection, square=True) }}
+    <div class="min-w-0">
+      <p class="eyebrow"><i class="bi bi-globe2" aria-hidden="true"></i>Shared collection</p>
+      <h1 class="page-title" id="shared-title">{{ collection.name }}</h1>
+      {% if collection.description %}<p class="page-lead">{{ collection.description }}</p>{% endif %}
+      <div class="collection-hero-meta">
+        <span class="shared-owner"><span class="avatar avatar-sm" aria-hidden="true">{{ collection.owner.initials }}</span>Curated by <strong class="text-strong">{{ owner_name }}</strong></span>
+        <span>{{ items|length }} item{{ 's' if items|length != 1 }}</span>
+      </div>
+      <div class="page-actions mt-4">
+        <a class="btn btn-primary" href="/shared/{{ token }}/export.pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Download PDF</a>
+      </div>
+    </div>
+  </section>
+
+  {% if items %}
+  <h2 class="visually-hidden">Items in this collection</h2>
+  <div class="item-grid">
+    {% set readonly = True %}
+    {% for item in items %}{% include "partials/_item_card.html" %}{% endfor %}
+  </div>
+  {% else %}
+    {{ ui.empty_state("bi-folder2-open", "Nothing here yet", "This collection doesn’t have any items yet. Check back soon!", art=True) }}
+  {% endif %}
+
+  {% if not user %}
+  <div class="cta-band mt-5">
+    <h2>Start your own collection on {{ app_name }}</h2>
+    <p>{{ tagline }}</p>
+    <a class="btn btn-accent btn-lg" href="/register">Create a free account</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
