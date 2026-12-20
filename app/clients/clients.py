@@ -149,15 +149,15 @@ class BaseClient:
             except httpx.TransportError as exc:
                 # Connection reset/refused/dropped: safe to retry, these are GET requests.
                 if attempt + 1 < self.MAX_ATTEMPTS:
-                    logger.info("%s connection failed (%s); retrying", self.display_name, exc)
+                    logger.info("%s connection failed (%s), retrying", self.display_name, type(exc).__name__)
                     time.sleep(self.RETRY_DELAYS[min(attempt, len(self.RETRY_DELAYS) - 1)])
                     continue
-                logger.warning("%s request failed: %s", self.display_name, exc)
+                logger.warning("%s request failed: %s", self.display_name, type(exc).__name__)
                 raise MetadataClientError(
                     f"Couldn't reach {self.display_name}. Check your internet connection and try again."
                 ) from exc
             except httpx.HTTPError as exc:
-                logger.warning("%s request failed: %s", self.display_name, exc)
+                logger.warning("%s request failed: %s", self.display_name, type(exc).__name__)
                 raise MetadataClientError(f"Couldn't reach {self.display_name}. Check your internet connection.") from exc
         assert response is not None
 
@@ -199,22 +199,20 @@ class GoogleBooksClient(BaseClient):
 
     BASE_URL = "https://www.googleapis.com/books/v1/volumes"
 
-    def _params(self, extra: dict[str, Any]) -> dict[str, Any]:
-        params = dict(extra)
-        if self.settings.google_books_api_key:
-            params["key"] = self.settings.google_books_api_key
-        return params
+    def _headers(self) -> dict[str, str]:
+        key = self.settings.google_books_api_key
+        return {"X-Goog-Api-Key": key} if key else {}
 
     def search(self, query: str, limit: int = 10) -> list[MetadataResult]:
-        params = self._params({"q": query, "maxResults": max(1, min(limit, 20)), "printType": "books"})
-        data = self._get_json(self.BASE_URL, params=params, cache_key=f"gb:search:{query.lower()}:{limit}")
+        params = {"q": query, "maxResults": max(1, min(limit, 20)), "printType": "books"}
+        data = self._get_json(self.BASE_URL, params, self._headers(), f"gb:search:{query.lower()}:{limit}")
         results = [self._to_result(raw) for raw in data.get("items", []) or []]
         return [r for r in results if r is not None]
 
     def details(self, volume_id: str) -> MetadataResult:
         if not _VOLUME_ID_RE.fullmatch(volume_id):
             raise ValueError("Invalid Google Books volume id")
-        data = self._get_json(f"{self.BASE_URL}/{volume_id}", params=self._params({}), cache_key=f"gb:vol:{volume_id}")
+        data = self._get_json(f"{self.BASE_URL}/{volume_id}", headers=self._headers(), cache_key=f"gb:vol:{volume_id}")
         result = self._to_result(data)
         if result is None:
             raise ValueError("Google Books returned a volume without a title")
@@ -222,10 +220,8 @@ class GoogleBooksClient(BaseClient):
 
     def discover(self, subject: str, limit: int = 10) -> list[MetadataResult]:
         """Relevant books for a subject/genre (used for online recommendations)."""
-        params = self._params(
-            {"q": f'subject:"{subject}"', "maxResults": max(1, min(limit, 20)), "printType": "books", "orderBy": "relevance"}
-        )
-        data = self._get_json(self.BASE_URL, params=params, cache_key=f"gb:subject:{subject.lower()}:{limit}")
+        params = {"q": f'subject:"{subject}"', "maxResults": max(1, min(limit, 20)), "printType": "books", "orderBy": "relevance"}
+        data = self._get_json(self.BASE_URL, params, self._headers(), f"gb:subject:{subject.lower()}:{limit}")
         results = [self._to_result(raw) for raw in data.get("items", []) or []]
         return [r for r in results if r is not None]
 
@@ -567,7 +563,7 @@ def _call(source: str, func: Callable[[], T]) -> T:
     except MetadataClientError as exc:
         raise ExternalServiceError(str(exc)) from exc
     except _PROVIDER_DATA_ERRORS as exc:
-        metadata_logger.warning("Unexpected data from %s: %r", source, exc)
+        metadata_logger.warning("Unexpected data from %s: %s", source, type(exc).__name__)
         raise ExternalServiceError("The service returned data Curio couldn't read. Please try again later.") from exc
 
 

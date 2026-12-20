@@ -28,7 +28,10 @@ from app.routers.routes import ROUTERS
 __version__ = "1.0.0"
 
 
+# HTTPX logs full URLs, including TMDB v3 keys, at INFO.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:

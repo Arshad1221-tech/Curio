@@ -774,6 +774,26 @@ def test_discover_genre_filter_matches_case_insensitively(logged_in):
 
 # --- Metadata clients -------------------------------------------------------------------
 
+def test_provider_credentials_stay_out_of_logs(caplog):
+    settings = replace(get_settings(), google_books_api_key="books-test-key",
+                       tmdb_api_key="movie-test-key", tmdb_read_access_token="")
+
+    def respond(request):
+        if request.url.host == "www.googleapis.com":
+            assert request.headers["X-Goog-Api-Key"] == "books-test-key"
+            assert "key" not in request.url.params
+            return httpx.Response(200, json={"items": []})
+        raise httpx.HTTPError(f"Rejected {request.url}")
+
+    transport = httpx.MockTransport(respond)
+    with caplog.at_level(logging.INFO):
+        clients.GoogleBooksClient(settings, transport).discover("Fantasy")
+        with pytest.raises(MetadataClientError):
+            TMDBClient(settings, transport).genre_map("movie")
+    assert "books-test-key" not in caplog.text
+    assert "movie-test-key" not in caplog.text
+
+
 def _client(handler, monkeypatch):
     settings = dataclasses.replace(get_settings(), tmdb_read_access_token="test-token")
     client = TMDBClient(settings, transport=httpx.MockTransport(handler))
