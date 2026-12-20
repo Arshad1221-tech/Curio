@@ -20,7 +20,7 @@ python -m uvicorn app.main:app
 
 Open [Curio](http://127.0.0.1:8000/) and register. The [health check](http://127.0.0.1:8000/health) and [interactive API documentation](http://127.0.0.1:8000/api/docs) are available from the same server. Curio creates the SQLite database at `data/curio.db` on first startup. To use PostgreSQL, set `CURIO_DATABASE_URL` before starting the app. Back up existing databases before applying schema changes.
 
-For a local demo, run `python -m scripts.init_db --demo` and sign in as `demo` with password `CurioDemo123`. Keep that account off public deployments. Use `python -m scripts.init_db --fetch-covers` to look up missing artwork. For an offline demo, set `CURIO_AUTO_COVERS=false` and `CURIO_PDF_COVERS=false` before seeding. The browser still needs internet access for Bootstrap, icons, web fonts and external artwork.
+For a local demo, run `python -m scripts.init_db --demo` and sign in as `demo` with password `CurioDemo123`. Keep that account off public deployments. Use `python -m scripts.init_db --fetch-covers` to look up missing artwork. To disable automatic cover downloads, set `CURIO_AUTO_COVERS=false` and `CURIO_PDF_COVERS=false` before seeding. The browser still needs internet access for Bootstrap, icons, web fonts and external artwork.
 
 ## Files to submit
 
@@ -42,9 +42,9 @@ The 19 project files and one report fill the 20 upload slots. Retain the folders
 | 12 | `frontend/static/css/curio.css` | Responsive styles |
 | 13 | `frontend/static/js/curio.js` | Navigation, search, forms, motion and charts |
 | 14 | `frontend/static/img/images.json` | Four Base64 PNG images served at their original URLs |
-| 15 | `frontend/templates/templates.html` | All 23 Jinja templates |
+| 15 | `frontend/templates/templates.html` | All 25 Jinja templates |
 | 16 | `scripts/init_db.py` | Database setup, demo account and cover lookup |
-| 17 | `tests/test_curio.py` | Shared fixtures and 115 test cases |
+| 17 | `tests/test_curio.py` | Shared fixtures and 122 test cases |
 | 18 | `docs/PROJECT_DOCUMENTATION.md` | This guide |
 | 19 | `requirements.txt` | Runtime and test dependencies |
 | 20 | `report/Project_Report_Updated.pdf` | Project report |
@@ -155,11 +155,15 @@ Curio uses a **content-based recommender** (`app/services/recommendation.py`), w
 
 | Source | Description |
 |--------|-------------|
-| Curio catalogue | `app/data/catalogue.json` contains 65 well-known books, films, TV shows, songs and albums with genres, creators and keywords. Always available, offline and without API keys. |
-| Community | Items in collections that **other** users have shared publicly. |
-| Online (optional) | Selecting "Include online suggestions" enables genre-based discovery from TMDB (`/discover`), Google Books (`subject:` search) and iTunes (genre search term), using the user's two strongest genres in each of their three strongest media types. |
+| Online | Curio automatically queries TMDB for movies and TV, Google Books for books and iTunes for music. It searches up to two preferred genres for each of up to three media types. Filtering by type restricts the search to that type. |
+| Local catalogue | The 65 titles in `app/data/catalogue.json` supply fallback matches and starter picks. |
+| Community | The fallback pool also includes items from other users’ publicly shared collections. The query excludes tags, notes, statuses, ratings and favourite flags. |
 
-Candidates that match something the user already owns (same provider id, or same media type and normalised title) are removed, and duplicates within the pool are filtered out.
+The dashboard, Discover and Recommendations pages show local picks immediately while the browser requests personalised online matches in the background. Genre searches send the media type and genre to the provider. Personal tags and ratings stay on the server.
+
+Curio removes duplicate titles and works already in the user's library before scoring. If any online matches qualify, the personalised list uses those matches alone. If providers fail, lack credentials or return no usable results, Curio scores the local pool instead. The Discover starter row always uses the local catalogue.
+
+Use `/recommendations?online=0` for local recommendations or `/recommendations?wait=1` to load online results without JavaScript. The JSON endpoint `/api/recommendations` also defaults to online search and accepts `online=0`. The `online_used` field indicates whether the results came from providers. `online_errors` lists provider failures, including partial failures.
 
 ### Feature extraction
 

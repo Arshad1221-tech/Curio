@@ -2,7 +2,7 @@
 
 Curio is a personal library for books, films, TV shows, songs and albums. Search for a title or enter it manually, then add a rating, tags and private notes. Group items into collections, share a read-only link or export a PDF. Shared views and PDFs leave out private notes, tags and reading or viewing status.
 
-The recommendation engine ranks titles using genres, creators, tags, keywords and your ratings. It explains each match and includes a catalogue of 65 titles for offline recommendations.
+Curio automatically searches TMDB, Google Books and iTunes by genre. It ranks matches locally using your library, including your ratings and tags. If the providers return no usable matches, Curio falls back to its 65-title catalogue and public collections. The Recommendations page also offers **Show local picks only**.
 
 ## Run locally
 
@@ -55,7 +55,7 @@ Bootstrap, icons, web fonts and remote artwork need internet access. See the [co
 python -m pytest -q
 ```
 
-The 115 cases in [`tests/test_curio.py`](tests/test_curio.py) use temporary SQLite databases and mock external services. They cover account security, library and collection workflows, sharing, PDF privacy, migrations, recommendations and query counts.
+The 122 cases in [`tests/test_curio.py`](tests/test_curio.py) use temporary SQLite databases and mock external services. They cover account security, library and collection workflows, sharing, PDF privacy, migrations, recommendations and query counts.
 
 ## Find the code
 
@@ -68,7 +68,7 @@ The 115 cases in [`tests/test_curio.py`](tests/test_curio.py) use temporary SQLi
 | Provider integrations | [clients.py](app/clients/clients.py) |
 | Pages, styles and interactions | [templates.html](frontend/templates/templates.html), [curio.css](frontend/static/css/curio.css), [curio.js](frontend/static/js/curio.js) |
 
-The 23 Jinja templates share one file. Search for a marker such as `<!-- TEMPLATE: items/list.html -->` to find a page. Keep the names intact so inheritance and includes continue to work. Restart the server after editing templates or bundled assets.
+The 25 Jinja templates share one file. Search for a marker such as `<!-- TEMPLATE: items/list.html -->` to find a page. Keep the names intact so inheritance and includes continue to work. Restart the server after editing templates or bundled assets.
 
 ## Submission
 
