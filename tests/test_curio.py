@@ -25,6 +25,7 @@ from fastapi.testclient import TestClient
 from reportlab import rl_config
 from sqlalchemy import create_engine, event, func, insert, inspect, select, text
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.pool import NullPool
 
 # Configure the temporary database before importing the application.
 _TMP_DIR = Path(tempfile.mkdtemp(prefix="curio-tests-"))
@@ -70,6 +71,8 @@ from app.services.services import axis_ticks, percentages, share_of
 
 
 # Fixtures
+
+atexit.register(engine.dispose)  # Release the SQLite file before removing the test directory.
 
 CSRF_RE = re.compile(r'name="csrf-token" content="([^"]+)"')
 
@@ -899,7 +902,7 @@ def test_google_books_subject_helps_broad_labels_without_changing_genres(monkeyp
 
 def _old_database(path, *, membership_primary_key: bool = True):
     """A SQLite database with the schema of the previous release."""
-    engine = create_engine(f"sqlite:///{path.as_posix()}")
+    engine = create_engine(f"sqlite:///{path.as_posix()}", poolclass=NullPool)
     Base.metadata.create_all(engine)
     with engine.begin() as conn:
         for index in ("uq_collections_user_name_key", "ix_collection_items_item_id", "ix_item_tags_tag_id",
@@ -975,7 +978,7 @@ def test_upgrade_is_idempotent_and_creates_lookup_indexes(tmp_path):
 
 
 def test_new_databases_need_no_upgrade(tmp_path):
-    engine = create_engine(f"sqlite:///{(tmp_path / 'new.db').as_posix()}")
+    engine = create_engine(f"sqlite:///{(tmp_path / 'new.db').as_posix()}", poolclass=NullPool)
     Base.metadata.create_all(engine)
     assert upgrade_schema(engine) == []
 
