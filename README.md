@@ -2,7 +2,9 @@
 
 Curio is a personal library for books, films, TV shows, songs and albums. Search for a title or enter it manually, then add a rating, tags and private notes. Group items into collections, share a read-only link or export a PDF. Shared views and PDFs leave out private notes, tags and reading or viewing status.
 
-Curio automatically searches TMDB, Google Books and iTunes by genre. It ranks matches locally using your library, including your ratings and tags. If the providers return no usable matches, Curio falls back to its 65-title catalogue and public collections. The Recommendations page also offers **Show local picks only**.
+Curio automatically searches TMDB, Google Books and iTunes by genre. It ranks matches locally using your ratings, favourites and tags. It checks music genres, limits repeated artists and makes room for different media types. Book suggestions explain when a match comes from a Google Books subject search.
+
+If the providers return no usable matches, Curio falls back to its 65-title catalogue and public collections. Choose **Show local picks only** on the Recommendations page to skip online discovery.
 
 ## Run locally
 
@@ -55,7 +57,7 @@ Bootstrap, icons, web fonts and remote artwork need internet access. See the [co
 python -m pytest -q
 ```
 
-The 122 cases in [`tests/test_curio.py`](tests/test_curio.py) use temporary SQLite databases and mock external services. They cover account security, library and collection workflows, sharing, PDF privacy, migrations, recommendations and query counts.
+The 130 cases in [`tests/test_curio.py`](tests/test_curio.py) use temporary SQLite databases and mock external services. They cover account security, library and collection workflows, sharing, PDF privacy, migrations, recommendations, provider credential logging and query counts.
 
 ## Find the code
 

@@ -44,7 +44,7 @@ The 19 project files and one report fill the 20 upload slots. Retain the folders
 | 14 | `frontend/static/img/images.json` | Four Base64 PNG images served at their original URLs |
 | 15 | `frontend/templates/templates.html` | All 25 Jinja templates |
 | 16 | `scripts/init_db.py` | Database setup, demo account and cover lookup |
-| 17 | `tests/test_curio.py` | Shared fixtures and 122 test cases |
+| 17 | `tests/test_curio.py` | Shared fixtures and 130 test cases |
 | 18 | `docs/PROJECT_DOCUMENTATION.md` | This guide |
 | 19 | `requirements.txt` | Runtime and test dependencies |
 | 20 | `report/Project_Report_Updated.pdf` | Project report |
@@ -161,7 +161,9 @@ Curio uses a **content-based recommender** (`app/services/recommendation.py`), w
 
 The dashboard, Discover and Recommendations pages show local picks immediately while the browser requests personalised online matches in the background. Genre searches send the media type and genre to the provider. Personal tags and ratings stay on the server.
 
-Curio removes duplicate titles and works already in the user's library before scoring. If any online matches qualify, the personalised list uses those matches alone. If providers fail, lack credentials or return no usable results, Curio scores the local pool instead. The Discover starter row always uses the local catalogue.
+Each genre search supplies up to 20 candidates. Curio checks up to 100 iTunes results for a matching genre and media type, skips singles in album searches and keeps up to two results per artist per search. Before scoring, it removes duplicate titles and works already in the library, including common remaster variants.
+
+If any online matches qualify, the personalised list uses those matches alone. If providers fail, lack credentials or return no usable results, Curio scores the local pool instead. The Discover starter row always uses the local catalogue.
 
 Use `/recommendations?online=0` for local recommendations or `/recommendations?wait=1` to load online results without JavaScript. The JSON endpoint `/api/recommendations` also defaults to online search and accepts `online=0`. The `online_used` field indicates whether the results came from providers. `online_errors` lists provider failures, including partial failures.
 
@@ -172,12 +174,15 @@ Each item becomes a sparse vector of weighted features.
 | Feature | Example | Weight |
 |---------|---------|--------|
 | `genre:<name>` | `genre:science fiction` | 1.00 |
+| Google Books subject match | `genre:fantasy` | 0.50 |
 | `tag:<name>` | `tag:rewatch` | 0.80 |
 | `creator:<name>` | `creator:christopher nolan` | 0.70 |
 | `keyword:<term>` | `keyword:space` | 0.45 |
 | `type:<media type>` | `type:movie` | 0.25 |
 
 Genres are **canonicalised** so that different providers' labels match. For example, "Sci-Fi" becomes "science fiction", TMDB's "Sci-Fi & Fantasy" becomes "science fiction" and "fantasy", and Google Books' "Fiction / Science Fiction / General" becomes "fiction" and "science fiction". Keywords come from TMDB keyword lists and from a simple frequency-based extractor (stop words removed) applied to titles and descriptions.
+
+If Google Books lists only broad categories such as Fiction or supplies none, Curio gives the search subject half the usual genre weight. Saving a suggestion preserves the provider's categories.
 
 ### User profile
 
@@ -207,13 +212,14 @@ Each candidate `c` is scored with **cosine similarity** in the IDF-weighted spac
 score(c) = Σ_f (P_f·idf_f)(c_f·idf_f) / ( ‖P·idf‖ · ‖c·idf‖ )
 ```
 
-A candidate is kept only if its score is positive **and** it matches the profile on at least one meaningful feature (genre, tag, creator or keyword). A shared media type alone is insufficient. Results are sorted by score. The displayed "match %" is relative. The strongest suggestion shows 95% and the others are scaled against it.
+A candidate needs a positive score and at least one matching genre, tag, creator or keyword. Curio ranks candidates by score. In mixed lists, it initially reserves at most half the slots per media type, rounded up, then fills any gaps with the highest remaining scores. The strongest suggestion shows 95% and the others are scaled against it.
 
 ### Explanations
 
 The features that contributed most to a candidate's score produce explanations like these.
 
 * *Matches your taste for Science Fiction and Drama*
+* *Found in Google Books’ Fantasy results*
 * *More from Denis Villeneuve*
 * *Similar to things you tagged “rewatch”*
 * *Shares themes like “space” and “astronaut”*
@@ -228,6 +234,7 @@ If the ranking is empty and the user has fewer than three items, Curio offers st
 
 - Passwords use salted PBKDF2-HMAC-SHA256. Curio throttles failed logins and checks signed sessions against the current password hash. Changing a password signs out other sessions.
 - Forms and state-changing API requests require a CSRF token. Private queries use the signed-in user's ID. Public sharing uses revocable tokens and omits private notes, tags and statuses from the page and PDF.
-- Provider keys stay on the server. PDF cover retrieval checks each redirect against allowed HTTPS image hosts, caps image size and falls back to a drawn tile on failure. The browser loads remote cover images directly.
+- Curio sends the Google Books key in a request header. It disables HTTPX request logging at INFO because TMDB v3 URLs can include an API key.
+- PDF cover retrieval checks each redirect against allowed HTTPS image hosts, caps image size and falls back to a drawn tile on failure. The browser loads remote cover images directly.
 - Dashboard query counts and recommendation cache invalidation have regression tests. Set `CURIO_PROFILE=true` to log timings and inspect the `Server-Timing` response header.
 - Login throttling and caches are in memory. Restarting the server resets them. PDF text uses Helvetica and Fraunces and may lack glyphs for some scripts.
