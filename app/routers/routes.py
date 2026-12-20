@@ -318,11 +318,15 @@ dashboard_api_router = APIRouter(prefix="/api/stats", tags=["dashboard"])
 
 
 @pages_router.get("/dashboard")
-def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Response:
+def dashboard(
+    request: Request, suggestions_only: bool = False,
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+) -> Response:
+    if suggestions_only:
+        suggestions = recommendation.get_recommendations(db, user, limit=4)
+        return render(request, "dashboard/_suggestions.html", {"suggestions": suggestions}, fragment=True)
     stats = services.get_dashboard_stats(db, user)
-    suggestions = recommendation.get_recommendations(db, user, limit=4) if stats.total_items else None
-    if suggestions:
-        suggestions.recommendations = recommendation.with_known_covers(suggestions.recommendations)
+    suggestions = recommendation.get_recommendations(db, user, limit=4, include_online=False) if stats.total_items else None
     context = {
         "active": "dashboard",
         "stats": stats,
@@ -827,24 +831,20 @@ SAVE_FIELDS = (
 )
 
 
-def _truthy(value: str) -> bool:
-    return value.strip().lower() in {"1", "true", "on", "yes"}
-
-
 def _results_context(
-    db: Session, user: User, selected_type: str, include_online: bool
+    db: Session, user: User, media_type: str, online: bool, *, background: bool = False
 ) -> dict[str, object]:
     """What the results part of the Recommendations page needs (full page and background update)."""
+    selected_type = media_type if media_type in MEDIA_TYPE_KEYS else ""
     result = recommendation.get_recommendations(
-        db, user, media_type=selected_type or None, include_online=include_online
+        db, user, media_type=selected_type or None, include_online=online and not background
     )
-    result.recommendations = recommendation.with_known_covers(result.recommendations)
-    query = {"type": selected_type, "online": "1" if include_online else ""}
+    query = {"type": selected_type, "online": "1" if online else "0"}
     return {
         "result": result,
         "selected_type": selected_type,
-        "online": include_online,
-        "online_merged": include_online,  # the results include online suggestions
+        "online": online,
+        "online_pending": online and background and result.library_size > 0,
         "query": query,
         # Saving a suggestion returns to the page, not to the background request's URL.
         "next_url": "/recommendations" + query_string(query),
@@ -855,32 +855,14 @@ def _results_context(
 def recommendations_page(
     request: Request,
     media_type: str = Query("", alias="type"),
-    online: str = "",
-    wait: str = "",
+    online: bool = True,
+    wait: bool = False,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
-    """Personal recommendations.
-
-    Online suggestions mean waiting for TMDB, Google Books and iTunes, so by
-    default the page is sent straight away with the catalogue and community
-    matches, and the browser then fetches ``/recommendations/results`` with the
-    online ones merged in. ``wait=1`` (the link offered when JavaScript is off)
-    renders everything in one go instead.
-    """
-    selected_type = media_type if media_type in MEDIA_TYPE_KEYS else ""
-    wants_online = _truthy(online)
-    in_background = wants_online and not _truthy(wait)
-    context = _results_context(db, user, selected_type, include_online=wants_online and not in_background)
-    statuses = clients.source_statuses()
-    context.update(
-        active="recommendations",
-        online=wants_online,
-        online_pending=in_background and context["result"].library_size > 0,
-        query={"type": selected_type, "online": "1" if wants_online else ""},
-        tmdb_enabled=any(s.key == "tmdb" and s.enabled for s in statuses),
-    )
-    context["next_url"] = "/recommendations" + query_string(context["query"])
+    """Show local picks immediately. With wait=1, render online results without JavaScript."""
+    context = _results_context(db, user, media_type, online, background=not wait)
+    context.update(active="recommendations", tmdb_enabled=clients.lookup_availability()["movie"])
     return render(request, "recommendations/index.html", context)
 
 
@@ -888,13 +870,12 @@ def recommendations_page(
 def recommendations_results(
     request: Request,
     media_type: str = Query("", alias="type"),
-    online: str = "",
+    online: bool = True,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
     """Just the results part of the Recommendations page (fetched in the background)."""
-    selected_type = media_type if media_type in MEDIA_TYPE_KEYS else ""
-    context = _results_context(db, user, selected_type, include_online=_truthy(online))
+    context = _results_context(db, user, media_type, online)
     return render(request, "recommendations/_results.html", context, fragment=True)
 
 
@@ -917,12 +898,12 @@ def _unique(recommendations: list[Recommendation]) -> list[Recommendation]:
 def discover_page(
     request: Request,
     genre: str = "",
+    suggestions_only: bool = False,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
     """Browse popular picks, media types and genres, and search the online providers."""
-    personal = recommendation.get_recommendations(db, user, limit=48)
-    personal.recommendations = recommendation.with_known_covers(personal.recommendations)
+    personal = recommendation.get_recommendations(db, user, limit=48, include_online=suggestions_only)
     picks = recommendation.with_known_covers(recommendation.popular_picks(db, user, limit=12))
     pool = _unique([*personal.recommendations, *picks])
 
@@ -944,8 +925,11 @@ def discover_page(
         "genres": [name for name, _ in genre_counts.most_common(16)],
         "selected_genre": selected_genre,
         "genre_results": genre_results,
-        "lookup_unavailable": [t for t, ok in clients.lookup_availability().items() if not ok],
+        "next_url": "/discover" + query_string({"genre": wanted}),
     }
+    if suggestions_only:
+        return render(request, "discover/_suggestions.html", context, fragment=True)
+    context["lookup_unavailable"] = [t for t, ok in clients.lookup_availability().items() if not ok]
     return render(request, "discover/index.html", context)
 
 
@@ -980,7 +964,7 @@ def save_recommendation(
 @recommendations_api_router.get("", response_model=RecommendationListOut)
 def api_recommendations(
     media_type: str = Query("", alias="type"),
-    online: bool = False,
+    online: bool = True,
     limit: int = Query(24, ge=1, le=50),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),

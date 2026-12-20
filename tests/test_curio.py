@@ -44,6 +44,7 @@ from app.core.core import (
     ConflictError,
     display_genre,
     extract_keywords,
+    ExternalServiceError,
     get_settings,
     hash_password,
     MAX_ID,
@@ -1234,7 +1235,7 @@ def test_online_suggestions_do_not_block_the_page(logged_in, monkeypatch):
     monkeypatch.setattr(clients, "discover", _fake_discover(calls))
     _perf_create_item(logged_in, "Arrival")
 
-    page = logged_in.get("/recommendations?online=1")
+    page = logged_in.get("/recommendations")
     assert page.status_code == 200
     assert calls == []  # the page itself never waits for the providers
     assert 'data-fragment-src="/recommendations/results?online=1"' in page.text
@@ -1252,10 +1253,73 @@ def test_online_suggestions_without_javascript_render_in_one_go(logged_in, monke
     calls: list[tuple[str, str]] = []
     monkeypatch.setattr(clients, "discover", _fake_discover(calls))
     _perf_create_item(logged_in, "Arrival")
-    page = logged_in.get("/recommendations?online=1&wait=1").text
+    page = logged_in.get("/recommendations?wait=1").text
     assert calls
     assert "Online Science Fiction pick" in page
     assert "data-fragment-src" not in page
+
+
+def test_online_matches_take_priority_and_are_shared_across_pages(logged_in, monkeypatch):
+    calls = []
+    monkeypatch.setattr(clients, "discover", _fake_discover(calls))
+    _perf_create_item(logged_in, "Arrival", genres="Science Fiction", tags="private-label")
+    for path in ("/dashboard", "/discover"):
+        assert f'data-fragment-src="{path}?suggestions_only=1"' in logged_in.get(path).text
+    assert calls == []
+    data = logged_in.get("/api/recommendations").json()
+    assert data["online_used"] and not data["online_errors"]
+    assert [row["origin"] for row in data["recommendations"]] == ["online"]
+    for path in ("/dashboard?suggestions_only=1", "/discover?suggestions_only=1", "/recommendations/results"):
+        html = logged_in.get(path).text
+        assert "Online Science Fiction pick" in html and "<html" not in html
+    assert calls == [("movie", "Science Fiction")]
+
+
+@pytest.mark.parametrize("outcome", ["unreachable", "empty", "already saved", "unrelated"])
+def test_no_usable_online_match_falls_back_to_catalogue(logged_in, monkeypatch, outcome):
+    def discover(media_type, genre, limit):
+        if outcome == "unreachable":
+            raise ExternalServiceError("Provider unavailable")
+        if outcome == "empty":
+            return []
+        title = "Arrival" if outcome == "already saved" else "Different title"
+        genres = [genre] if outcome == "already saved" else ["Comedy"]
+        return [MetadataResult(source="tmdb", external_id="77", media_type=media_type, title=title, genres=genres)]
+
+    monkeypatch.setattr(clients, "discover", discover)
+    _perf_create_item(logged_in, "Arrival", genres="Science Fiction")
+    data = logged_in.get("/api/recommendations?type=movie").json()
+    assert not data["online_used"]
+    assert bool(data["online_errors"]) == (outcome == "unreachable")
+    assert {row["origin"] for row in data["recommendations"]} == {"catalogue"}
+    assert all(row["title"] != "Arrival" for row in data["recommendations"])
+
+
+def test_local_only_and_empty_library_skip_online_search(logged_in, monkeypatch):
+    calls = []
+    monkeypatch.setattr(clients, "discover", _fake_discover(calls))
+    assert logged_in.get("/api/recommendations").json()["cold_start"]
+    _perf_create_item(logged_in, "Arrival")
+    assert "data-fragment-src" not in logged_in.get("/recommendations?online=0").text
+    assert not logged_in.get("/api/recommendations?online=0").json()["online_used"]
+    assert calls == []
+
+
+def test_shared_items_do_not_expose_private_preferences_to_recommendations(logged_in):
+    item_id = _perf_create_item(logged_in, "Arrival", tags="private-label", is_favourite="1")
+    collection_id = _perf_create_collection(logged_in, "Films")
+    _perf_add(logged_in, collection_id, [item_id])
+    _register("bob")
+    with SessionLocal() as db:
+        owner = services.get_user_by_username(db, "alice")
+        viewer = services.get_user_by_username(db, "bob")
+        services.enable_sharing(db, owner, collection_id)
+        [personal] = recommendation.library_content(db, owner)
+        [shared] = recommendation.community_content(db, viewer)
+        assert personal.tags == ["private-label"] and personal.is_favourite and personal.rating == 5
+        assert shared.tags == [] and not shared.is_favourite and shared.rating is None
+        assert not recommend([make("Other", tags=["private-label"])], [shared])
+        assert recommend([make("Other", genres=["Drama"])], [shared])
 
 
 def test_online_providers_are_queried_in_parallel(monkeypatch):

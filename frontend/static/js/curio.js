@@ -566,6 +566,7 @@
         slot.setAttribute("aria-busy", "false");
         slot.classList.add("is-arriving"); // fades in (see curio.css)
         observeCovers(slot);
+        initScrollers(slot);
         var note = slot.querySelector("[data-fragment-message]");
         if (note) { showToast(note.getAttribute("data-fragment-message"), note.getAttribute("data-variant") || "success"); }
       } catch (error) {
@@ -724,25 +725,28 @@
   });
 
   // Horizontal galleries with previous/next buttons: [data-scroller] > [data-scroller-track]
-  document.querySelectorAll("[data-scroller]").forEach(function (scroller) {
-    var track = scroller.querySelector("[data-scroller-track]");
-    if (!track) { return; }
-    var prev = scroller.querySelector('[data-scroll="-1"]');
-    var next = scroller.querySelector('[data-scroll="1"]');
-    function update() {
-      var max = track.scrollWidth - track.clientWidth - 2;
-      if (prev) { prev.disabled = track.scrollLeft <= 2; }
-      if (next) { next.disabled = track.scrollLeft >= max; }
-    }
-    scroller.addEventListener("click", function (event) {
-      var button = event.target.closest("[data-scroll]");
-      if (!button) { return; }
-      track.scrollBy({ left: Number(button.getAttribute("data-scroll")) * track.clientWidth * 0.85, behavior: reducedMotion() ? "auto" : "smooth" });
+  function initScrollers(root) {
+    root.querySelectorAll("[data-scroller]").forEach(function (scroller) {
+      var track = scroller.querySelector("[data-scroller-track]");
+      if (!track) { return; }
+      var prev = scroller.querySelector('[data-scroll="-1"]');
+      var next = scroller.querySelector('[data-scroll="1"]');
+      function update() {
+        var max = track.scrollWidth - track.clientWidth - 2;
+        if (prev) { prev.disabled = track.scrollLeft <= 2; }
+        if (next) { next.disabled = track.scrollLeft >= max; }
+      }
+      scroller.addEventListener("click", function (event) {
+        var button = event.target.closest("[data-scroll]");
+        if (!button) { return; }
+        track.scrollBy({ left: Number(button.getAttribute("data-scroll")) * track.clientWidth * 0.85, behavior: reducedMotion() ? "auto" : "smooth" });
+      });
+      track.addEventListener("scroll", debounce(update, 60), { passive: true });
+      new ResizeObserver(update).observe(track);
+      update();
     });
-    track.addEventListener("scroll", debounce(update, 60), { passive: true });
-    window.addEventListener("resize", debounce(update, 120));
-    update();
-  });
+  }
+  initScrollers(document);
 
   // Tabs that follow the URL hash: [data-tabs] > [data-tab] controlling [aria-controls] panels.
   document.querySelectorAll("[data-tabs]").forEach(function (list) {

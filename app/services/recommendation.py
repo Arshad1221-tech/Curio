@@ -339,7 +339,7 @@ def top_preferences(
 # * **Curio catalogue** - a bundled list of well-known titles (``app/data/catalogue.json``)
 #   so recommendations work offline and without API keys.
 # * **Community** - items in collections that *other* users have chosen to share publicly.
-# * **Online (optional)** - genre-based discovery results from TMDB, Google Books and
+# * **Online (default)** - genre-based discovery results from TMDB, Google Books and
 #   iTunes, based on the user's strongest genres per media type. The provider
 #   requests run in parallel, and pages load them in the background.
 #
@@ -411,26 +411,6 @@ def load_catalogue() -> tuple[ContentItem, ...]:
     return tuple(items)
 
 
-def item_to_content(item: Item, origin: str = "library") -> ContentItem:
-    return ContentItem(
-        media_type=item.media_type,
-        title=item.title,
-        creator=item.creator,
-        release_year=item.release_year,
-        description=item.description,
-        genres=item.genre_list,
-        tags=item.tag_names,
-        keywords=item.keyword_list,
-        image_url=item.image_url,
-        source=item.external_source,
-        external_id=item.external_id,
-        external_url=item.external_url,
-        origin=origin,
-        rating=item.rating,
-        is_favourite=item.is_favourite,
-    )
-
-
 def metadata_to_content(result: MetadataResult) -> ContentItem:
     return ContentItem(
         media_type=result.media_type,
@@ -448,11 +428,10 @@ def metadata_to_content(result: MetadataResult) -> ContentItem:
     )
 
 
-# --- Loading (one query each: items joined with their tags) ---------------------------
-_CONTENT_COLUMNS = (
+# --- Loading (only the owner's library includes private preferences) --------------------
+_PUBLIC_COLUMNS = (
     Item.id, Item.user_id, Item.media_type, Item.title, Item.creator, Item.release_year, Item.genres,
-    Item.keywords, Item.image_url, Item.external_source, Item.external_id, Item.external_url, Item.rating,
-    Item.is_favourite,
+    Item.keywords, Item.image_url, Item.external_source, Item.external_id, Item.external_url,
 )
 
 
@@ -460,12 +439,8 @@ def _csv(value: str | None) -> list[str]:
     return [part.strip() for part in (value or "").split(",") if part.strip()]
 
 
-def _with_tags(stmt: Select) -> Select:
-    return stmt.outerjoin(item_tags, item_tags.c.item_id == Item.id).outerjoin(Tag, Tag.id == item_tags.c.tag_id)
-
-
 def _load_content(db: Session, stmt: Select, origin: str) -> list[tuple[int, ContentItem]]:
-    """Turn rows of item columns + one tag name into (owner id, ContentItem) pairs."""
+    """Combine each item's rows, including tags only for the user's own library."""
     loaded: dict[int, tuple[int, ContentItem]] = {}
     for row in db.execute(stmt):
         entry = loaded.get(row.id)
@@ -483,17 +458,22 @@ def _load_content(db: Session, stmt: Select, origin: str) -> list[tuple[int, Con
                 external_id=row.external_id,
                 external_url=row.external_url,
                 origin=origin,
-                rating=row.rating,
-                is_favourite=row.is_favourite,
+                rating=row._mapping.get("rating"),
+                is_favourite=row._mapping.get("is_favourite", False),
             )
             entry = loaded[row.id] = (row.user_id, content)
-        if row.tag:
-            entry[1].tags.append(row.tag)
+        if tag := row._mapping.get("tag"):
+            entry[1].tags.append(tag)
     return list(loaded.values())
 
 
 def _query_library(db: Session, user: User) -> list[ContentItem]:
-    stmt = _with_tags(select(*_CONTENT_COLUMNS, Tag.name.label("tag"))).where(Item.user_id == user.id)
+    stmt = (
+        select(*_PUBLIC_COLUMNS, Item.rating, Item.is_favourite, Tag.name.label("tag"))
+        .outerjoin(item_tags, item_tags.c.item_id == Item.id)
+        .outerjoin(Tag, Tag.id == item_tags.c.tag_id)
+        .where(Item.user_id == user.id)
+    )
     return [content for _, content in _load_content(db, stmt.order_by(Item.id, Tag.name), "library")]
 
 
@@ -508,10 +488,8 @@ def _query_community(db: Session) -> list[tuple[int, ContentItem]]:
         .limit(COMMUNITY_POOL_SIZE)
         .subquery()
     )
-    stmt = _with_tags(
-        select(*_CONTENT_COLUMNS, Item.description, Tag.name.label("tag")).join(shared, shared.c.item_id == Item.id)
-    )
-    return _load_content(db, stmt.order_by(Item.id.desc(), Tag.name), "community")
+    stmt = select(*_PUBLIC_COLUMNS, Item.description).join(shared, shared.c.item_id == Item.id)
+    return _load_content(db, stmt.order_by(Item.id.desc()), "community")
 
 
 # --- Caches ------------------------------------------------------------------------------
@@ -614,7 +592,7 @@ def _discover(query: tuple[str, str]) -> tuple[list[MetadataResult], str | None]
 
 def online_content(library: list[ContentItem], media_type: str | None = None) -> tuple[list[ContentItem], list[str]]:
     """Genre-based candidates from the online providers, fetched in parallel."""
-    queries = [(t, g) for t, g in _online_queries(library) if not media_type or t == media_type]
+    queries = _online_queries([i for i in library if i.media_type == media_type] if media_type else library)
     if not queries:
         return [], []
     # Up to six provider requests; together they take as long as the slowest, not the sum.
@@ -638,18 +616,20 @@ def _ranking(db: Session, user: User, media_type: str | None, online: bool) -> _
         return cached[1]
 
     library = _library(db, user)
-    candidates: list[ContentItem] = []
+    matches: list[Recommendation] = []
     online_errors: list[str] = []
-    online_used = False
     if online and library.items:
         found, online_errors = online_content(library.items, media_type)
-        online_used = bool(found)
-        candidates.extend(found)
-    candidates.extend(community_content(db, user))
-    candidates.extend(load_catalogue())
+        matches = recommend(library.items, found, limit=None, media_type=media_type, profile=library.profile)
+
+    # Providers can return only duplicates or unrelated titles. Fall back after scoring.
+    online_used = bool(matches)
+    if not matches:
+        local = [*community_content(db, user), *load_catalogue()]
+        matches = recommend(library.items, local, limit=None, media_type=media_type, profile=library.profile)
 
     ranking = _Ranking(
-        recommendations=recommend(library.items, candidates, limit=None, media_type=media_type, profile=library.profile),
+        recommendations=matches,
         library_size=len(library.items),
         owned=library.owned,
         preferences=library.preferences,
@@ -666,7 +646,7 @@ def get_recommendations(
     user: User,
     *,
     media_type: str | None = None,
-    include_online: bool = False,
+    include_online: bool = True,
     limit: int = 24,
 ) -> RecommendationResult:
     ranking = _ranking(db, user, media_type, include_online)
@@ -677,7 +657,7 @@ def get_recommendations(
         recommendations = starter_picks(fresh, limit=limit, media_type=media_type)
 
     return RecommendationResult(
-        recommendations=recommendations,
+        recommendations=with_known_covers(recommendations),
         cold_start=cold_start,
         library_size=ranking.library_size,
         preferences=ranking.preferences,

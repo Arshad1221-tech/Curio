@@ -461,7 +461,6 @@
 {% block topbar %}{{ ui.breadcrumbs([("Overview", None)]) }}{% endblock %}
 
 {% block content %}
-{% set next_url = '/dashboard' %}
 {% set first_name = (user.name.split() or [user.name])[0] %}
 {% set in_progress_count = stats.status_counts.get('in_progress', 0) %}
 
@@ -585,20 +584,10 @@
 </section>
 
 {# --- Recommended for you ------------------------------------------------------ #}
-{% if suggestions and suggestions.recommendations %}
-<section class="section" aria-labelledby="suggestions-heading" data-animate>
-  <div class="section-head">
-    <div>
-      <h2 class="section-title" id="suggestions-heading">{{ 'Starter picks for you' if suggestions.cold_start else 'Recommended for you' }}</h2>
-      <p class="section-sub">Chosen from your favourite genres, creators and tags — each one tells you why</p>
-    </div>
-    <a class="section-link" href="/recommendations">See all<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-  </div>
-  <div class="rec-rows" data-stagger>
-    {% set rec_layout = 'row' %}
-    {% for rec in suggestions.recommendations %}{% include "partials/_recommendation_card.html" %}{% endfor %}
-  </div>
-</section>
+{% if suggestions %}
+<div data-fragment-src="/dashboard?suggestions_only=1" aria-busy="true">
+  {% include "dashboard/_suggestions.html" %}
+</div>
 {% endif %}
 
 {# --- Your taste ---------------------------------------------------------------- #}
@@ -851,7 +840,6 @@
 {% block topbar %}{{ ui.breadcrumbs([("Discover", None)]) }}{% endblock %}
 
 {% block content %}
-{% set next_url = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') %}
 {% set search_types = [('book', 'bi-book', 'Books'), ('movie', 'bi-film', 'Movies'), ('tv', 'bi-tv', 'TV'), ('song', 'bi-music-note-beamed', 'Songs'), ('album', 'bi-vinyl', 'Albums')] %}
 
 <div data-discover data-unavailable="{{ lookup_unavailable|join(',') }}">
@@ -922,54 +910,9 @@
   </div>
 </section>
 
-{% if genres %}
-<section class="section" id="genres" aria-labelledby="genres-heading" data-animate>
-  <div class="section-head">
-    <div>
-      <h2 class="section-title" id="genres-heading">Explore by genre</h2>
-      <p class="section-sub">Pick a genre to see matching suggestions</p>
-    </div>
-    {% if selected_genre %}<a class="section-link" href="/discover#genres">Clear genre<i class="bi bi-x-lg" aria-hidden="true"></i></a>{% endif %}
-  </div>
-  <div class="genre-cloud">
-    {% for name in genres %}
-    <a class="chip {{ 'is-active' if selected_genre and name|lower == selected_genre|lower }}" href="/discover?genre={{ name|urlencode }}#genres"{% if selected_genre and name|lower == selected_genre|lower %} aria-current="true"{% endif %}>{{ name }}</a>
-    {% endfor %}
-  </div>
-  {% if selected_genre %}
-  <div class="mt-5">
-    {% if genre_results %}
-    <h3 class="h6 text-muted mb-4">{{ genre_results|length }} suggestion{{ 's' if genre_results|length != 1 }} in {{ selected_genre }}</h3>
-    <div class="rec-grid" data-stagger>
-      {% for rec in genre_results %}{% include "partials/_recommendation_card.html" %}{% endfor %}
-    </div>
-    {% else %}
-    <p class="empty-inline mb-0">No suggestions in “{{ selected_genre }}” right now. Try searching for it above.</p>
-    {% endif %}
-  </div>
-  {% endif %}
-</section>
-{% endif %}
-
-{% if not personal.cold_start %}
-{% for media_type, recs in rows %}
-<section class="section" aria-labelledby="row-{{ media_type }}" data-animate>
-  <div class="section-head">
-    <div>
-      <h2 class="section-title" id="row-{{ media_type }}">{{ MEDIA_TYPES[media_type].plural }} you might like</h2>
-      <p class="section-sub">Matched to your taste</p>
-    </div>
-    <a class="section-link" href="/recommendations?type={{ media_type }}">See all<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-  </div>
-  <div class="scroller" data-scroller>
-    {{ ui.scroller_buttons() }}
-    <div class="scroller-track is-wide" data-scroller-track data-stagger>
-      {% for rec in recs %}{% include "partials/_recommendation_card.html" %}{% endfor %}
-    </div>
-  </div>
-</section>
-{% endfor %}
-{% endif %}
+<div{% if personal.library_size %} data-fragment-src="/discover{{ query_string(suggestions_only=1, genre=selected_genre) }}" aria-busy="true"{% endif %}>
+  {% include "discover/_suggestions.html" %}
+</div>
 {% endblock %}
 
 <!-- TEMPLATE: errors/error.html -->
@@ -1703,8 +1646,8 @@
       <p class="eyebrow">Discovery</p>
       <h2 class="display-heading" id="discovery-title">Recommendations with a <em>reason</em></h2>
       <p class="text-muted fs-5 mb-0">
-        {{ app_name }} looks at what you rate highly, favourite and tag, then ranks suggestions from its catalogue,
-        the community and — if you like — TMDB, Google Books and iTunes. Each one tells you why it was chosen.
+        {{ app_name }} searches online for titles in your favourite genres and ranks them using your library.
+        When there are no online matches, it suggests catalogue and community picks.
       </p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="{{ '/recommendations' if user else '/register' }}">{{ 'See your recommendations' if user else 'Get personal suggestions' }}</a>
@@ -2457,17 +2400,15 @@
 <!-- TEMPLATE: recommendations/_results.html -->
 {# The results part of the Recommendations page. Rendered inside the page, and on its own by
    /recommendations/results when online suggestions arrive in the background.
-   Expects: result, selected_type, next_url, online_merged. #}
+   Expects: result, selected_type, next_url. #}
 {% import "partials/_macros.html" as ui with context %}
-{% if online_merged and not result.online_errors %}
-{% set online_count = result.recommendations|selectattr("item.origin", "equalto", "online")|list|length %}
-{# Read by curio.js after a background update and shown as a toast. #}
-<span hidden data-fragment-message="{{ ('Added ' ~ online_count ~ ' online suggestion' ~ ('s' if online_count != 1 else '')) if online_count else 'No new online matches this time. Your other suggestions are unchanged.' }}" data-variant="{{ 'success' if online_count else 'info' }}"></span>
+{% if result.online_used %}
+<span hidden data-fragment-message="Online matches are ready."></span>
 {% endif %}
 {% if result.online_errors %}
 <div class="notice" role="alert">
   <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-  <div>Some online suggestions couldn’t be loaded: {{ result.online_errors|join(' ') }} Showing catalogue and community picks instead.</div>
+  <div>{{ result.online_errors|join(' ') }} {% if not result.online_used %}Showing available local matches.{% endif %}</div>
 </div>
 {% endif %}
 
@@ -2484,6 +2425,7 @@
       {{ ui.type_label(c.media_type) }}
       <h2 class="rec-feature-title" id="featured-title">{{ c.title }}</h2>
       <p class="text-muted mb-2">{{ c.creator or '' }}{% if c.creator and c.release_year %} · {% endif %}{{ c.release_year or '' }}</p>
+      {% if c.origin == 'online' %}<p class="rec-source">From {{ EXTERNAL_SOURCES.get(c.source, c.source) }}</p>{% endif %}
       {% if c.description %}<p class="clamp-3 mb-0">{{ c.description }}</p>{% endif %}
       {% if featured.reasons %}
       <ul class="rec-reasons" aria-label="Why it was suggested">
@@ -2513,6 +2455,7 @@
   </section>
   {% endif %}
 
+  {% if not featured or result.recommendations|length > 1 %}
   <section aria-labelledby="more-heading">
     <div class="section-head">
       <h2 class="section-title" id="more-heading">{{ 'Starter picks' if result.cold_start else 'More for you' }}</h2>
@@ -2521,14 +2464,15 @@
       {% for rec in result.recommendations[(1 if featured else 0):] %}{% include "partials/_recommendation_card.html" %}{% endfor %}
     </div>
   </section>
+  {% endif %}
 {% else %}
   {% if selected_type %}
   {{ ui.empty_state("bi-compass", "No " ~ media_meta(selected_type).plural|lower ~ " to suggest yet",
-     "Save and rate a few " ~ media_meta(selected_type).plural|lower ~ " — or switch on online suggestions — to see matches here.",
+     "Save and rate a few " ~ media_meta(selected_type).plural|lower ~ " to see matches here.",
      "/items/new?type=" ~ selected_type, "Add " ~ media_meta(selected_type).label|lower, "/recommendations", "Show everything") }}
   {% else %}
   {{ ui.empty_state("bi-compass", "No new suggestions right now",
-     "You already own most of what matches your taste in the catalogue. Switch on online suggestions to search further, or add and rate more items.",
+     "Add genres or rate a few more items to help us find new matches.",
      "/items/new", "Add an item", "/discover", "Browse Discover") }}
   {% endif %}
 {% endif %}
@@ -2556,11 +2500,10 @@
   </div>
   <div class="taste-card" role="region" aria-labelledby="taste-heading">
     <div>
-      {% if result.cold_start %}
+      {% if not result.library_size %}
       <h2 id="taste-heading"><i class="bi bi-lightbulb text-accent" aria-hidden="true"></i> Let’s get to know your taste</h2>
       <p class="text-muted mb-4">
-        {% if result.library_size == 0 %}Your library is empty, so here are some well-loved starter picks.
-        {% else %}You have {{ result.library_size }} item{{ 's' if result.library_size != 1 }} so far — add a few more and rate them to unlock personal suggestions.{% endif %}
+        Your library is empty, so here are some well-loved starter picks.
         Every item you add, rate, tag or favourite sharpens your recommendations.
       </p>
       <a class="btn btn-accent btn-sm" href="/items/new"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add something you love</a>
@@ -2576,19 +2519,19 @@
       {% endif %}
       {% endif %}
     </div>
-    <form class="taste-options" method="get" action="/recommendations" data-autosubmit>
-      {% if selected_type %}<input type="hidden" name="type" value="{{ selected_type }}">{% endif %}
-      <h3 class="h6 mb-2">Search beyond the catalogue</h3>
-      <div class="form-check form-switch mb-2">
-        <input class="form-check-input" type="checkbox" role="switch" id="online" name="online" value="1" {{ 'checked' if online }}>
-        <label class="form-check-label" for="online">Include online suggestions</label>
-      </div>
-      <p class="small text-muted mb-0">
-        Adds popular titles from {{ 'Google Books, iTunes and TMDB' if tmdb_enabled else 'Google Books and iTunes' }} in your favourite genres.
-        {% if not tmdb_enabled %}Add a TMDB key to include movies and TV.{% endif %}
+    <div class="taste-options">
+      <h3 class="h6 mb-2">{{ 'Automatic online matches' if online else 'Local matches only' }}</h3>
+      <p class="small text-muted mb-2">
+        {% if online %}
+        We search {{ 'TMDB, Google Books and iTunes' if tmdb_enabled else 'Google Books and iTunes' }} by genre.
+        If there are no matches, we use the catalogue and public collections.
+        {% if not tmdb_enabled %}Movie and TV searches need a TMDB key.{% endif %}
+        {% else %}
+        This view uses the catalogue and public collections.
+        {% endif %}
       </p>
-      <noscript><button class="btn btn-sm btn-glass mt-2" type="submit">Apply</button></noscript>
-    </form>
+      <a class="btn btn-sm btn-glass" href="{{ query_string(query, online='0' if online else '1') }}">{{ 'Show local picks only' if online else 'Search online automatically' }}</a>
+    </div>
   </div>
 </section>
 
@@ -2605,7 +2548,7 @@
   {# Shown only with JavaScript, which fetches the online matches and replaces this whole block. #}
   <div class="loading-banner js-only" data-fragment-status role="status">
     <span class="spinner" aria-hidden="true"></span>
-    <span>Searching {{ 'TMDB, Google Books and iTunes' if tmdb_enabled else 'Google Books and iTunes' }} for more matches… The suggestions below are ready now.</span>
+    <span>Searching online for more matches…</span>
   </div>
   <noscript>
     <p class="notice"><i class="bi bi-cloud" aria-hidden="true"></i><span>Online suggestions take a few seconds. <a href="/recommendations{{ query_string(query, wait='1') }}">Load them now</a>.</span></p>
@@ -2659,3 +2602,72 @@
   {% endif %}
 </div>
 {% endblock %}
+
+<!-- TEMPLATE: dashboard/_suggestions.html -->
+{% set next_url = '/dashboard' %}
+{% if suggestions and suggestions.recommendations %}
+<section class="section" aria-labelledby="suggestions-heading" data-animate>
+  <div class="section-head">
+    <div>
+      <h2 class="section-title" id="suggestions-heading">{{ 'Starter picks for you' if suggestions.cold_start else 'Recommended for you' }}</h2>
+      <p class="section-sub">Chosen from your favourite genres, creators and tags — each one tells you why</p>
+    </div>
+    <a class="section-link" href="/recommendations">See all<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+  </div>
+  <div class="rec-rows" data-stagger>
+    {% set rec_layout = 'row' %}
+    {% for rec in suggestions.recommendations %}{% include "partials/_recommendation_card.html" %}{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- TEMPLATE: discover/_suggestions.html -->
+{% import "partials/_macros.html" as ui with context %}
+{% if genres %}
+<section class="section" id="genres" aria-labelledby="genres-heading" data-animate>
+  <div class="section-head">
+    <div>
+      <h2 class="section-title" id="genres-heading">Explore by genre</h2>
+      <p class="section-sub">Pick a genre to see matching suggestions</p>
+    </div>
+    {% if selected_genre %}<a class="section-link" href="/discover#genres">Clear genre<i class="bi bi-x-lg" aria-hidden="true"></i></a>{% endif %}
+  </div>
+  <div class="genre-cloud">
+    {% for name in genres %}
+    <a class="chip {{ 'is-active' if selected_genre and name|lower == selected_genre|lower }}" href="/discover?genre={{ name|urlencode }}#genres"{% if selected_genre and name|lower == selected_genre|lower %} aria-current="true"{% endif %}>{{ name }}</a>
+    {% endfor %}
+  </div>
+  {% if selected_genre %}
+  <div class="mt-5">
+    {% if genre_results %}
+    <h3 class="h6 text-muted mb-4">{{ genre_results|length }} suggestion{{ 's' if genre_results|length != 1 }} in {{ selected_genre }}</h3>
+    <div class="rec-grid" data-stagger>
+      {% for rec in genre_results %}{% include "partials/_recommendation_card.html" %}{% endfor %}
+    </div>
+    {% else %}
+    <p class="empty-inline mb-0">No suggestions in “{{ selected_genre }}” right now. Try searching for it above.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if not personal.cold_start %}
+{% for media_type, recs in rows %}
+<section class="section" aria-labelledby="row-{{ media_type }}" data-animate>
+  <div class="section-head">
+    <div>
+      <h2 class="section-title" id="row-{{ media_type }}">{{ MEDIA_TYPES[media_type].plural }} you might like</h2>
+      <p class="section-sub">Matched to your taste</p>
+    </div>
+    <a class="section-link" href="/recommendations?type={{ media_type }}">See all<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+  </div>
+  <div class="scroller" data-scroller>
+    {{ ui.scroller_buttons() }}
+    <div class="scroller-track is-wide" data-scroller-track data-stagger>
+      {% for rec in recs %}{% include "partials/_recommendation_card.html" %}{% endfor %}
+    </div>
+  </div>
+</section>
+{% endfor %}
+{% endif %}
