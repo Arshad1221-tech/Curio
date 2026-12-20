@@ -109,7 +109,7 @@
       var root = document.documentElement;
       root.classList.add("js");
       try { if (localStorage.getItem("curio:sidebar") === "collapsed") { root.classList.add("sidebar-collapsed"); } } catch (e) {}
-      // Content waiting to animate in is hidden by CSS only while "motion" is set. If motion.js
+      // Content waiting to animate in is hidden by CSS only while "motion" is set. If curio.js
       // never starts (blocked or broken), the class is removed so nothing stays hidden.
       if (!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) && "IntersectionObserver" in window) {
         root.classList.add("motion");
@@ -1008,7 +1008,7 @@
 
 {#
   Quick rating/status changes re-submit the normal edit form with every current value,
-  so nothing else about the item changes. item-detail.js sends it in the background;
+  so nothing else about the item changes. curio.js sends it in the background;
   without JavaScript the "Save" button below submits it normally.
 #}
 <form id="quick-form" method="post" action="/items/{{ item.id }}/edit" data-quick-update data-item-id="{{ item.id }}" hidden>

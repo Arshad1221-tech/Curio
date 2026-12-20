@@ -133,17 +133,15 @@ def landing(request: Request, _user: User | None = Depends(get_current_user_opti
 
 # --- Auth -------------------------------------------------------------------------------
 
-auth_router = APIRouter(include_in_schema=False)
 
-
-@auth_router.get("/register")
+@pages_router.get("/register")
 def register_page(request: Request, user: User | None = Depends(get_current_user_optional)) -> Response:
     if user:
         return redirect("/dashboard")
     return render(request, "auth/register.html", {"values": {}, "errors": {}})
 
 
-@auth_router.post("/register", dependencies=[Depends(verify_csrf)])
+@pages_router.post("/register", dependencies=[Depends(verify_csrf)])
 def register(
     request: Request,
     username: str = Form(""),
@@ -174,7 +172,7 @@ def register(
     return redirect("/dashboard")
 
 
-@auth_router.get("/login")
+@pages_router.get("/login")
 def login_page(
     request: Request,
     next_url: str | None = Query(None, alias="next"),
@@ -185,7 +183,7 @@ def login_page(
     return render(request, "auth/login.html", {"values": {}, "errors": {}, "next_url": safe_next_url(next_url)})
 
 
-@auth_router.post("/login", dependencies=[Depends(verify_csrf)])
+@pages_router.post("/login", dependencies=[Depends(verify_csrf)])
 def login(
     request: Request,
     identifier: str = Form(""),
@@ -218,7 +216,7 @@ def login(
     return redirect(destination)
 
 
-@auth_router.post("/logout", dependencies=[Depends(verify_csrf)])
+@pages_router.post("/logout", dependencies=[Depends(verify_csrf)])
 def logout(request: Request) -> Response:
     logout_user(request)
     flash(request, "You have been logged out. See you soon!", "info")
@@ -227,7 +225,6 @@ def logout(request: Request) -> Response:
 
 # --- Profile ----------------------------------------------------------------------------
 
-profile_router = APIRouter(include_in_schema=False)
 profile_api_router = APIRouter(prefix="/api", tags=["profile"])
 
 
@@ -245,12 +242,12 @@ def _render_profile(request: Request, db: Session, user: User, status_code: int 
     return render(request, "profile/profile.html", context, status_code)
 
 
-@profile_router.get("/profile")
+@pages_router.get("/profile")
 def profile_page(request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Response:
     return _render_profile(request, db, user)
 
 
-@profile_router.post("/profile", dependencies=[Depends(verify_csrf)])
+@pages_router.post("/profile", dependencies=[Depends(verify_csrf)])
 def update_profile(
     request: Request,
     display_name: str = Form(""),
@@ -270,7 +267,7 @@ def update_profile(
     return redirect("/profile")
 
 
-@profile_router.post("/profile/password", dependencies=[Depends(verify_csrf)])
+@pages_router.post("/profile/password", dependencies=[Depends(verify_csrf)])
 def change_password(
     request: Request,
     current_password: str = Form(""),
@@ -293,7 +290,7 @@ def change_password(
     return redirect("/profile")
 
 
-@profile_router.post("/profile/delete", dependencies=[Depends(verify_csrf)])
+@pages_router.post("/profile/delete", dependencies=[Depends(verify_csrf)])
 def delete_account(
     request: Request,
     delete_password: str = Form(""),
@@ -317,11 +314,10 @@ def read_current_user(user: User = Depends(get_current_user)) -> User:
 
 # --- Dashboard --------------------------------------------------------------------------
 
-dashboard_router = APIRouter(include_in_schema=False)
 dashboard_api_router = APIRouter(prefix="/api/stats", tags=["dashboard"])
 
 
-@dashboard_router.get("/dashboard")
+@pages_router.get("/dashboard")
 def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Response:
     stats = services.get_dashboard_stats(db, user)
     suggestions = recommendation.get_recommendations(db, user, limit=4) if stats.total_items else None
@@ -347,7 +343,6 @@ def api_stats(db: Session = Depends(get_db), user: User = Depends(get_current_us
 
 # --- Items ------------------------------------------------------------------------------
 
-items_router = APIRouter(include_in_schema=False)
 items_api_router = APIRouter(prefix="/api/items", tags=["items"])
 
 ITEM_TEXT_FIELDS = (
@@ -417,7 +412,7 @@ def _render_form(
 
 
 # --- Library ---------------------------------------------------------------------
-@items_router.get("/items")
+@pages_router.get("/items")
 def library(
     request: Request,
     q: str = "",
@@ -451,7 +446,7 @@ def library(
 
 
 # --- Create ----------------------------------------------------------------------
-@items_router.get("/items/new")
+@pages_router.get("/items/new")
 def new_item_page(
     request: Request,
     media_type: str = Query("", alias="type"),
@@ -465,7 +460,7 @@ def new_item_page(
     return _render_form(request, db, user, values=values, selected_collections=selected)
 
 
-@items_router.post("/items/new", dependencies=[Depends(verify_csrf)])
+@pages_router.post("/items/new", dependencies=[Depends(verify_csrf)])
 def create_item(
     request: Request,
     form: ItemFormData = Depends(read_item_form),
@@ -489,7 +484,7 @@ def create_item(
 
 
 # --- Read / update / delete ------------------------------------------------------
-@items_router.get("/items/{item_id}")
+@pages_router.get("/items/{item_id}")
 def item_detail(
     request: Request, item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
@@ -506,7 +501,7 @@ def item_detail(
     return render(request, "items/detail.html", context)
 
 
-@items_router.get("/items/{item_id}/edit")
+@pages_router.get("/items/{item_id}/edit")
 def edit_item_page(
     request: Request, item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
@@ -518,7 +513,7 @@ def edit_item_page(
     )
 
 
-@items_router.post("/items/{item_id}/edit", dependencies=[Depends(verify_csrf)])
+@pages_router.post("/items/{item_id}/edit", dependencies=[Depends(verify_csrf)])
 def update_item(
     request: Request,
     item_id: EntityId,
@@ -539,7 +534,7 @@ def update_item(
     return redirect(f"/items/{item.id}")
 
 
-@items_router.post("/items/{item_id}/delete", dependencies=[Depends(verify_csrf)])
+@pages_router.post("/items/{item_id}/delete", dependencies=[Depends(verify_csrf)])
 def delete_item(
     request: Request, item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
@@ -548,7 +543,7 @@ def delete_item(
     return redirect("/items")
 
 
-@items_router.post("/items/{item_id}/collections", dependencies=[Depends(verify_csrf)])
+@pages_router.post("/items/{item_id}/collections", dependencies=[Depends(verify_csrf)])
 def update_item_collections(
     request: Request,
     item_id: EntityId,
@@ -610,7 +605,6 @@ def api_fill_cover(
 
 # --- Collections ------------------------------------------------------------------------
 
-collections_router = APIRouter(include_in_schema=False)
 collections_api_router = APIRouter(prefix="/api/collections", tags=["collections"])
 
 
@@ -661,12 +655,12 @@ def _render_detail(
     return render(request, "collections/detail.html", context, status_code)
 
 
-@collections_router.get("/collections")
+@pages_router.get("/collections")
 def collections_page(request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Response:
     return _render_list(request, db, user)
 
 
-@collections_router.post("/collections", dependencies=[Depends(verify_csrf)])
+@pages_router.post("/collections", dependencies=[Depends(verify_csrf)])
 def create_collection(
     request: Request,
     name: str = Form(""),
@@ -685,7 +679,7 @@ def create_collection(
     return redirect(f"/collections/{collection.id}")
 
 
-@collections_router.get("/collections/{collection_id}")
+@pages_router.get("/collections/{collection_id}")
 def collection_detail(
     request: Request,
     collection_id: EntityId,
@@ -700,7 +694,7 @@ def collection_detail(
     return _render_detail(request, db, user, collection, media_type=media_type, sort=sort, page=page)
 
 
-@collections_router.post("/collections/{collection_id}/edit", dependencies=[Depends(verify_csrf)])
+@pages_router.post("/collections/{collection_id}/edit", dependencies=[Depends(verify_csrf)])
 def edit_collection(
     request: Request,
     collection_id: EntityId,
@@ -725,7 +719,7 @@ def edit_collection(
     return redirect(f"/collections/{collection.id}")
 
 
-@collections_router.post("/collections/{collection_id}/delete", dependencies=[Depends(verify_csrf)])
+@pages_router.post("/collections/{collection_id}/delete", dependencies=[Depends(verify_csrf)])
 def delete_collection(
     request: Request, collection_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
@@ -734,7 +728,7 @@ def delete_collection(
     return redirect("/collections")
 
 
-@collections_router.post("/collections/{collection_id}/items", dependencies=[Depends(verify_csrf)])
+@pages_router.post("/collections/{collection_id}/items", dependencies=[Depends(verify_csrf)])
 def add_items_to_collection(
     request: Request,
     collection_id: EntityId,
@@ -748,7 +742,7 @@ def add_items_to_collection(
     return redirect(f"/collections/{collection_id}")
 
 
-@collections_router.post("/collections/{collection_id}/items/{item_id}/remove", dependencies=[Depends(verify_csrf)])
+@pages_router.post("/collections/{collection_id}/items/{item_id}/remove", dependencies=[Depends(verify_csrf)])
 def remove_item_from_collection(
     request: Request,
     collection_id: EntityId,
@@ -825,7 +819,6 @@ def metadata_details(
 
 # --- Recommendations --------------------------------------------------------------------
 
-recommendations_router = APIRouter(include_in_schema=False)
 recommendations_api_router = APIRouter(prefix="/api/recommendations", tags=["recommendations"])
 
 SAVE_FIELDS = (
@@ -858,7 +851,7 @@ def _results_context(
     }
 
 
-@recommendations_router.get("/recommendations")
+@pages_router.get("/recommendations")
 def recommendations_page(
     request: Request,
     media_type: str = Query("", alias="type"),
@@ -891,7 +884,7 @@ def recommendations_page(
     return render(request, "recommendations/index.html", context)
 
 
-@recommendations_router.get("/recommendations/results")
+@pages_router.get("/recommendations/results")
 def recommendations_results(
     request: Request,
     media_type: str = Query("", alias="type"),
@@ -920,7 +913,7 @@ def _unique(recommendations: list[Recommendation]) -> list[Recommendation]:
     return unique
 
 
-@recommendations_router.get("/discover")
+@pages_router.get("/discover")
 def discover_page(
     request: Request,
     genre: str = "",
@@ -956,7 +949,7 @@ def discover_page(
     return render(request, "discover/index.html", context)
 
 
-@recommendations_router.post("/recommendations/save", dependencies=[Depends(verify_csrf)])
+@pages_router.post("/recommendations/save", dependencies=[Depends(verify_csrf)])
 def save_recommendation(
     request: Request,
     form: FormData = Depends(form_data),
@@ -1006,12 +999,11 @@ def api_recommendations(
 
 # --- Sharing ----------------------------------------------------------------------------
 
-sharing_router = APIRouter(include_in_schema=False)
 
 NO_INDEX = {"X-Robots-Tag": "noindex, nofollow"}
 
 
-@sharing_router.post("/collections/{collection_id}/share", dependencies=[Depends(verify_csrf)])
+@pages_router.post("/collections/{collection_id}/share", dependencies=[Depends(verify_csrf)])
 def share_collection(
     request: Request, collection_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
@@ -1020,7 +1012,7 @@ def share_collection(
     return redirect(f"/collections/{collection.id}")
 
 
-@sharing_router.post("/collections/{collection_id}/unshare", dependencies=[Depends(verify_csrf)])
+@pages_router.post("/collections/{collection_id}/unshare", dependencies=[Depends(verify_csrf)])
 def unshare_collection(
     request: Request, collection_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
@@ -1029,7 +1021,7 @@ def unshare_collection(
     return redirect(f"/collections/{collection.id}")
 
 
-@sharing_router.get("/shared/{token}")
+@pages_router.get("/shared/{token}")
 def shared_collection_page(
     request: Request,
     token: str,
@@ -1049,7 +1041,7 @@ def shared_collection_page(
     return response
 
 
-@sharing_router.get("/shared/{token}/export.pdf")
+@pages_router.get("/shared/{token}/export.pdf")
 def shared_collection_pdf(token: str, db: Session = Depends(get_db)) -> Response:
     """PDF of a shared collection; personal notes and tags are never included."""
     collection = services.get_shared_collection(db, token)
@@ -1116,18 +1108,11 @@ def export_library(db: Session = Depends(get_db), user: User = Depends(get_curre
 
 ROUTERS = (
     pages_router,
-    auth_router,
-    profile_router,
     profile_api_router,
-    dashboard_router,
     dashboard_api_router,
-    items_router,
     items_api_router,
-    collections_router,
     collections_api_router,
     metadata_router,
-    recommendations_router,
     recommendations_api_router,
-    sharing_router,
     export_router,
 )

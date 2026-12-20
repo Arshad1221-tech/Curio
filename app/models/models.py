@@ -22,6 +22,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship,
 
 from app.core.core import DEFAULT_STATUS, MEDIA_TYPES, STATUSES
 
+
 class Base(DeclarativeBase):
     """Registry for all Curio tables."""
 
