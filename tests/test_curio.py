@@ -36,8 +36,10 @@ os.environ["TMDB_READ_ACCESS_TOKEN"] = ""
 os.environ["CURIO_AUTO_COVERS"] = "false"  # tests never call the real metadata APIs
 os.environ["CURIO_PDF_COVERS"] = "false"  # ...or download cover images for PDFs
 
-from app.clients import clients
-from app.clients.clients import MetadataClientError, TMDBClient
+from app.clients import google_books, itunes
+from app.services import metadata_service, pdf_covers
+from app.clients.base import MetadataClientError
+from app.clients.tmdb import TMDBClient
 from app.core.config import get_settings
 from app.core.exceptions import ConflictError, ExternalServiceError
 from app.core.middleware import ProfilingMiddleware
@@ -308,7 +310,7 @@ def test_metadata_search_requires_tmdb_key(logged_in):
 
 def test_metadata_search_uses_service(logged_in, monkeypatch):
     fake = MetadataResult(source="google_books", external_id="abc123", media_type="book", title="Dune", genres=["Fiction"])
-    monkeypatch.setattr(clients.google_books_client(), "search", lambda query, limit=10: [fake])
+    monkeypatch.setattr(metadata_service.google_books_client(), "search", lambda query, limit=10: [fake])
     data = logged_in.get("/api/metadata/search?type=book&q=dune").json()
     assert data["results"][0]["title"] == "Dune"
 
@@ -683,7 +685,7 @@ def test_find_cover_uses_search_and_caches(monkeypatch):
         calls.append(query)
         return [_result("Project Hail Mary", image="https://img.example/phm.jpg")]
 
-    monkeypatch.setattr(clients, "search", fake_search)
+    monkeypatch.setattr(metadata_service, "search", fake_search)
     monkeypatch.setattr(services, "get_settings", lambda: type("S", (), {"auto_covers": True})())
     first = services.find_cover("book", "Project Hail Mary", "Andy Weir", 2021)
     second = services.find_cover("book", "Project Hail Mary", "Andy Weir", 2021)
@@ -781,7 +783,7 @@ def test_provider_credentials_stay_out_of_logs(caplog):
 
     transport = httpx.MockTransport(respond)
     with caplog.at_level(logging.INFO):
-        clients.GoogleBooksClient(settings, transport).discover("Fantasy")
+        google_books.GoogleBooksClient(settings, transport).discover("Fantasy")
         with pytest.raises(MetadataClientError):
             TMDBClient(settings, transport).genre_map("movie")
     assert "books-test-key" not in caplog.text
@@ -840,7 +842,7 @@ def test_music_discovery_checks_genres_before_limiting_results(entity):
         ]
         return httpx.Response(200, json={"results": [dict(row, trackId=i, collectionId=i) for i, row in enumerate(rows)]})
 
-    client = clients.ITunesClient(get_settings(), httpx.MockTransport(respond))
+    client = itunes.ITunesClient(get_settings(), httpx.MockTransport(respond))
     [item] = client.discover("Jazz", entity=entity, limit=1)
     assert item.title == ("Take Five" if entity == "song" else "Time Out")
 
@@ -853,7 +855,7 @@ def test_music_recommendations_exclude_remasters_of_saved_titles():
 
 
 def test_music_discovery_leaves_room_for_other_artists(monkeypatch):
-    client = clients.ITunesClient(get_settings())
+    client = itunes.ITunesClient(get_settings())
     tracks = [MetadataResult(source="itunes", media_type="song", title=str(i), external_id=str(i),
                              creator=artist, genres=["Jazz"]) for i, artist in enumerate(["A", "A", "A", "B"])]
     monkeypatch.setattr(client, "search", lambda *args, **kwargs: tracks)
@@ -877,7 +879,7 @@ def test_google_books_subject_helps_broad_labels_without_changing_genres(monkeyp
                                   ("Missing", []), ("Unrelated", ["Cooking"])]
         ]
 
-    monkeypatch.setattr(clients, "discover", discover)
+    monkeypatch.setattr(metadata_service, "discover", discover)
     library = [make("The Hobbit", media_type="book", genres=["Fantasy"])]
     pool, errors = recommendation.online_content(library)
     assert not errors
@@ -1086,8 +1088,8 @@ def _image_response(request: httpx.Request) -> httpx.Response:
 def covers_on(monkeypatch):
     """Enable cover downloads through a mock transport."""
     settings = replace(get_settings(), pdf_covers=True)
-    monkeypatch.setattr(clients, "get_settings", lambda: settings)
-    clients.clear_cache()
+    monkeypatch.setattr(pdf_covers, "get_settings", lambda: settings)
+    pdf_covers.clear_cache()
     calls: list[str] = []
 
     def install(handler):
@@ -1095,11 +1097,11 @@ def covers_on(monkeypatch):
             calls.append(str(request.url))
             return handler(request)
 
-        monkeypatch.setattr(clients, "_client", httpx.Client(transport=httpx.MockTransport(recording)))
+        monkeypatch.setattr(pdf_covers, "_client", httpx.Client(transport=httpx.MockTransport(recording)))
         return calls
 
     yield install
-    clients.clear_cache()
+    pdf_covers.clear_cache()
 
 
 @pytest.mark.parametrize(("url", "allowed"), [
@@ -1120,7 +1122,7 @@ def covers_on(monkeypatch):
     (None, False),
 ])
 def test_covers_are_only_downloaded_from_provider_image_hosts(url, allowed):
-    assert clients.is_allowed(url) is allowed
+    assert pdf_covers.is_allowed(url) is allowed
 
 
 def test_pdf_includes_cover_thumbnails_and_caches_them(covers_on):
@@ -1139,7 +1141,7 @@ def test_pdf_includes_cover_thumbnails_and_caches_them(covers_on):
     services.build_items_pdf(title="Again", owner_name="Owner", items=items)
     assert len(calls) == 2  # the second export uses the cache
 
-    thumbs = clients.fetch_covers([(TMDB, False), (ITUNES, True)])
+    thumbs = pdf_covers.fetch_covers([(TMDB, False), (ITUNES, True)])
     assert Image.open(BytesIO(thumbs[(TMDB, False)])).size == (240, 360)  # 2:3, like the web's covers
     assert Image.open(BytesIO(thumbs[(ITUNES, True)])).size == (240, 240)  # square for music
 
@@ -1156,7 +1158,7 @@ def test_redirects_are_only_followed_to_provider_hosts(covers_on):
 
     calls = covers_on(handler)
     library = "https://covers.openlibrary.org/b/id/1-L.jpg"
-    found = clients.fetch_covers([(TMDB, False), (library, False)])
+    found = pdf_covers.fetch_covers([(TMDB, False), (library, False)])
     assert (TMDB, False) not in found
     assert (library, False) in found  # Open Library's own redirects are followed
     assert not any("169.254" in url for url in calls)
@@ -1166,12 +1168,12 @@ def test_redirects_are_only_followed_to_provider_hosts(covers_on):
     httpx.Response(200, headers={"content-type": "text/html"}, content=b"<html></html>"),
     httpx.Response(404, headers={"content-type": "image/png"}),
     httpx.Response(200, headers={"content-type": "image/jpeg"}, content=b"not really an image"),
-    httpx.Response(200, headers={"content-type": "image/png", "content-length": str(clients.MAX_BYTES + 1)},
+    httpx.Response(200, headers={"content-type": "image/png", "content-length": str(pdf_covers.MAX_BYTES + 1)},
                    content=b"x"),
 ])
 def test_unusable_covers_fall_back_to_drawn_tiles(covers_on, response):
     covers_on(lambda request: response)
-    assert clients.fetch_covers([(TMDB, False)]) == {}
+    assert pdf_covers.fetch_covers([(TMDB, False)]) == {}
     pdf = services.build_items_pdf(title="Fallback", owner_name="Owner", items=[_item(1, image_url=TMDB)])
     assert pdf.startswith(b"%PDF")
 
@@ -1180,7 +1182,7 @@ def test_cover_downloads_can_be_switched_off(monkeypatch):
     def fail(request: httpx.Request) -> httpx.Response:
         raise AssertionError("no cover should be downloaded")
 
-    monkeypatch.setattr(clients, "_client", httpx.Client(transport=httpx.MockTransport(fail)))
+    monkeypatch.setattr(pdf_covers, "_client", httpx.Client(transport=httpx.MockTransport(fail)))
     assert get_settings().pdf_covers is False  # CURIO_PDF_COVERS=false in the test environment
     pdf = services.build_items_pdf(title="Offline", owner_name="Owner", items=[_item(1, image_url=TMDB)])
     assert pdf.startswith(b"%PDF")
@@ -1315,7 +1317,7 @@ def _fake_discover(calls):
 
 def test_online_suggestions_do_not_block_the_page(logged_in, monkeypatch):
     calls: list[tuple[str, str]] = []
-    monkeypatch.setattr(clients, "discover", _fake_discover(calls))
+    monkeypatch.setattr(metadata_service, "discover", _fake_discover(calls))
     _perf_create_item(logged_in, "Arrival")
 
     page = logged_in.get("/recommendations")
@@ -1334,7 +1336,7 @@ def test_online_suggestions_do_not_block_the_page(logged_in, monkeypatch):
 
 def test_online_suggestions_without_javascript_render_in_one_go(logged_in, monkeypatch):
     calls: list[tuple[str, str]] = []
-    monkeypatch.setattr(clients, "discover", _fake_discover(calls))
+    monkeypatch.setattr(metadata_service, "discover", _fake_discover(calls))
     _perf_create_item(logged_in, "Arrival")
     page = logged_in.get("/recommendations?wait=1").text
     assert calls
@@ -1344,7 +1346,7 @@ def test_online_suggestions_without_javascript_render_in_one_go(logged_in, monke
 
 def test_online_matches_take_priority_and_are_shared_across_pages(logged_in, monkeypatch):
     calls = []
-    monkeypatch.setattr(clients, "discover", _fake_discover(calls))
+    monkeypatch.setattr(metadata_service, "discover", _fake_discover(calls))
     _perf_create_item(logged_in, "Arrival", genres="Science Fiction", tags="private-label")
     for path in ("/dashboard", "/discover"):
         assert f'data-fragment-src="{path}?suggestions_only=1"' in logged_in.get(path).text
@@ -1369,7 +1371,7 @@ def test_no_usable_online_match_falls_back_to_catalogue(logged_in, monkeypatch, 
         genres = [genre] if outcome == "already saved" else ["Comedy"]
         return [MetadataResult(source="tmdb", external_id="77", media_type=media_type, title=title, genres=genres)]
 
-    monkeypatch.setattr(clients, "discover", discover)
+    monkeypatch.setattr(metadata_service, "discover", discover)
     _perf_create_item(logged_in, "Arrival", genres="Science Fiction")
     data = logged_in.get("/api/recommendations?type=movie").json()
     assert not data["online_used"]
@@ -1380,7 +1382,7 @@ def test_no_usable_online_match_falls_back_to_catalogue(logged_in, monkeypatch, 
 
 def test_local_only_and_empty_library_skip_online_search(logged_in, monkeypatch):
     calls = []
-    monkeypatch.setattr(clients, "discover", _fake_discover(calls))
+    monkeypatch.setattr(metadata_service, "discover", _fake_discover(calls))
     assert logged_in.get("/api/recommendations").json()["cold_start"]
     _perf_create_item(logged_in, "Arrival")
     assert "data-fragment-src" not in logged_in.get("/recommendations?online=0").text
@@ -1418,7 +1420,7 @@ def test_online_providers_are_queried_in_parallel(monkeypatch):
             running["now"] -= 1
         return []
 
-    monkeypatch.setattr(clients, "discover", slow_discover)
+    monkeypatch.setattr(metadata_service, "discover", slow_discover)
     library = [
         ContentItem(media_type=t, title=f"{t} {g}", genres=[g], rating=5)
         for t in ("book", "song", "album") for g in ("Rock", "Jazz")

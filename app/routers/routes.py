@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 from starlette.datastructures import FormData
 
-from app.clients import clients
+from app.services import metadata_service
 from app.core.constants import MEDIA_TYPE_KEYS
 from app.core.exceptions import ConflictError, CurioError, domain_error, LoginRequired, validation_errors
 from app.core.params import EntityId, form_data, form_text, MAX_ID, parse_id_list, parse_int
@@ -206,7 +206,7 @@ def _render_profile(request: Request, db: Session, user: User, status_code: int 
         "profile_errors": {},
         "password_errors": {},
         "delete_errors": {},
-        "sources": clients.source_statuses(),  # shown on the Settings tab
+        "sources": metadata_service.source_statuses(),  # shown on the Settings tab
     }
     context.update(extra)
     return render(request, "profile/profile.html", context, status_code)
@@ -380,7 +380,7 @@ def _render_form(
         "collections": collections if collections is not None else services.collection_overview(db, user),
         "selected_collections": set(selected_collections),
         "known_tags": [name for name, _ in services.tag_counts(db, user)],
-        "lookup_unavailable": [t for t, ok in clients.lookup_availability().items() if not ok],
+        "lookup_unavailable": [t for t, ok in metadata_service.lookup_availability().items() if not ok],
     }
     return render(request, "items/form.html", context, status_code)
 
@@ -744,7 +744,7 @@ metadata_router = APIRouter(prefix="/api/metadata", tags=["metadata"])
 @metadata_router.get("/sources", response_model=list[MetadataSourceStatus])
 def list_sources(_user: User = Depends(get_current_user)) -> list[MetadataSourceStatus]:
     """Which metadata providers are configured."""
-    return clients.source_statuses()
+    return metadata_service.source_statuses()
 
 
 @metadata_router.get("/search", response_model=MetadataSearchResponse)
@@ -755,11 +755,11 @@ def search_metadata(
     _user: User = Depends(get_current_user),
 ) -> MetadataSearchResponse:
     """Search the provider that matches ``type`` and return normalised results."""
-    if media_type not in MEDIA_TYPE_KEYS or media_type not in clients.SOURCE_FOR_TYPE:
+    if media_type not in MEDIA_TYPE_KEYS or media_type not in metadata_service.SOURCE_FOR_TYPE:
         raise CurioError("Online lookup isn't available for this type.")
-    results = clients.search(media_type, q, limit)
+    results = metadata_service.search(media_type, q, limit)
     return MetadataSearchResponse(
-        source=clients.SOURCE_FOR_TYPE[media_type],  # type: ignore[arg-type]
+        source=metadata_service.SOURCE_FOR_TYPE[media_type],  # type: ignore[arg-type]
         query=q,
         results=results,
     )
@@ -785,7 +785,7 @@ def metadata_details(
     _user: User = Depends(get_current_user),
 ) -> MetadataResult:
     """Full details (director/creator, genres, keywords) for one result."""
-    return clients.details(media_type, source, external_id)
+    return metadata_service.details(media_type, source, external_id)
 
 
 # Recommendations
@@ -829,7 +829,7 @@ def recommendations_page(
 ) -> Response:
     """Show local picks immediately or wait for online results with wait=1."""
     context = _results_context(db, user, media_type, online, background=not wait)
-    context.update(active="recommendations", tmdb_enabled=clients.lookup_availability()["movie"])
+    context.update(active="recommendations", tmdb_enabled=metadata_service.lookup_availability()["movie"])
     return render(request, "recommendations/index.html", context)
 
 
@@ -896,7 +896,7 @@ def discover_page(
     }
     if suggestions_only:
         return render(request, "discover/_suggestions.html", context, fragment=True)
-    context["lookup_unavailable"] = [t for t, ok in clients.lookup_availability().items() if not ok]
+    context["lookup_unavailable"] = [t for t, ok in metadata_service.lookup_availability().items() if not ok]
     return render(request, "discover/index.html", context)
 
 

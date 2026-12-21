@@ -15,8 +15,8 @@ from functools import lru_cache
 from sqlalchemy import select, Select
 from sqlalchemy.orm import Session
 
-from app.clients import clients
-from app.clients.clients import TTLCache
+from app.services import metadata_service
+from app.clients.base import TTLCache
 from app.core.config import APP_DIR
 from app.core.constants import MAX_KEYWORDS_PER_ITEM
 from app.core.exceptions import CurioError
@@ -529,7 +529,7 @@ def _online_queries(library: list[ContentItem]) -> list[tuple[str, str]]:
     genre_weight: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
     for item in library:
         weight = preference_weight(item.rating, item.is_favourite)
-        if item.media_type not in clients.SOURCE_FOR_TYPE or weight <= 0:
+        if item.media_type not in metadata_service.SOURCE_FOR_TYPE or weight <= 0:
             continue
         type_weight[item.media_type] += weight
         for genre in canonical_genres(item.genres):
@@ -545,7 +545,7 @@ def _online_queries(library: list[ContentItem]) -> list[tuple[str, str]]:
 def _discover(query: tuple[str, str]) -> tuple[list[MetadataResult], str | None]:
     media_type, genre = query
     try:
-        return clients.discover(media_type, genre, limit=ONLINE_RESULTS_PER_QUERY), None
+        return metadata_service.discover(media_type, genre, limit=ONLINE_RESULTS_PER_QUERY), None
     except CurioError as exc:
         return [], exc.message
 

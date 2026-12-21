@@ -41,8 +41,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload, load_only, selectinload, Session
 from sqlalchemy.orm.exc import StaleDataError
 
-from app.clients import clients
-from app.clients.clients import MetadataClientError, OpenLibraryClient, TTLCache
+from app.services import metadata_service, pdf_covers
+from app.clients.base import MetadataClientError, TTLCache
+from app.clients.open_library import OpenLibraryClient
 from app.core.config import APP_DIR, APP_NAME, get_settings, STATIC_DIR, TAGLINE
 from app.core.constants import (
     ITEMS_PER_PAGE,
@@ -943,9 +944,9 @@ def known_cover(media_type: str, title: str, creator: str | None = None, year: i
 
 def find_cover(media_type: str, title: str, creator: str | None = None, year: int | None = None) -> str | None:
     """Return a cover URL for a title, or ``None`` when no confident match exists."""
-    if not get_settings().auto_covers or media_type not in clients.SOURCE_FOR_TYPE or not _norm(title):
+    if not get_settings().auto_covers or media_type not in metadata_service.SOURCE_FOR_TYPE or not _norm(title):
         return None
-    if media_type in ("movie", "tv") and not clients.lookup_availability()[media_type]:
+    if media_type in ("movie", "tv") and not metadata_service.lookup_availability()[media_type]:
         return None  # TMDB is not configured
 
     key = _cache_key(media_type, title, creator, year)
@@ -958,7 +959,7 @@ def find_cover(media_type: str, title: str, creator: str | None = None, year: in
     query = title if media_type in ("movie", "tv") or not names else f"{title} {names[0]}"
     provider_failed = False
     try:
-        match = _best_match(clients.search(media_type, query, limit=10), title, creator, year)
+        match = _best_match(metadata_service.search(media_type, query, limit=10), title, creator, year)
     except CurioError:
         match, provider_failed = None, True
 
@@ -1419,7 +1420,7 @@ def _initial(item: Item) -> str:
 
 def _art_size(media_type: str, width: float) -> tuple[float, float]:
     """Use square music covers and portrait posters."""
-    return (width, width) if media_type in SQUARE_ARTWORK_TYPES else (width, width * clients.PORTRAIT)
+    return (width, width) if media_type in SQUARE_ARTWORK_TYPES else (width, width * pdf_covers.PORTRAIT)
 
 
 Covers = dict[tuple[str, bool], bytes]
@@ -2014,7 +2015,7 @@ def build_items_pdf(
     accent: str | None = None,
 ) -> bytes:
     """Render items as an A4 PDF, omitting private fields for shared copies."""
-    covers = clients.fetch_covers({_cover_key(item) for item in items if item.image_url})
+    covers = pdf_covers.fetch_covers({_cover_key(item) for item in items if item.image_url})
     now = datetime.now()
     date_text = f"{now.day} {now:%B %Y}"
     buffer = BytesIO()
