@@ -8,16 +8,14 @@ from typing import Literal, TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, ValidationInfo
 
-from app.core.core import (
-    canonical_genres,
-    clean_list,
+from app.core.constants import (
     DEFAULT_STATUS,
-    display_genre,
     MAX_GENRES_PER_ITEM,
     MAX_KEYWORDS_PER_ITEM,
     MAX_LABEL_LENGTH,
     MAX_TAGS_PER_ITEM,
 )
+from app.core.utils import canonical_genres, clean_list, display_genre
 
 if TYPE_CHECKING:
     from app.services.recommendation import Recommendation

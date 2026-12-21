@@ -14,13 +14,9 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app.core.core import (
-    get_settings,
-    instrument_engine,
-    ProfilingMiddleware,
-    register_exception_handlers,
-    STATIC_DIR,
-)
+from app.core.config import get_settings, STATIC_DIR
+from app.core.exceptions import register_exception_handlers
+from app.core.middleware import instrument_engine, ProfilingMiddleware
 from app.database import engine, init_db
 from app.routers.routes import ROUTERS
 

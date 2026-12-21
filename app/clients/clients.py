@@ -18,15 +18,9 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 from PIL import Image, ImageOps
 
-from app.core.core import (
-    canonical_genres,
-    CurioError,
-    ExternalServiceError,
-    get_settings,
-    ServiceNotConfiguredError,
-    Settings,
-    strip_html,
-)
+from app.core.config import get_settings, Settings
+from app.core.exceptions import CurioError, ExternalServiceError, ServiceNotConfiguredError
+from app.core.utils import canonical_genres, strip_html
 from app.schemas.schemas import MetadataResult, MetadataSourceStatus
 
 

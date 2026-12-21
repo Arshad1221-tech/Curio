@@ -17,13 +17,13 @@ from sqlalchemy.orm import Session
 
 from app.clients import clients
 from app.clients.clients import TTLCache
-from app.core.core import (
-    APP_DIR,
+from app.core.config import APP_DIR
+from app.core.constants import MAX_KEYWORDS_PER_ITEM
+from app.core.exceptions import CurioError
+from app.core.utils import (
     canonical_genres,
-    CurioError,
     display_genre,
     extract_keywords,
-    MAX_KEYWORDS_PER_ITEM,
     merge_unique,
     normalise_label,
     split_creators,

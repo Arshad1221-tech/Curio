@@ -38,22 +38,12 @@ os.environ["CURIO_PDF_COVERS"] = "false"  # ...or download cover images for PDFs
 
 from app.clients import clients
 from app.clients.clients import MetadataClientError, TMDBClient
-from app.core.core import (
-    canonical_genres,
-    clean_list,
-    ConflictError,
-    display_genre,
-    extract_keywords,
-    ExternalServiceError,
-    get_settings,
-    hash_password,
-    MAX_ID,
-    needs_rehash,
-    parse_id_list,
-    parse_int,
-    ProfilingMiddleware,
-    verify_password,
-)
+from app.core.config import get_settings
+from app.core.exceptions import ConflictError, ExternalServiceError
+from app.core.middleware import ProfilingMiddleware
+from app.core.params import MAX_ID, parse_id_list, parse_int
+from app.core.security import hash_password, needs_rehash, verify_password
+from app.core.utils import canonical_genres, clean_list, display_genre, extract_keywords
 from app.database import engine, SessionLocal, upgrade_schema
 from app.main import app
 from app.models.models import Base, Collection, collection_items, collection_name_key, Item, Tag

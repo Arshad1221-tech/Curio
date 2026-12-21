@@ -13,7 +13,7 @@ from sqlalchemy import create_engine, event, exc, inspect, text
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.core import get_settings
+from app.core.config import get_settings
 from app.models.models import Base, collection_name_key
 
 

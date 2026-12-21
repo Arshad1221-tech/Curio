@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 # Allow direct script execution.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.core.core import get_settings
+from app.core.config import get_settings
 from app.database import init_db, SessionLocal
 from app.models.models import Item
 from app.schemas.schemas import CollectionIn, ItemIn, UserCreate
