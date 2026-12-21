@@ -61,11 +61,14 @@ def shared_collection_page(
 def shared_collection_pdf(token: str, db: Session = Depends(get_db)) -> Response:
     """PDF of a shared collection; personal notes and tags are never included."""
     collection = sharing_service.get_shared_collection(db, token)
+    owner_name = collection.owner.name
+    items = collection_service.sorted_items(collection)
+    db.close()
     pdf = pdf_export.build_items_pdf(
         title=collection.name,
         description=collection.description,
-        owner_name=collection.owner.name,
-        items=collection_service.sorted_items(collection),
+        owner_name=owner_name,
+        items=items,
         include_private=False,
         empty_message="This collection doesn't contain any items yet.",
         kind="Shared collection",

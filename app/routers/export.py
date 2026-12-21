@@ -28,11 +28,13 @@ def export_collection(
 ) -> Response:
     """Download one collection as a PDF (includes your notes and tags)."""
     collection = collection_service.get_collection_with_items(db, user, collection_id)
+    items = collection_service.sorted_items(collection)
+    db.close()
     pdf = pdf_export.build_items_pdf(
         title=collection.name,
         description=collection.description,
         owner_name=user.name,
-        items=collection_service.sorted_items(collection),
+        items=items,
         empty_message="This collection doesn't contain any items yet.",
     )
     return _pdf_response(pdf, pdf_export.safe_filename(collection.name))
@@ -41,11 +43,13 @@ def export_collection(
 @router.get("/export/library.pdf", response_class=Response)
 def export_library(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Response:
     """Download the whole library as a PDF."""
+    items = item_service.all_items(db, user)
+    db.close()
     pdf = pdf_export.build_items_pdf(
         title=f"{user.name}'s library",
         description="Every book, film, show, song and album in your Curio library.",
         owner_name=user.name,
-        items=item_service.all_items(db, user),
+        items=items,
         empty_message="Your library is empty. Add something you love and export again.",
         kind="Library",
         accent="library",

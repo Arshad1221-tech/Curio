@@ -95,8 +95,11 @@ class BaseClient:
         """Reuse one HTTP client per provider."""
         with self._http_lock:
             if self._http is None:
-                transport = self._transport or httpx.HTTPTransport(retries=2)  # retries failed connects
-                self._http = httpx.Client(timeout=self.settings.http_timeout, transport=transport)
+                timeout = self.settings.http_timeout
+                self._http = httpx.Client(
+                    timeout=httpx.Timeout(timeout, connect=min(timeout, 3.0)),
+                    transport=self._transport or httpx.HTTPTransport(),
+                )
             return self._http
 
     @property

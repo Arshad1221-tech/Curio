@@ -105,11 +105,19 @@ def find_cover(media_type: str, title: str, creator: str | None = None, year: in
 def ensure_item_cover(db: Session, user: User, item_id: int) -> Item:
     """Find and save a cover for one of the user's items if it has none yet."""
     item = get_item(db, user, item_id)
-    if not item.image_url:
-        url = find_cover(item.media_type, item.title, item.creator, item.release_year)
-        if url:
-            item.image_url = url
-            db.commit()
+    if item.image_url:
+        return item
+    lookup = (item.media_type, item.title, item.creator, item.release_year)
+    db.close()
+    url = find_cover(*lookup)
+    if not url:
+        return item
+
+    # A user may have edited the item during the lookup.
+    item = get_item(db, user, item_id)
+    if not item.image_url and lookup == (item.media_type, item.title, item.creator, item.release_year):
+        item.image_url = url
+        db.commit()
     return item
 
 

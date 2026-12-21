@@ -5,6 +5,7 @@ from dataclasses import dataclass, field, replace
 from sqlalchemy.orm import Session
 
 from app.clients.base import TTLCache
+from app.database import read_engine
 from app.models import User
 from app.recommendations.candidates import load_catalogue, online_content, query_community, query_library
 from app.recommendations.engine import recommend, Recommendation, select_matches, starter_picks, top_preferences
@@ -103,6 +104,8 @@ def _ranking(db: Session, user: User, media_type: str | None, online: bool) -> _
     matches: list[Recommendation] = []
     online_errors: list[str] = []
     if online and library.items:
+        if db.get_bind() is read_engine:
+            db.close()  # Local fallback can check out a connection again.
         found, online_errors = online_content(library.items, media_type)
         matches = recommend(library.items, found, limit=None, media_type=media_type, profile=library.profile)
 

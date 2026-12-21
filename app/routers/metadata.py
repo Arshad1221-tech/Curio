@@ -1,21 +1,28 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
 
 from app.core.constants import MEDIA_TYPE_KEYS
 from app.core.dependencies import get_current_user
 from app.core.exceptions import CurioError
 from app.core.params import parse_int
+from app.database import get_db
 from app.models import User
 from app.schemas.metadata import CoverOut, MetadataResult, MetadataSearchResponse, MetadataSourceStatus
 from app.services import cover_service, metadata_service
 
 
-router = APIRouter(prefix="/api/metadata", tags=["metadata"])
+def _authenticate(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> None:
+    # Return the connection before waiting on a provider.
+    db.close()
+
+
+router = APIRouter(prefix="/api/metadata", tags=["metadata"], dependencies=[Depends(_authenticate)])
 
 
 @router.get("/sources", response_model=list[MetadataSourceStatus])
-def list_sources(_user: User = Depends(get_current_user)) -> list[MetadataSourceStatus]:
+def list_sources() -> list[MetadataSourceStatus]:
     """Which metadata providers are configured."""
     return metadata_service.source_statuses()
 
@@ -25,7 +32,6 @@ def search_metadata(
     media_type: str = Query(..., alias="type", description="book, movie, tv, song or album"),
     q: str = Query(..., min_length=1, max_length=120),
     limit: int = Query(10, ge=1, le=20),
-    _user: User = Depends(get_current_user),
 ) -> MetadataSearchResponse:
     """Search the provider that matches ``type`` and return normalised results."""
     if media_type not in MEDIA_TYPE_KEYS or media_type not in metadata_service.SOURCE_FOR_TYPE:
@@ -44,7 +50,6 @@ def find_cover(
     title: str = Query(..., min_length=1, max_length=255),
     creator: str = Query("", max_length=255),
     year: str = Query("", max_length=4),
-    _user: User = Depends(get_current_user),
 ) -> CoverOut:
     """Cover art for a title that is not in the library (e.g. a recommendation)."""
     return CoverOut(image_url=cover_service.find_cover(media_type, title, creator or None, parse_int(year, maximum=2100)))
@@ -55,7 +60,6 @@ def metadata_details(
     media_type: str = Query(..., alias="type"),
     source: str = Query(...),
     external_id: str = Query(..., alias="id", max_length=64),
-    _user: User = Depends(get_current_user),
 ) -> MetadataResult:
     """Full details (director/creator, genres, keywords) for one result."""
     return metadata_service.details(media_type, source, external_id)

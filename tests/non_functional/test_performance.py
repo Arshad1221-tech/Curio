@@ -50,8 +50,8 @@ def test_page_query_counts_stay_small_and_do_not_grow_with_the_library(logged_in
     ids, collection_id = _library(logged_in, size=12)
     budgets = {
         "/dashboard": 5,
-        "/items": 4,
-        "/items?q=film": 4,
+        "/items": 3,
+        "/items?q=film": 3,
         f"/items/{ids[0]}": 3,
         f"/items/{ids[0]}/edit": 4,
         "/items/new": 3,
