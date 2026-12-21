@@ -1439,7 +1439,9 @@ def test_online_providers_are_queried_in_parallel(monkeypatch):
 # Static files and profiling
 def test_static_files_are_fingerprinted_cached_and_compressed(client):
     page = client.get("/login").text
-    css_url = re.search(r'href="(/static/css/curio\.css\?v=[0-9a-f]{12})"', page).group(1)
+    assets = re.findall(r'(?:href|src)="(/static/(?:css|js)/[\w-]+\.(?:css|js)\?v=[0-9a-f]{12})"', page)
+    assert any("/js/main.js?" in url for url in assets)
+    css_url = next(url for url in assets if "/css/base.css?" in url)
     response = client.get(css_url, headers={"Accept-Encoding": "gzip"})
     assert response.status_code == 200
     assert response.headers["cache-control"] == "public, max-age=31536000, immutable"

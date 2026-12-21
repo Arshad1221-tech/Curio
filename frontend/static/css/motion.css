@@ -1,0 +1,69 @@
+/* 20. Motion system (reveals, charts, marker) */
+/* Only animate when motion is enabled. */
+@keyframes rise-in { from { opacity: 0; transform: translateY(16px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+/* Opacity preserves fixed menu positioning. */
+@keyframes band-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes card-in { from { opacity: 0; transform: translateY(20px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes word-rise { from { opacity: 0; transform: translateY(0.45em); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes art-in { from { opacity: 0; transform: translateY(40px) scale(0.94); } }
+@keyframes glow-drift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-8%, 10%, 0) scale(1.15); } }
+@keyframes nav-progress { 0% { transform: scaleX(0); } 25% { transform: scaleX(0.45); } 100% { transform: scaleX(0.94); } }
+
+/* Animate the header before JavaScript loads. */
+html.motion .hero-band, html.motion .page-head { animation: band-in 0.6s var(--ease-out) backwards; }
+html.motion .hero-copy > *, html.motion .page-head > div:first-child > * { animation: rise-in var(--dur-enter) var(--ease-out) backwards; }
+html.motion .hero-copy > :nth-child(2), html.motion .page-head > div:first-child > :nth-child(2) { animation-delay: 70ms; }
+html.motion .hero-copy > :nth-child(3), html.motion .page-head > div:first-child > :nth-child(3) { animation-delay: 140ms; }
+html.motion .hero-copy > :nth-child(n + 4) { animation-delay: 210ms; }
+html.motion .hero-band .page-actions, html.motion .page-head .page-actions, html.motion .hero-copy > .detail-actions {
+  animation: band-in var(--dur-enter) var(--ease-out) 220ms backwards;
+}
+html.motion .welcome-band .stat { animation: card-in 0.7s var(--ease-out) backwards; }
+html.motion .welcome-band .stat:nth-child(1) { animation-delay: 200ms; }
+html.motion .welcome-band .stat:nth-child(2) { animation-delay: 260ms; }
+html.motion .welcome-band .stat:nth-child(3) { animation-delay: 320ms; }
+html.motion .welcome-band .stat:nth-child(4) { animation-delay: 380ms; }
+html.motion .detail-cover, html.motion .collection-hero-art { animation: art-in 0.8s var(--ease-out) 80ms backwards; }
+html.motion .hero-band::before, html.motion .hero-glow span { animation: glow-drift 16s ease-in-out infinite alternate; }
+html.motion .hero-glow span:last-child { animation-duration: 21s; animation-direction: alternate-reverse; }
+
+/* Landing: the tagline rises word by word, then the artwork settles in. */
+html.motion .landing-hero .hero-copy > .hero-title { animation: none; }
+html.motion .hero-words .w { animation: word-rise 0.8s var(--ease-out) backwards; animation-delay: calc(120ms + var(--w, 0) * 70ms); }
+html.motion .landing-hero .hero-copy > :not(.hero-title) { animation-delay: 520ms; }
+html.motion .landing-hero .hero-actions { animation: rise-in var(--dur-enter) var(--ease-out) 620ms backwards; }
+html.motion .hero-art .faux { animation: art-in 1s var(--ease-out) backwards; }
+html.motion .hero-art .faux-2 { animation-delay: 120ms; }
+html.motion .hero-art .faux-1 { animation-delay: 220ms; }
+html.motion .hero-art .faux-3 { animation-delay: 300ms; }
+html.motion .hero-art .faux-4 { animation-delay: 380ms; }
+html.motion .hero-art .faux-5 { animation-delay: 460ms; }
+
+/* Scroll reveals (animations.js adds .is-in as things come into view) */
+html.motion [data-animate]:not(.is-in) { opacity: 0; transform: translateY(24px); }
+html.motion [data-animate].is-in { animation: rise-in 0.75s var(--ease-out) backwards; }
+html.motion [data-stagger] > :not(.is-in) { opacity: 0; transform: translateY(20px) scale(0.97); }
+html.motion [data-stagger] > .is-in { animation: card-in 0.65s var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 55ms); }
+/* Match rings sweep round once their card appears. */
+html.motion [data-stagger] > :not(.is-in) .match-badge::before { --ring: 0; }
+
+/* Charts grow when their card scrolls into view */
+.hbar-fill { transform-origin: left center; transition: transform 1s var(--ease-out) calc(var(--i, 0) * 70ms), filter var(--dur-fast) ease; }
+.colchart-bar { transform-origin: bottom center; transition: transform 1s var(--ease-out) calc(120ms + var(--i, 0) * 80ms), filter var(--dur-fast) ease; }
+.thinbar > span { transform-origin: left center; transition: transform 0.9s var(--ease-out) calc(var(--i, 0) * 120ms); }
+.colchart-value { transition: opacity 0.4s ease 0.9s; }
+html.motion [data-chart]:not(.is-in) .hbar-fill { transform: scaleX(0); }
+html.motion [data-chart]:not(.is-in) .colchart-bar { transform: scaleY(0); }
+html.motion [data-chart]:not(.is-in) .thinbar > span { transform: scaleX(0); }
+html.motion [data-chart]:not(.is-in) .donut-seg { stroke-dasharray: 0 100; }
+html.motion [data-chart]:not(.is-in) .colchart-value { opacity: 0; }
+
+/* Navigation: a thin progress line and a soft fade while the next page loads */
+.nav-progress {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 2000; height: 3px; pointer-events: none;
+  transform-origin: left center; transform: scaleX(0); opacity: 0;
+  background: linear-gradient(90deg, var(--emerald-400), var(--gold-400), var(--terra-500));
+  box-shadow: 0 0 10px rgba(232, 201, 131, 0.7);
+}
+html.is-leaving .nav-progress { opacity: 1; animation: nav-progress 4s var(--ease-out) forwards; }
+html.is-leaving .content, html.is-leaving .public-main { opacity: 0.55; transition: opacity 0.3s ease 0.06s; }
