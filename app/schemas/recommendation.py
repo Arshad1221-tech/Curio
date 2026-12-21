@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 
 if TYPE_CHECKING:
-    from app.services.recommendation import Recommendation
+    from app.recommendations.engine import Recommendation
 
 
 # Recommendation

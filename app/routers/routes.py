@@ -38,8 +38,8 @@ from app.services import (
     sharing_service,
     user_service,
 )
-from app.services import recommendation
-from app.services.recommendation import Recommendation
+from app.recommendations import service as recommendations
+from app.recommendations.engine import Recommendation
 from app.services.item_service import ItemFilters
 
 
@@ -303,10 +303,10 @@ def dashboard(
     db: Session = Depends(get_db), user: User = Depends(get_current_user),
 ) -> Response:
     if suggestions_only:
-        suggestions = recommendation.get_recommendations(db, user, limit=4)
+        suggestions = recommendations.get_recommendations(db, user, limit=4)
         return render(request, "dashboard/_suggestions.html", {"suggestions": suggestions}, fragment=True)
     stats = dashboard_service.get_dashboard_stats(db, user)
-    suggestions = recommendation.get_recommendations(db, user, limit=4, include_online=False) if stats.total_items else None
+    suggestions = recommendations.get_recommendations(db, user, limit=4, include_online=False) if stats.total_items else None
     context = {
         "active": "dashboard",
         "stats": stats,
@@ -813,7 +813,7 @@ def _results_context(
 ) -> dict[str, object]:
     """Prepare full-page or background recommendation results."""
     selected_type = media_type if media_type in MEDIA_TYPE_KEYS else ""
-    result = recommendation.get_recommendations(
+    result = recommendations.get_recommendations(
         db, user, media_type=selected_type or None, include_online=online and not background
     )
     query = {"type": selected_type, "online": "1" if online else "0"}
@@ -880,8 +880,8 @@ def discover_page(
     user: User = Depends(get_current_user),
 ) -> Response:
     """Browse popular picks, media types and genres, and search the online providers."""
-    personal = recommendation.get_recommendations(db, user, limit=48, include_online=suggestions_only)
-    picks = recommendation.with_known_covers(recommendation.popular_picks(db, user, limit=12))
+    personal = recommendations.get_recommendations(db, user, limit=48, include_online=suggestions_only)
+    picks = recommendations.with_known_covers(recommendations.popular_picks(db, user, limit=12))
     pool = _unique([*personal.recommendations, *picks])
 
     genre_counts = Counter(name for rec in pool for name in rec.item.genres)
@@ -948,7 +948,7 @@ def api_recommendations(
 ) -> RecommendationListOut:
     """Ranked recommendations for the signed-in user."""
     selected = media_type if media_type in MEDIA_TYPE_KEYS else None
-    result = recommendation.get_recommendations(db, user, media_type=selected, include_online=online, limit=limit)
+    result = recommendations.get_recommendations(db, user, media_type=selected, include_online=online, limit=limit)
     return RecommendationListOut(
         cold_start=result.cold_start,
         library_size=result.library_size,

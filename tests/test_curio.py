@@ -61,14 +61,9 @@ from app.services import (
     sharing_service,
     user_service,
 )
-from app.services import recommendation
-from app.services.recommendation import (
-    build_profile,
-    ContentItem,
-    preference_weight,
-    recommend,
-    starter_picks,
-)
+from app.recommendations import candidates, engine as ranking, service as recommendations
+from app.recommendations.engine import recommend, starter_picks
+from app.recommendations.features import build_profile, ContentItem, preference_weight
 from app.services.dashboard_service import axis_ticks, percentages, share_of
 
 
@@ -89,7 +84,7 @@ def extract_csrf(html: str) -> str:
 def client():
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
-    recommendation.reset_caches()  # ids restart with every fresh database
+    recommendations.reset_caches()  # ids restart with every fresh database
     with TestClient(app) as test_client:
         yield test_client
 
@@ -756,13 +751,13 @@ def test_discover_page_shows_search_picks_and_types(logged_in):
 def test_popular_picks_leave_out_titles_already_saved(logged_in):
     with SessionLocal() as db:
         user = user_service.get_user_by_username(db, "alice")
-        before = [rec.item.title for rec in recommendation.popular_picks(db, user, media_type="book")]
+        before = [rec.item.title for rec in recommendations.popular_picks(db, user, media_type="book")]
     assert "Dune" in before
 
     assert _add_item(logged_in, title="Dune", creator="Frank Herbert").status_code == 303
     with SessionLocal() as db:
         user = user_service.get_user_by_username(db, "alice")
-        after = [rec.item.title for rec in recommendation.popular_picks(db, user, media_type="book")]
+        after = [rec.item.title for rec in recommendations.popular_picks(db, user, media_type="book")]
     assert "Dune" not in after
 
 
@@ -871,11 +866,11 @@ def test_music_discovery_leaves_room_for_other_artists(monkeypatch):
 
 
 def test_mixed_suggestions_balance_types_and_fill_spare_slots():
-    pool = [recommendation.Recommendation(make(str(i), kind), 10-i, [])
+    pool = [ranking.Recommendation(make(str(i), kind), 10-i, [])
             for i, kind in enumerate(["song"] * 5 + ["movie", "book"])]
-    assert recommendation._select_matches(pool, 4) == [pool[0], pool[1], pool[5], pool[6]]
-    assert recommendation._select_matches(pool[:6], 4) == [pool[0], pool[1], pool[2], pool[5]]
-    assert recommendation._select_matches(pool[:5], 4) == pool[:4]
+    assert ranking.select_matches(pool, 4) == [pool[0], pool[1], pool[5], pool[6]]
+    assert ranking.select_matches(pool[:6], 4) == [pool[0], pool[1], pool[2], pool[5]]
+    assert ranking.select_matches(pool[:5], 4) == pool[:4]
 
 
 def test_google_books_subject_helps_broad_labels_without_changing_genres(monkeypatch):
@@ -889,7 +884,7 @@ def test_google_books_subject_helps_broad_labels_without_changing_genres(monkeyp
 
     monkeypatch.setattr(metadata_service, "discover", discover)
     library = [make("The Hobbit", media_type="book", genres=["Fantasy"])]
-    pool, errors = recommendation.online_content(library)
+    pool, errors = candidates.online_content(library)
     assert not errors
     matches = {r.item.title: r for r in recommend(library, pool)}
     assert set(matches) == {"Exact", "Broad", "Missing"}
@@ -1279,7 +1274,7 @@ def test_page_query_counts_stay_small_and_do_not_grow_with_the_library(logged_in
 def test_discover_ranks_from_the_cache_until_the_library_changes(logged_in):
     _perf_create_item(logged_in, "Arrival")
     _perf_create_item(logged_in, "Contact")
-    recommendation.reset_caches()
+    recommendations.reset_caches()
     with count_queries() as cold:
         logged_in.get("/discover")
     with count_queries() as warm:
@@ -1407,8 +1402,8 @@ def test_shared_items_do_not_expose_private_preferences_to_recommendations(logge
         owner = user_service.get_user_by_username(db, "alice")
         viewer = user_service.get_user_by_username(db, "bob")
         sharing_service.enable_sharing(db, owner, collection_id)
-        [personal] = recommendation.library_content(db, owner)
-        [shared] = recommendation.community_content(db, viewer)
+        [personal] = recommendations.library_content(db, owner)
+        [shared] = recommendations.community_content(db, viewer)
         assert personal.tags == ["private-label"] and personal.is_favourite and personal.rating == 5
         assert shared.tags == [] and not shared.is_favourite and shared.rating is None
         assert not recommend([make("Other", tags=["private-label"])], [shared])
@@ -1434,7 +1429,7 @@ def test_online_providers_are_queried_in_parallel(monkeypatch):
         for t in ("book", "song", "album") for g in ("Rock", "Jazz")
     ]
     started = time.perf_counter()
-    recommendation.online_content(library)
+    candidates.online_content(library)
     assert running["most"] > 1
     assert time.perf_counter() - started < 0.2 * 6
 

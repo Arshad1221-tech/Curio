@@ -20,7 +20,7 @@ from app.schemas.collection import CollectionIn
 from app.schemas.item import ItemIn
 from app.schemas.user import UserCreate
 from app.services import collection_service, cover_service, item_service, sharing_service, user_service
-from app.services.recommendation import load_catalogue
+from app.recommendations.candidates import load_catalogue
 
 
 DEMO_USERNAME = "demo"
