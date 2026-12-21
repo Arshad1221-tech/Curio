@@ -1,4 +1,5 @@
 {% extends "layouts/app.html" %}
+{% set page_scripts = ["metadata"] %}
 {% import "partials/_macros.html" as ui with context %}
 
 {% block title %}{{ 'Edit ' ~ item.title if editing else 'Add an item' }} · {{ app_name }}{% endblock %}

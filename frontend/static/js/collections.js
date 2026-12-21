@@ -1,4 +1,4 @@
-(function () {
+(function (Curio) {
   "use strict";
   /* Check collection names before submitting. */
   function nameKey(value) {
@@ -61,4 +61,4 @@
       });
     }
   });
-})();
+})(window.Curio);

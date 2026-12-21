@@ -1,4 +1,4 @@
-(function () {
+(function (Curio) {
   "use strict";
   /* Save to wishlist */
   document.addEventListener("submit", async function (event) {
@@ -56,4 +56,4 @@
     });
   }
   loadFragments(document);
-})();
+})(window.Curio);
