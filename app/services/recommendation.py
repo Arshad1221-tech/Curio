@@ -30,7 +30,7 @@ from app.core.utils import (
 )
 from app.models import Collection, collection_items, Item, item_tags, Tag, User
 from app.schemas.metadata import MetadataResult
-from app.services import services
+from app.services import cover_service, library_versions
 
 
 # Content-based ranking
@@ -488,7 +488,7 @@ def reset_caches() -> None:
 
 
 def _library(db: Session, user: User) -> _Library:
-    version = services.library_version(user.id)  # read before loading, so a change made meanwhile wins
+    version = library_versions.library_version(user.id)  # read before loading, so a change made meanwhile wins
     cached = _libraries.get(f"library:{user.id}")
     if cached is not None and cached[0] == version:
         return cached[1]
@@ -505,7 +505,7 @@ def _library(db: Session, user: User) -> _Library:
 
 
 def _community_pool(db: Session) -> list[tuple[int, ContentItem]]:
-    version = services.community_version()
+    version = library_versions.community_version()
     cached = _community.get("community")
     if cached is not None and cached[0] == version:
         return cached[1]
@@ -570,7 +570,7 @@ def online_content(library: list[ContentItem], media_type: str | None = None) ->
 def _ranking(db: Session, user: User, media_type: str | None, online: bool) -> _Ranking:
     """Cache ranked matches by user, media type and search mode."""
     key = f"ranking:{user.id}:{media_type or ''}:{int(online)}"
-    versions = (services.library_version(user.id), services.community_version())
+    versions = (library_versions.library_version(user.id), library_versions.community_version())
     cached = _rankings.get(key)
     if cached is not None and cached[0] == versions:
         return cached[1]
@@ -658,7 +658,7 @@ def with_known_covers(recommendations: list[Recommendation]) -> list[Recommendat
     for rec in recommendations:
         item = rec.item
         if not item.image_url:
-            url = services.known_cover(item.media_type, item.title, item.creator, item.release_year)
+            url = cover_service.known_cover(item.media_type, item.title, item.creator, item.release_year)
             if url:
                 rec = replace(rec, item=replace(item, image_url=url))
         filled.append(rec)

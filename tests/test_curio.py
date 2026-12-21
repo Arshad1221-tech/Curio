@@ -53,7 +53,15 @@ from app.models import Base, Collection, collection_items, collection_name_key, 
 from app.schemas.collection import CollectionIn
 from app.schemas.metadata import MetadataResult
 from app.schemas.user import UserCreate
-from app.services import recommendation, services
+from app.services import (
+    collection_service,
+    cover_service,
+    pdf_export,
+    pdf_layout,
+    sharing_service,
+    user_service,
+)
+from app.services import recommendation
 from app.services.recommendation import (
     build_profile,
     ContentItem,
@@ -61,7 +69,7 @@ from app.services.recommendation import (
     recommend,
     starter_picks,
 )
-from app.services.services import axis_ticks, percentages, share_of
+from app.services.dashboard_service import axis_ticks, percentages, share_of
 
 
 # Fixtures
@@ -368,7 +376,7 @@ def _collection_id(response) -> int:
 
 def _names(username="alice"):
     with SessionLocal() as db:
-        user = services.get_user_by_username(db, username)
+        user = user_service.get_user_by_username(db, username)
         return sorted(db.scalars(select(Collection.name).where(Collection.user_id == user.id)))
 
 
@@ -383,7 +391,7 @@ def _membership_rows(collection_id, item_id):
 
 def _register(username):
     with SessionLocal() as db:
-        return services.register_user(
+        return user_service.register_user(
             db,
             UserCreate(username=username, email=f"{username}@example.com", password="Password123",
                        confirm_password="Password123"),
@@ -425,8 +433,8 @@ def test_different_users_may_use_the_same_name(logged_in):
     assert _membership_create_collection(logged_in, "Movies").status_code == 303
     _register("bob")
     with SessionLocal() as db:
-        bob = services.get_user_by_username(db, "bob")
-        services.create_collection(db, bob, CollectionIn(name="movies"))
+        bob = user_service.get_user_by_username(db, "bob")
+        collection_service.create_collection(db, bob, CollectionIn(name="movies"))
     assert _names("alice") == ["Movies"]
     assert _names("bob") == ["movies"]
 
@@ -455,7 +463,7 @@ def test_repeated_create_requests_make_one_collection(logged_in):
 
 def test_simultaneous_creates_make_one_collection(logged_in, monkeypatch):
     """Synchronise the inserts to test concurrent duplicate protection."""
-    original = services.find_by_name
+    original = collection_service.find_by_name
     barrier = threading.Barrier(4)
 
     def check_then_wait(*args, **kwargs):
@@ -463,14 +471,14 @@ def test_simultaneous_creates_make_one_collection(logged_in, monkeypatch):
         barrier.wait(timeout=10)
         return found
 
-    monkeypatch.setattr(services, "find_by_name", check_then_wait)
+    monkeypatch.setattr(collection_service, "find_by_name", check_then_wait)
     outcomes: list[str] = []
 
     def create(name):
         with SessionLocal() as db:
-            user = services.get_user_by_username(db, "alice")
+            user = user_service.get_user_by_username(db, "alice")
             try:
-                services.create_collection(db, user, CollectionIn(name=name))
+                collection_service.create_collection(db, user, CollectionIn(name=name))
                 outcomes.append("created")
             except ConflictError as exc:
                 assert "already have a collection" in exc.message
@@ -487,7 +495,7 @@ def test_simultaneous_creates_make_one_collection(logged_in, monkeypatch):
 
 def test_database_index_rejects_duplicates_even_without_the_service(logged_in):
     with SessionLocal() as db:
-        user = services.get_user_by_username(db, "alice")
+        user = user_service.get_user_by_username(db, "alice")
         db.add(Collection(user_id=user.id, name="Movies"))
         db.commit()
         db.add(Collection(user_id=user.id, name="MOVIES"))
@@ -572,9 +580,9 @@ def test_simultaneous_adds_keep_one_membership(logged_in):
     def add():
         try:
             with SessionLocal() as db:
-                user = services.get_user_by_username(db, "alice")
+                user = user_service.get_user_by_username(db, "alice")
                 barrier.wait(timeout=10)
-                results.append(services.add_items(db, user, collection_id, [item_id]))
+                results.append(collection_service.add_items(db, user, collection_id, [item_id]))
         except Exception as exc:  # pragma: no cover - reported below
             errors.append(exc)
 
@@ -666,16 +674,16 @@ def _result(title, image="https://img.example/x.jpg", year=None, creator=None):
 def test_best_match_requires_a_matching_title():
     results = [_result("Something Else"), _result("Dune Messiah", image="https://img.example/messiah.jpg"),
                _result("Dune", image="https://img.example/dune.jpg", creator="Frank Herbert")]
-    assert services._best_match(results, "Dune", "Frank Herbert", 1965).image_url == "https://img.example/dune.jpg"
-    assert services._best_match([_result("Something Else")], "Dune", None, None) is None
-    assert services._best_match([_result("Dune", image=None)], "Dune", None, None) is None
+    assert cover_service._best_match(results, "Dune", "Frank Herbert", 1965).image_url == "https://img.example/dune.jpg"
+    assert cover_service._best_match([_result("Something Else")], "Dune", None, None) is None
+    assert cover_service._best_match([_result("Dune", image=None)], "Dune", None, None) is None
 
 
 def test_best_match_prefers_the_right_year_and_ignores_punctuation():
     results = [_result("Dune", image="https://img.example/1984.jpg", year=1984),
                _result("Dune", image="https://img.example/2021.jpg", year=2021)]
-    assert services._best_match(results, "Dune", None, 2021).image_url == "https://img.example/2021.jpg"
-    assert services._best_match([_result("Humble")], "HUMBLE.", None, None) is not None
+    assert cover_service._best_match(results, "Dune", None, 2021).image_url == "https://img.example/2021.jpg"
+    assert cover_service._best_match([_result("Humble")], "HUMBLE.", None, None) is not None
 
 
 def test_find_cover_uses_search_and_caches(monkeypatch):
@@ -686,9 +694,9 @@ def test_find_cover_uses_search_and_caches(monkeypatch):
         return [_result("Project Hail Mary", image="https://img.example/phm.jpg")]
 
     monkeypatch.setattr(metadata_service, "search", fake_search)
-    monkeypatch.setattr(services, "get_settings", lambda: type("S", (), {"auto_covers": True})())
-    first = services.find_cover("book", "Project Hail Mary", "Andy Weir", 2021)
-    second = services.find_cover("book", "Project Hail Mary", "Andy Weir", 2021)
+    monkeypatch.setattr(cover_service, "get_settings", lambda: type("S", (), {"auto_covers": True})())
+    first = cover_service.find_cover("book", "Project Hail Mary", "Andy Weir", 2021)
+    second = cover_service.find_cover("book", "Project Hail Mary", "Andy Weir", 2021)
     assert first == second == "https://img.example/phm.jpg"
     assert calls == ["Project Hail Mary Andy Weir"]  # second call served from the cache
 
@@ -706,7 +714,7 @@ def test_cover_endpoints_and_auto_cover_markup(logged_in, monkeypatch):
     # Automatic covers are disabled in tests, so nothing is looked up...
     assert logged_in.get("/api/metadata/cover?type=book&title=Dune").json() == {"image_url": None}
     # ...but with a provider answer the cover is found and saved on the item.
-    monkeypatch.setattr(services, "find_cover", lambda *args, **kwargs: "https://img.example/dune.jpg")
+    monkeypatch.setattr(cover_service, "find_cover", lambda *args, **kwargs: "https://img.example/dune.jpg")
     saved = logged_in.post(f"/api/items/{item_id}/cover", headers={"X-CSRF-Token": extract_csrf(page)}).json()
     assert saved == {"image_url": "https://img.example/dune.jpg"}
     assert logged_in.get(f"/api/items/{item_id}").json()["image_url"] == "https://img.example/dune.jpg"
@@ -747,13 +755,13 @@ def test_discover_page_shows_search_picks_and_types(logged_in):
 
 def test_popular_picks_leave_out_titles_already_saved(logged_in):
     with SessionLocal() as db:
-        user = services.get_user_by_username(db, "alice")
+        user = user_service.get_user_by_username(db, "alice")
         before = [rec.item.title for rec in recommendation.popular_picks(db, user, media_type="book")]
     assert "Dune" in before
 
     assert _add_item(logged_in, title="Dune", creator="Frank Herbert").status_code == 303
     with SessionLocal() as db:
-        user = services.get_user_by_username(db, "alice")
+        user = user_service.get_user_by_username(db, "alice")
         after = [rec.item.title for rec in recommendation.popular_picks(db, user, media_type="book")]
     assert "Dune" not in after
 
@@ -1025,8 +1033,8 @@ def readable_pdfs(monkeypatch):
 
 def test_shared_pdf_leaves_out_notes_tags_and_statuses(readable_pdfs):
     items = [_item(1, notes="Zebranote private thought", tags=["tagzebra"], status="wishlist")]
-    own = services.build_items_pdf(title="Mine", owner_name="Owner", items=items)
-    shared = services.build_items_pdf(title="Mine", owner_name="Owner", items=items, include_private=False)
+    own = pdf_export.build_items_pdf(title="Mine", owner_name="Owner", items=items)
+    shared = pdf_export.build_items_pdf(title="Mine", owner_name="Owner", items=items, include_private=False)
 
     assert b"Zebranote" in own and b"tagzebra" in own and b"(Wishlist)" in own
     assert b"Zebranote" not in shared
@@ -1045,7 +1053,7 @@ def test_awkward_content_still_renders(include_private):
               tags=[f"tag-{n}-with-a-long-name" for n in range(20)], media_type="tv", is_favourite=True),
         _item(5, notes="Long note. " * 500, media_type="other", status="completed"),
     ]
-    pdf = services.build_items_pdf(
+    pdf = pdf_export.build_items_pdf(
         title="A collection name long enough to wrap over several lines of the opening band, " * 2,
         description="A long description. " * 50,
         owner_name="A very long owner name that will not fit on the eyebrow line of the band at all",
@@ -1056,16 +1064,16 @@ def test_awkward_content_still_renders(include_private):
 
 
 def test_empty_export_and_library_accent():
-    empty = services.build_items_pdf(title="Nothing", owner_name="Owner", items=[], empty_message="Empty here.")
-    library = services.build_items_pdf(title="Owner's library", owner_name="Owner", items=[_item(1)],
+    empty = pdf_export.build_items_pdf(title="Nothing", owner_name="Owner", items=[], empty_message="Empty here.")
+    library = pdf_export.build_items_pdf(title="Owner's library", owner_name="Owner", items=[_item(1)],
                                          kind="Library", accent="library")
     assert empty.startswith(b"%PDF") and library.startswith(b"%PDF")
 
 
 def test_headings_use_the_bundled_fraunces_font():
-    assert services.DISPLAY == "Fraunces-SemiBold"
-    assert services.DISPLAY_ITALIC == "Fraunces-SemiBoldItalic"
-    licence = (services.FONT_DIR / "OFL.txt").read_text(encoding="utf-8")
+    assert pdf_layout.DISPLAY == "Fraunces-SemiBold"
+    assert pdf_layout.DISPLAY_ITALIC == "Fraunces-SemiBoldItalic"
+    licence = (pdf_layout.FONT_DIR / "OFL.txt").read_text(encoding="utf-8")
     assert "SIL Open Font License, Version 1.1" in licence
 
 
@@ -1133,12 +1141,12 @@ def test_pdf_includes_cover_thumbnails_and_caches_them(covers_on):
         _item(3, image_url=ITUNES, media_type="song"),
         _item(4, image_url="https://example.com/cover.jpg"),  # not a provider host: drawn tile
     ]
-    with_covers = services.build_items_pdf(title="Covers", owner_name="Owner", items=items)
+    with_covers = pdf_export.build_items_pdf(title="Covers", owner_name="Owner", items=items)
     assert sorted(calls) == sorted([TMDB, ITUNES])
-    without = services.build_items_pdf(title="Covers", owner_name="Owner", items=[_item(9)])
+    without = pdf_export.build_items_pdf(title="Covers", owner_name="Owner", items=[_item(9)])
     assert with_covers.count(b"/Subtype /Image") > without.count(b"/Subtype /Image")
 
-    services.build_items_pdf(title="Again", owner_name="Owner", items=items)
+    pdf_export.build_items_pdf(title="Again", owner_name="Owner", items=items)
     assert len(calls) == 2  # the second export uses the cache
 
     thumbs = pdf_covers.fetch_covers([(TMDB, False), (ITUNES, True)])
@@ -1174,7 +1182,7 @@ def test_redirects_are_only_followed_to_provider_hosts(covers_on):
 def test_unusable_covers_fall_back_to_drawn_tiles(covers_on, response):
     covers_on(lambda request: response)
     assert pdf_covers.fetch_covers([(TMDB, False)]) == {}
-    pdf = services.build_items_pdf(title="Fallback", owner_name="Owner", items=[_item(1, image_url=TMDB)])
+    pdf = pdf_export.build_items_pdf(title="Fallback", owner_name="Owner", items=[_item(1, image_url=TMDB)])
     assert pdf.startswith(b"%PDF")
 
 
@@ -1184,7 +1192,7 @@ def test_cover_downloads_can_be_switched_off(monkeypatch):
 
     monkeypatch.setattr(pdf_covers, "_client", httpx.Client(transport=httpx.MockTransport(fail)))
     assert get_settings().pdf_covers is False  # CURIO_PDF_COVERS=false in the test environment
-    pdf = services.build_items_pdf(title="Offline", owner_name="Owner", items=[_item(1, image_url=TMDB)])
+    pdf = pdf_export.build_items_pdf(title="Offline", owner_name="Owner", items=[_item(1, image_url=TMDB)])
     assert pdf.startswith(b"%PDF")
 
 
@@ -1396,9 +1404,9 @@ def test_shared_items_do_not_expose_private_preferences_to_recommendations(logge
     _perf_add(logged_in, collection_id, [item_id])
     _register("bob")
     with SessionLocal() as db:
-        owner = services.get_user_by_username(db, "alice")
-        viewer = services.get_user_by_username(db, "bob")
-        services.enable_sharing(db, owner, collection_id)
+        owner = user_service.get_user_by_username(db, "alice")
+        viewer = user_service.get_user_by_username(db, "bob")
+        sharing_service.enable_sharing(db, owner, collection_id)
         [personal] = recommendation.library_content(db, owner)
         [shared] = recommendation.community_content(db, viewer)
         assert personal.tags == ["private-label"] and personal.is_favourite and personal.rating == 5

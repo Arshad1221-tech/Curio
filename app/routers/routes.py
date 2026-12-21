@@ -28,9 +28,19 @@ from app.schemas.metadata import CoverOut, MetadataResult, MetadataSearchRespons
 from app.schemas.recommendation import RecommendationListOut, RecommendationOut
 from app.schemas.stats import DashboardStatsOut
 from app.schemas.user import PasswordChange, ProfileUpdate, UserCreate, UserOut
-from app.services import recommendation, services
+from app.services import (
+    collection_service,
+    cover_service,
+    dashboard_service,
+    item_service,
+    pdf_export,
+    pdf_layout,
+    sharing_service,
+    user_service,
+)
+from app.services import recommendation
 from app.services.recommendation import Recommendation
-from app.services.services import ItemFilters
+from app.services.item_service import ItemFilters
 
 
 # Dependencies
@@ -131,7 +141,7 @@ def register(
             password=password,
             confirm_password=confirm_password,
         )
-        user = services.register_user(db, data)
+        user = user_service.register_user(db, data)
     except ValidationError as exc:
         return render(request, "auth/register.html", {"values": values, "errors": validation_errors(exc)}, 400)
     except ConflictError as exc:
@@ -174,7 +184,7 @@ def login(
         context["errors"] = {"__all__": "Too many failed attempts. Please wait a few minutes and try again."}
         return render(request, "auth/login.html", context, 429)
 
-    user = services.authenticate(db, identifier, password)
+    user = user_service.authenticate(db, identifier, password)
     if user is None:
         login_limiter.record_failure(limiter_key)
         context["errors"] = {"__all__": "Incorrect username/email or password."}
@@ -201,7 +211,7 @@ profile_api_router = APIRouter(prefix="/api", tags=["profile"])
 def _render_profile(request: Request, db: Session, user: User, status_code: int = 200, **extra: Any) -> Response:
     context: dict[str, Any] = {
         "active": "profile",
-        "summary": services.account_summary(db, user),
+        "summary": user_service.account_summary(db, user),
         "values": {"display_name": user.display_name or "", "email": user.email, "bio": user.bio or ""},
         "profile_errors": {},
         "password_errors": {},
@@ -228,7 +238,7 @@ def update_profile(
 ) -> Response:
     values = {"display_name": display_name, "email": email, "bio": bio}
     try:
-        services.update_profile(db, user, ProfileUpdate(display_name=display_name, email=email, bio=bio))
+        user_service.update_profile(db, user, ProfileUpdate(display_name=display_name, email=email, bio=bio))
     except ValidationError as exc:
         return _render_profile(request, db, user, 400, values=values, profile_errors=validation_errors(exc))
     except CurioError as exc:
@@ -250,7 +260,7 @@ def change_password(
         data = PasswordChange(
             current_password=current_password, new_password=new_password, confirm_password=confirm_password
         )
-        services.change_password(db, user, data)
+        user_service.change_password(db, user, data)
     except ValidationError as exc:
         return _render_profile(request, db, user, 400, password_errors=validation_errors(exc))
     except CurioError as exc:
@@ -268,7 +278,7 @@ def delete_account(
     user: User = Depends(get_current_user),
 ) -> Response:
     try:
-        services.delete_account(db, user, delete_password)
+        user_service.delete_account(db, user, delete_password)
     except CurioError as exc:
         return _render_profile(request, db, user, 400, delete_errors=domain_error(exc))
     logout_user(request)
@@ -295,7 +305,7 @@ def dashboard(
     if suggestions_only:
         suggestions = recommendation.get_recommendations(db, user, limit=4)
         return render(request, "dashboard/_suggestions.html", {"suggestions": suggestions}, fragment=True)
-    stats = services.get_dashboard_stats(db, user)
+    stats = dashboard_service.get_dashboard_stats(db, user)
     suggestions = recommendation.get_recommendations(db, user, limit=4, include_online=False) if stats.total_items else None
     context = {
         "active": "dashboard",
@@ -312,7 +322,7 @@ def dashboard(
 @dashboard_api_router.get("", response_model=DashboardStatsOut)
 def api_stats(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> DashboardStatsOut:
     """Collection counts and personal statistics for the signed-in user."""
-    return DashboardStatsOut.from_stats(services.get_dashboard_stats(db, user))
+    return DashboardStatsOut.from_stats(dashboard_service.get_dashboard_stats(db, user))
 
 
 # Items
@@ -377,9 +387,9 @@ def _render_form(
         "errors": errors or {},
         "item": item,
         "editing": item is not None,
-        "collections": collections if collections is not None else services.collection_overview(db, user),
+        "collections": collections if collections is not None else collection_service.collection_overview(db, user),
         "selected_collections": set(selected_collections),
-        "known_tags": [name for name, _ in services.tag_counts(db, user)],
+        "known_tags": [name for name, _ in item_service.tag_counts(db, user)],
         "lookup_unavailable": [t for t, ok in metadata_service.lookup_availability().items() if not ok],
     }
     return render(request, "items/form.html", context, status_code)
@@ -405,15 +415,15 @@ def library(
         q=q, media_type=media_type, tag=tag, genre=genre, status=status,
         favourites=favourites, rating=rating, sort=sort, page=page,
     )
-    counts, genres = services.library_facets(db, user)
+    counts, genres = item_service.library_facets(db, user)
     context = {
         "active": "items",
         "filters": filters,
         "query": filters.as_query(),
-        "result": services.list_items(db, user, filters, with_tags=False),
+        "result": item_service.list_items(db, user, filters, with_tags=False),
         "type_counts": counts,
         "library_total": sum(counts.values()),
-        "tags": services.tag_counts(db, user),
+        "tags": item_service.tag_counts(db, user),
         "genres": genres,
     }
     return render(request, "items/list.html", context)
@@ -448,8 +458,8 @@ def create_item(
             request, db, user, values=form.values, selected_collections=form.collection_ids,
             errors=validation_errors(exc), status_code=400,
         )
-    duplicate = services.find_duplicate(db, user, data.media_type, data.title, data.external_id)
-    item = services.create_item(db, user, data, form.collection_ids)
+    duplicate = item_service.find_duplicate(db, user, data.media_type, data.title, data.external_id)
+    item = item_service.create_item(db, user, data, form.collection_ids)
     if duplicate:
         flash(request, f"Added “{item.title}”. Note: you already had a similar item in your library.", "warning")
     else:
@@ -462,8 +472,8 @@ def create_item(
 def item_detail(
     request: Request, item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
-    item = services.get_item_with_tags(db, user, item_id)
-    collections = services.collection_overview(db, user, member_of=item.id)
+    item = item_service.get_item_with_tags(db, user, item_id)
+    collections = collection_service.collection_overview(db, user, member_of=item.id)
     member_of = [c for c in collections if c.has_item]
     context = {
         "active": "items",
@@ -479,8 +489,8 @@ def item_detail(
 def edit_item_page(
     request: Request, item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
-    item = services.get_item_with_tags(db, user, item_id)
-    collections = services.collection_overview(db, user, member_of=item.id)
+    item = item_service.get_item_with_tags(db, user, item_id)
+    collections = collection_service.collection_overview(db, user, member_of=item.id)
     return _render_form(
         request, db, user, values=_values_from_item(item), item=item, collections=collections,
         selected_collections=[c.id for c in collections if c.has_item],
@@ -495,7 +505,7 @@ def update_item(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
-    item = services.get_item(db, user, item_id)
+    item = item_service.get_item(db, user, item_id)
     try:
         data = ItemIn(**form.values)
     except ValidationError as exc:
@@ -503,7 +513,7 @@ def update_item(
             request, db, user, values=form.values, selected_collections=form.collection_ids,
             errors=validation_errors(exc), item=item, status_code=400,
         )
-    item = services.update_item(db, user, item_id, data, form.collection_ids)
+    item = item_service.update_item(db, user, item_id, data, form.collection_ids)
     flash(request, f"Your changes to “{item.title}” were saved.")
     return redirect(f"/items/{item.id}")
 
@@ -512,7 +522,7 @@ def update_item(
 def delete_item(
     request: Request, item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
-    title = services.delete_item(db, user, item_id)
+    title = item_service.delete_item(db, user, item_id)
     flash(request, f"“{title}” was removed from your library.", "info")
     return redirect("/items")
 
@@ -526,7 +536,7 @@ def update_item_collections(
     user: User = Depends(get_current_user),
 ) -> Response:
     ids = parse_id_list(form.getlist("collection_ids"))
-    item = services.set_item_collections(db, user, item_id, ids)
+    item = item_service.set_item_collections(db, user, item_id, ids)
     flash(request, f"Collections updated for “{item.title}”.")
     return redirect(f"/items/{item.id}")
 
@@ -551,12 +561,12 @@ def api_list_items(
         q=q, media_type=media_type, tag=tag, genre=genre, status=status,
         favourites=favourites, rating=rating, sort=sort, page=page,
     )
-    return services.list_items(db, user, filters).items
+    return item_service.list_items(db, user, filters).items
 
 
 @items_api_router.get("/{item_id}", response_model=ItemOut)
 def api_get_item(item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Item:
-    return services.get_item(db, user, item_id)
+    return item_service.get_item(db, user, item_id)
 
 
 @items_api_router.post("/{item_id}/favourite", response_model=FavouriteOut, dependencies=[Depends(verify_csrf)])
@@ -564,7 +574,7 @@ def api_toggle_favourite(
     item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> FavouriteOut:
     """Toggle the favourite flag (used by the heart buttons in the interface)."""
-    item = services.toggle_favourite(db, user, item_id)
+    item = item_service.toggle_favourite(db, user, item_id)
     return FavouriteOut(id=item.id, is_favourite=item.is_favourite)
 
 
@@ -573,7 +583,7 @@ def api_fill_cover(
     item_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> CoverOut:
     """Find and save missing artwork."""
-    item = services.ensure_item_cover(db, user, item_id)
+    item = cover_service.ensure_item_cover(db, user, item_id)
     return CoverOut(image_url=item.image_url)
 
 
@@ -583,7 +593,7 @@ collections_api_router = APIRouter(prefix="/api/collections", tags=["collections
 
 
 def _render_list(request: Request, db: Session, user: User, status_code: int = 200, **extra) -> Response:
-    collections = services.list_collections(db, user)
+    collections = collection_service.list_collections(db, user)
     context = {
         "active": "collections",
         "collections": collections,
@@ -610,14 +620,14 @@ def _render_detail(
     **extra,
 ) -> Response:
     filters = ItemFilters.from_params(media_type=media_type, sort=sort or "title", page=page, collection_id=collection.id)
-    result = services.list_items(db, user, filters, with_tags=False)
+    result = item_service.list_items(db, user, filters, with_tags=False)
     context = {
         "active": "collections",
         "collection": collection,
         "filters": filters,
         "query": filters.as_query(),
         "result": result,
-        "available_items": services.items_not_in_collection(db, user, collection),
+        "available_items": collection_service.items_not_in_collection(db, user, collection),
         "values": {"name": collection.name, "description": collection.description or ""},
         "errors": {},
         "open_edit": False,
@@ -644,7 +654,7 @@ def create_collection(
 ) -> Response:
     values = {"name": name, "description": description}
     try:
-        collection = services.create_collection(db, user, CollectionIn(name=name, description=description))
+        collection = collection_service.create_collection(db, user, CollectionIn(name=name, description=description))
     except ValidationError as exc:
         return _render_list(request, db, user, 400, values=values, errors=validation_errors(exc), open_create=True)
     except ConflictError as exc:
@@ -664,7 +674,7 @@ def collection_detail(
     user: User = Depends(get_current_user),
 ) -> Response:
     # Fetch the count and cover mosaic together.
-    collection = services.get_collection_summary(db, user, collection_id)
+    collection = collection_service.get_collection_summary(db, user, collection_id)
     return _render_detail(request, db, user, collection, media_type=media_type, sort=sort, page=page)
 
 
@@ -677,10 +687,10 @@ def edit_collection(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
-    collection = services.get_collection_summary(db, user, collection_id)
+    collection = collection_service.get_collection_summary(db, user, collection_id)
     values = {"name": name, "description": description}
     try:
-        collection = services.update_collection(
+        collection = collection_service.update_collection(
             db, user, collection_id, CollectionIn(name=name, description=description)
         )
     except ValidationError as exc:
@@ -697,7 +707,7 @@ def edit_collection(
 def delete_collection(
     request: Request, collection_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
-    name = services.delete_collection(db, user, collection_id)
+    name = collection_service.delete_collection(db, user, collection_id)
     flash(request, f"Collection “{name}” was deleted. Its items are still in your library.", "info")
     return redirect("/collections")
 
@@ -710,8 +720,8 @@ def add_items_to_collection(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
-    result = services.add_items(db, user, collection_id, parse_id_list(form.getlist("item_ids")))
-    message, category = result.message(services.get_collection(db, user, collection_id).name)
+    result = collection_service.add_items(db, user, collection_id, parse_id_list(form.getlist("item_ids")))
+    message, category = result.message(collection_service.get_collection(db, user, collection_id).name)
     flash(request, message, category)
     return redirect(f"/collections/{collection_id}")
 
@@ -724,7 +734,7 @@ def remove_item_from_collection(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
-    title = services.remove_item(db, user, collection_id, item_id)
+    title = collection_service.remove_item(db, user, collection_id, item_id)
     flash(request, f"Removed “{title}” from this collection.", "info")
     return redirect(f"/collections/{collection_id}")
 
@@ -733,7 +743,7 @@ def remove_item_from_collection(
 @collections_api_router.get("", response_model=list[CollectionOut])
 def api_list_collections(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> list[Collection]:
     """List the signed-in user's collections."""
-    return services.list_collections(db, user)
+    return collection_service.list_collections(db, user)
 
 
 # Metadata endpoints
@@ -774,7 +784,7 @@ def find_cover(
     _user: User = Depends(get_current_user),
 ) -> CoverOut:
     """Cover art for a title that is not in the library (e.g. a recommendation)."""
-    return CoverOut(image_url=services.find_cover(media_type, title, creator or None, parse_int(year, maximum=2100)))
+    return CoverOut(image_url=cover_service.find_cover(media_type, title, creator or None, parse_int(year, maximum=2100)))
 
 
 @metadata_router.get("/details", response_model=MetadataResult)
@@ -918,12 +928,12 @@ def save_recommendation(
         flash(request, f"Couldn't save that suggestion: {first_error}", "danger")
         return redirect(back)
 
-    existing = services.find_duplicate(db, user, data.media_type, data.title, data.external_id)
+    existing = item_service.find_duplicate(db, user, data.media_type, data.title, data.external_id)
     if existing:
         flash(request, f"“{existing.title}” is already in your library.", "info")
         return redirect(back)
 
-    item = services.create_item(db, user, data)
+    item = item_service.create_item(db, user, data)
     flash(request, f"“{item.title}” was added to your wishlist.")
     return redirect(back)
 
@@ -958,7 +968,7 @@ NO_INDEX = {"X-Robots-Tag": "noindex, nofollow"}
 def share_collection(
     request: Request, collection_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
-    collection = services.enable_sharing(db, user, collection_id)
+    collection = sharing_service.enable_sharing(db, user, collection_id)
     flash(request, f"Sharing is on for “{collection.name}”. Copy the link below to share it.")
     return redirect(f"/collections/{collection.id}")
 
@@ -967,7 +977,7 @@ def share_collection(
 def unshare_collection(
     request: Request, collection_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
-    collection = services.disable_sharing(db, user, collection_id)
+    collection = sharing_service.disable_sharing(db, user, collection_id)
     flash(request, f"Sharing is off for “{collection.name}”. The old link no longer works.", "info")
     return redirect(f"/collections/{collection.id}")
 
@@ -980,10 +990,10 @@ def shared_collection_page(
     _viewer: User | None = Depends(get_current_user_optional),
 ) -> Response:
     """Public, read-only view of a shared collection (no login required)."""
-    collection = services.get_shared_collection(db, token)
+    collection = sharing_service.get_shared_collection(db, token)
     context = {
         "collection": collection,
-        "items": services.sorted_items(collection),
+        "items": collection_service.sorted_items(collection),
         "owner_name": collection.owner.name,
         "token": token,
     }
@@ -995,17 +1005,17 @@ def shared_collection_page(
 @pages_router.get("/shared/{token}/export.pdf")
 def shared_collection_pdf(token: str, db: Session = Depends(get_db)) -> Response:
     """PDF of a shared collection; personal notes and tags are never included."""
-    collection = services.get_shared_collection(db, token)
-    pdf = services.build_items_pdf(
+    collection = sharing_service.get_shared_collection(db, token)
+    pdf = pdf_export.build_items_pdf(
         title=collection.name,
         description=collection.description,
         owner_name=collection.owner.name,
-        items=services.sorted_items(collection),
+        items=collection_service.sorted_items(collection),
         include_private=False,
         empty_message="This collection doesn't contain any items yet.",
         kind="Shared collection",
     )
-    filename = services.safe_filename(collection.name)
+    filename = pdf_layout.safe_filename(collection.name)
     return Response(
         pdf,
         media_type="application/pdf",
@@ -1031,30 +1041,30 @@ def export_collection(
     collection_id: EntityId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
     """Download one collection as a PDF (includes your notes and tags)."""
-    collection = services.get_collection_with_items(db, user, collection_id)
-    pdf = services.build_items_pdf(
+    collection = collection_service.get_collection_with_items(db, user, collection_id)
+    pdf = pdf_export.build_items_pdf(
         title=collection.name,
         description=collection.description,
         owner_name=user.name,
-        items=services.sorted_items(collection),
+        items=collection_service.sorted_items(collection),
         empty_message="This collection doesn't contain any items yet.",
     )
-    return _pdf_response(pdf, services.safe_filename(collection.name))
+    return _pdf_response(pdf, pdf_layout.safe_filename(collection.name))
 
 
 @export_router.get("/export/library.pdf", response_class=Response)
 def export_library(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Response:
     """Download the whole library as a PDF."""
-    pdf = services.build_items_pdf(
+    pdf = pdf_export.build_items_pdf(
         title=f"{user.name}'s library",
         description="Every book, film, show, song and album in your Curio library.",
         owner_name=user.name,
-        items=services.all_items(db, user),
+        items=item_service.all_items(db, user),
         empty_message="Your library is empty. Add something you love and export again.",
         kind="Library",
         accent="library",
     )
-    return _pdf_response(pdf, services.safe_filename(f"{user.username}-library", "library"))
+    return _pdf_response(pdf, pdf_layout.safe_filename(f"{user.username}-library", "library"))
 
 
 ROUTERS = (

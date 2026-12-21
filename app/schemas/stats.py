@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 
 if TYPE_CHECKING:
-    from app.services.services import DashboardStats
+    from app.services.dashboard_service import DashboardStats
 
 
 # Stats
