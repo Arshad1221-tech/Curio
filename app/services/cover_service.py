@@ -16,8 +16,6 @@ from app.services import metadata_service
 from app.services.item_service import get_item
 
 
-# Cover lookup
-
 _cache = TTLCache(ttl_seconds=24 * 3600, max_entries=2000)
 _NON_WORD_RE = re.compile(r"[^\w\s]")
 _DATA_ERRORS = (KeyError, IndexError, TypeError, AttributeError, ValueError)

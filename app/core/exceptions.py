@@ -13,8 +13,6 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.core.templates import render
 
 
-# Error handling
-
 errors_logger = logging.getLogger("curio.errors")
 
 

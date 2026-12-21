@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import httpx
 import logging
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor, wait
@@ -8,6 +7,7 @@ from io import BytesIO
 from threading import Lock
 from urllib.parse import urljoin, urlsplit
 
+import httpx
 from PIL import Image, ImageOps
 
 from app.clients.base import TTLCache, USER_AGENT

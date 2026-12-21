@@ -15,8 +15,6 @@ from app.core.exceptions import CurioError, ExternalServiceError, ServiceNotConf
 from app.schemas.metadata import MetadataResult, MetadataSourceStatus
 
 
-# Provider selection
-
 metadata_logger = logging.getLogger("curio.metadata")
 
 SOURCE_FOR_TYPE: dict[str, str] = {

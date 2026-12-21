@@ -11,8 +11,6 @@ from app.models import Collection, User, utcnow
 from app.services.collection_service import get_collection
 
 
-# Public sharing
-
 _TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 
 

@@ -9,8 +9,6 @@ if TYPE_CHECKING:
     from app.services.dashboard_service import DashboardStats
 
 
-# Stats
-
 class NamedCount(BaseModel):
     name: str
     count: int

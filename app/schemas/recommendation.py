@@ -9,8 +9,6 @@ if TYPE_CHECKING:
     from app.recommendations.engine import Recommendation
 
 
-# Recommendation
-
 class RecommendationOut(BaseModel):
     media_type: str
     title: str

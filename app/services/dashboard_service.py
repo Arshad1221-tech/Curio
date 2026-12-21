@@ -57,8 +57,6 @@ def share_of(part: int, whole: int) -> int:
     return round(100 * part / whole) if whole > 0 else 0
 
 
-# Stats service
-
 ACTIVITY_MONTHS = 6
 RECENT_LIMIT = 12
 IN_PROGRESS_LIMIT = 6

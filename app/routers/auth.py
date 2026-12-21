@@ -24,9 +24,6 @@ def landing(request: Request, _user: User | None = Depends(get_current_user_opti
     return render(request, "landing.html", {"active": "home"})
 
 
-# Auth
-
-
 @router.get("/register")
 def register_page(request: Request, user: User | None = Depends(get_current_user_optional)) -> Response:
     if user:

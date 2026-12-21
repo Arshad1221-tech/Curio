@@ -15,8 +15,6 @@ from app.core.constants import EXTERNAL_SOURCES, MEDIA_TYPES, SORT_OPTIONS, SQUA
 from app.core.security import get_csrf_token
 
 
-# Templating
-
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 FLASH_KEY = "_flashes"
 

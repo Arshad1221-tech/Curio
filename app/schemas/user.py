@@ -8,8 +8,6 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, ValidationIn
 from app.core.utils import strip_or_none
 
 
-# User
-
 USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{3,30}$")
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
 RESERVED_USERNAMES = {"admin", "root", "curio", "api", "static", "shared", "login", "logout", "register"}

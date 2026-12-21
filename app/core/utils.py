@@ -5,8 +5,6 @@ from collections import Counter
 from collections.abc import Iterable
 
 
-# Text helpers
-
 _WHITESPACE_RE = re.compile(r"\s+")
 _WORD_RE = re.compile(r"[a-z][a-z'\-]{2,}")
 _HTML_TAG_RE = re.compile(r"<[^>]+>")

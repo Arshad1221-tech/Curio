@@ -8,8 +8,6 @@ from dataclasses import dataclass, field
 from app.core.utils import canonical_genres, normalise_label, split_creators
 
 
-# Content-based ranking
-
 FEATURE_WEIGHTS: dict[str, float] = {
     "genre": 1.0,
     "tag": 0.8,

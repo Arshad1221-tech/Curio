@@ -20,8 +20,6 @@ from app.models.associations import collection_items, item_tags
 from app.models.base import Base, utcnow
 
 
-# Tag
-
 class Tag(Base):
     __tablename__ = "tags"
     __table_args__ = (UniqueConstraint("user_id", "name", name="uq_tags_user_name"),)
@@ -36,8 +34,6 @@ class Tag(Base):
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"<Tag id={self.id} name={self.name!r}>"
 
-
-# Item
 
 def _split_csv(value: str | None) -> list[str]:
     return [part.strip() for part in (value or "").split(",") if part.strip()]

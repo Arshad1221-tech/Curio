@@ -8,8 +8,6 @@ from app.core.utils import strip_html
 from app.schemas.metadata import MetadataResult
 
 
-# Google Books
-
 _VOLUME_ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,40}$")
 
 

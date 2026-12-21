@@ -19,8 +19,6 @@ from app.models import Collection, Item, item_tags, Tag, User, utcnow
 from app.schemas.item import ItemIn
 
 
-# Item service
-
 LIKE_ESCAPE = "\\"
 
 

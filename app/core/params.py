@@ -7,8 +7,6 @@ from fastapi import Path as PathParam, Request
 from starlette.datastructures import FormData
 
 
-# Request parameters
-
 MAX_ID = 2**63 - 1  # largest value an SQLite INTEGER column can hold
 
 # Path parameter for database ids: out-of-range values fail validation (shown as 404).

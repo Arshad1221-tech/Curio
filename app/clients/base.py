@@ -1,16 +1,15 @@
 from __future__ import annotations
 
-import httpx
 import logging
 import re
 import threading
 import time
 from typing import Any, ClassVar
 
+import httpx
+
 from app.core.config import Settings
 
-
-# Base
 
 logger = logging.getLogger("curio.clients")
 

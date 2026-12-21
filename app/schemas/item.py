@@ -16,8 +16,6 @@ from app.core.constants import (
 from app.core.utils import canonical_genres, clean_list, display_genre, strip_or_none
 
 
-# Item
-
 MediaType = Literal["book", "movie", "tv", "song", "album", "other"]
 Status = Literal["wishlist", "in_progress", "completed"]
 ExternalSource = Literal["manual", "tmdb", "google_books", "itunes", "catalogue", "community"]

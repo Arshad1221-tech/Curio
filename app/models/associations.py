@@ -5,8 +5,6 @@ from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, Table
 from app.models.base import Base, utcnow
 
 
-# Associations
-
 # An item can carry many tags; a tag can label many items.
 item_tags = Table(
     "item_tags",

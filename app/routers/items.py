@@ -92,7 +92,6 @@ def _render_form(
     return render(request, "items/form.html", context, status_code)
 
 
-# Library
 @router.get("/items")
 def library(
     request: Request,

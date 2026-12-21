@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 
-# Constants
-
 MEDIA_TYPES: dict[str, dict[str, str]] = {
     "book": {"label": "Book", "plural": "Books", "icon": "bi-book", "creator": "Author"},
     "movie": {"label": "Movie", "plural": "Movies", "icon": "bi-film", "creator": "Director"},

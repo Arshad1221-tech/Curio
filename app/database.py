@@ -14,8 +14,6 @@ from app.migrations import upgrade_schema
 from app.models import Base
 
 
-# Database
-
 # Ping only idle PostgreSQL connections.
 PING_AFTER_IDLE_SECONDS = 30.0
 # Requests that only read data. Their sessions run in autocommit mode (see ``get_db``).

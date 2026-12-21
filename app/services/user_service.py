@@ -12,8 +12,6 @@ from app.models import Collection, Item, User
 from app.schemas.user import PasswordChange, ProfileUpdate, UserCreate
 
 
-# User service
-
 @dataclass(frozen=True)
 class AccountSummary:
     item_count: int

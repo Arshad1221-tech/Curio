@@ -12,8 +12,6 @@ from app.database import get_db
 from app.models import User
 
 
-# Dependencies
-
 SESSION_USER_KEY = "user_id"
 SESSION_AUTH_KEY = "auth"
 

@@ -10,8 +10,6 @@ from app.models.associations import collection_items
 from app.models.base import Base, utcnow
 
 
-# Collection
-
 # Case folding can expand names, e.g. ß to ss.
 NAME_KEY_LENGTH = 300
 

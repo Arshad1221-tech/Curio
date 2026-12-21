@@ -4,8 +4,6 @@ from app.clients.base import BaseClient
 from app.schemas.metadata import MetadataResult
 
 
-# Open Library cover fallback
-
 COVER_URL = "https://covers.openlibrary.org/b/id/{cover_id}-L.jpg"
 
 

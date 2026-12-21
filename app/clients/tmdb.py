@@ -7,8 +7,6 @@ from app.core.utils import canonical_genres
 from app.schemas.metadata import MetadataResult
 
 
-# TMDB
-
 Kind = Literal["movie", "tv"]
 
 

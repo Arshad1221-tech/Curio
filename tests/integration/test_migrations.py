@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import pytest
 from datetime import datetime, timedelta
 
+import pytest
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.pool import NullPool

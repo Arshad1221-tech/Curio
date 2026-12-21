@@ -9,8 +9,6 @@ from sqlalchemy.engine import Connection, Engine
 from app.models import collection_name_key
 
 
-# Idempotent schema upgrades
-
 logger = logging.getLogger("curio.migrations")
 
 NAME_KEY_INDEX = "uq_collections_user_name_key"

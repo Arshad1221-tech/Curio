@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-import httpx
-import pytest
 from dataclasses import replace
 from io import BytesIO
 
+import httpx
+import pytest
 from PIL import Image
 
 from app.core.config import get_settings

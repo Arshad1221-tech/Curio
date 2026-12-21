@@ -8,8 +8,6 @@ from app.core.utils import canonical_genres
 from app.schemas.metadata import MetadataResult
 
 
-# iTunes
-
 Entity = Literal["song", "album"]
 
 

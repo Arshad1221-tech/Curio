@@ -15,8 +15,6 @@ from app.schemas.collection import CollectionIn
 from app.services.library_versions import touch_community
 
 
-# Collection management
-
 MOSAIC_SIZE = 4
 
 

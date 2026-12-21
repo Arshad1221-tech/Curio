@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import pytest
-
 from sqlalchemy import event, insert
 from sqlalchemy.exc import IntegrityError
 
