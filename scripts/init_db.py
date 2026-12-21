@@ -14,13 +14,13 @@ from sqlalchemy.orm import Session
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.core.config import get_settings
-from app.database import init_db, SessionLocal
+from app.database import engine, init_db, SessionLocal
 from app.models import Item
+from app.recommendations.candidates import load_catalogue
 from app.schemas.collection import CollectionIn
 from app.schemas.item import ItemIn
 from app.schemas.user import UserCreate
 from app.services import collection_service, cover_service, item_service, sharing_service, user_service
-from app.recommendations.candidates import load_catalogue
 
 
 DEMO_USERNAME = "demo"
@@ -135,4 +135,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    finally:
+        engine.dispose()

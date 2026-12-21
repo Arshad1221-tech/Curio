@@ -31,8 +31,11 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(messa
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Create missing tables and apply schema upgrades."""
-    init_db()
-    yield
+    try:
+        init_db()
+        yield
+    finally:
+        engine.dispose()
 
 
 class CachedStaticFiles(StaticFiles):
