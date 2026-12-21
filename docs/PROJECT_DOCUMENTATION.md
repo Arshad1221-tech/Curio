@@ -4,7 +4,7 @@ Curio is a FastAPI application for tracking books, films, TV shows, songs and al
 
 ## Run locally
 
-Keep the paths in the file list below. Run these commands from the directory containing `requirements.txt`. Python 3.14 was used for verification.
+Extract the ZIP and open the Curio folder. Run these commands from the directory containing `requirements.txt`. Python 3.14 was used for verification.
 
 ```sh
 python -m venv .venv
@@ -22,38 +22,51 @@ Open [Curio](http://127.0.0.1:8000/) and register. The [health check](http://127
 
 For a local demo, run `python -m scripts.init_db --demo` and sign in as `demo` with password `CurioDemo123`. Keep that account off public deployments. Use `python -m scripts.init_db --fetch-covers` to look up missing artwork. To disable automatic cover downloads, set `CURIO_AUTO_COVERS=false` and `CURIO_PDF_COVERS=false` before seeding. The browser still needs internet access for Bootstrap, icons, web fonts and external artwork.
 
-## Files to submit
+## Submission
 
-The 19 project files and one report fill the 20 upload slots. Retain the folders in these paths. Leave out local configuration, generated databases, virtual environments, caches, archives and report drafts.
+The source archive contains one `Curio/` directory. Keep its subdirectories intact when extracting it. Submit the final report separately.
 
-| # | Path | Contents |
-|---:|---|---|
-| 1 | `app/main.py` | FastAPI startup, middleware, static files and health check |
-| 2 | `app/database.py` | Database engine, sessions and schema upgrades |
-| 3 | `app/assets/fonts/fonts.json` | Fraunces font files encoded as Base64 and the SIL Open Font License |
-| 4 | `app/clients/clients.py` | Provider clients, metadata lookup and cover downloads |
-| 5 | `app/core/core.py` | Settings, authentication helpers, validation, Jinja, errors, profiling and text processing |
-| 6 | `app/data/catalogue.json` | 65 offline recommendation candidates |
-| 7 | `app/models/models.py` | SQLAlchemy models and relationships |
-| 8 | `app/routers/routes.py` | Request dependencies, pages, forms, API and PDF endpoints |
-| 9 | `app/schemas/schemas.py` | Pydantic request and response schemas |
-| 10 | `app/services/services.py` | Accounts, items, collections, sharing, statistics, covers and PDF generation |
-| 11 | `app/services/recommendation.py` | Feature extraction, scoring, explanations and ranking cache |
-| 12 | `frontend/static/css/curio.css` | Responsive styles |
-| 13 | `frontend/static/js/curio.js` | Navigation, search, forms, motion and charts |
-| 14 | `frontend/static/img/images.json` | Four Base64 PNG images served at their original URLs |
-| 15 | `frontend/templates/templates.html` | All 25 Jinja templates |
-| 16 | `scripts/init_db.py` | Database setup, demo account and cover lookup |
-| 17 | `tests/test_curio.py` | Shared fixtures and 130 test cases |
-| 18 | `docs/PROJECT_DOCUMENTATION.md` | This guide |
-| 19 | `requirements.txt` | Runtime and test dependencies |
-| 20 | `report/Project_Report_Updated.pdf` | Project report |
+To recreate the ZIP from a Git checkout, commit the intended source changes and run this from the project root.
 
-The report may refer to the original source filenames. Use this table to locate each feature. Inside `templates.html`, each section begins with a comment such as `<!-- TEMPLATE: items/list.html -->`. Keep these names intact because Jinja uses them for inheritance and includes. Restart the server after editing templates or bundled assets.
+```sh
+git archive --format=zip --prefix=Curio/ --output=Curio.zip HEAD
+```
+
+Check that the archive includes `.env.example`, `requirements.txt`, the README, the guide, application sources, static assets, tests and the setup script. Keep `.env`, databases, caches, virtual environments, Git history and report drafts out of the ZIP.
+
+## Project structure
+
+| Path | Responsibility |
+|---|---|
+| `app/main.py`, `app/core/` | Application startup, settings, authentication, sessions, request handling and template helpers |
+| `app/routers/` | FastAPI routes grouped by feature, including page and JSON endpoints |
+| `app/database.py`, `app/migrations.py` | Connections, sessions and schema upgrades |
+| `app/models/`, `app/schemas/` | SQLAlchemy relationships and Pydantic validation |
+| `app/clients/` | TMDB, Google Books, iTunes and Open Library clients |
+| `app/services/` | Accounts, items, collections, sharing, statistics, metadata, cover lookup and PDF generation |
+| `app/recommendations/` | Candidate selection, feature extraction, scoring, explanations and caching |
+| `app/data/`, `app/assets/fonts/` | Offline catalogue, Fraunces fonts and their licence |
+| `frontend/templates/` | 25 Jinja templates with shared layouts, partials and pages grouped by feature |
+| `frontend/static/` | Stylesheets, browser scripts and PNG images |
+| `scripts/init_db.py` | Database setup, sample records and optional cover lookup |
+| `tests/` | Test groups, shared fixtures in `conftest.py` and reusable helpers in `helpers.py` |
 
 ## Tests
 
-Run `python -m pytest -v` to see each case. The tests use a temporary SQLite database, disable automatic external downloads and mock provider responses. They exercise account security, CRUD operations, concurrent collection updates, migrations, recommendations, discovery, public sharing, PDF privacy, query counts and caching. Live provider availability, browser behaviour and PostgreSQL require separate checks.
+Run `python -m pytest -q -W error` to run all 130 cases with warnings treated as errors. Use `-v` to see individual names. Tests use temporary SQLite databases, disable automatic downloads and simulate provider responses.
+
+| Command | Cases | Scope |
+|---|---:|---|
+| `python -m pytest tests/unit` | 29 | Individual functions, validators, recommendation scoring and provider parsing |
+| `python -m pytest tests/integration` | 74 | Interactions between routes, services, storage, migrations, exports and provider clients |
+| `python -m pytest tests/acceptance` | 16 | Complete user workflows through FastAPI's HTTP test client |
+| `python -m pytest tests/non_functional` | 11 | Privacy, concurrent updates, query counts, caching and performance |
+
+### Live provider checks
+
+With the optional credentials configured, use a disposable account and rate a film, TV show, book, song and album. Give each a genre. Open the Recommendations page and select each media type. In the same session, inspect `/api/recommendations?type=movie` and repeat for `tv`, `book`, `song` and `album`. Successful online matches have `online_used` set to true, an empty `online_errors` list and `origin` set to `online`. Save a suggestion and verify that it appears in the wishlist and disappears from subsequent suggestions. Use `/api/recommendations?online=0` to check local picks.
+
+Browser interaction and PostgreSQL compatibility require separate checks.
 
 ## Configuration
 
@@ -145,11 +158,11 @@ SQLite uses `PRAGMA foreign_keys=ON`. PostgreSQL uses the same SQLAlchemy models
 * **`item_tags`** (`item_id` FK, `tag_id` FK, composite PK, cascading deletes) links items to tags.
 * **`collection_items`** (`collection_id` FK, `item_id` FK, `added_at`, composite PK, cascading deletes) links collections to items. The composite primary key means an item can appear only once in a collection, while it can belong to any number of collections. Rows are added with `INSERT … ON CONFLICT DO NOTHING`, so repeated or simultaneous requests are harmless. The index `ix_collection_items_item_id` serves "which collections hold this item", and `ix_item_tags_tag_id` serves the tag lookups.
 
-The upgrade steps in `app/database.py` add missing indexes and name keys. They preserve collections with duplicate names by adding a numeric suffix and remove repeated membership rows. Running the upgrade again leaves the schema unchanged.
+The upgrade steps in `app/migrations.py` add missing indexes and name keys. They preserve collections with duplicate names by adding a numeric suffix and remove repeated membership rows. Running the upgrade again leaves the schema unchanged.
 
 ## Recommendations
 
-Curio uses a **content-based recommender** (`app/services/recommendation.py`), written in plain Python without external machine-learning libraries or paid AI APIs.
+Curio uses a **content-based recommender** in `app/recommendations/`, written in plain Python without external machine-learning libraries or paid AI APIs.
 
 ### Candidate pool
 

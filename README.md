@@ -57,21 +57,29 @@ Bootstrap, icons, web fonts and remote artwork need internet access. See the [co
 python -m pytest -q
 ```
 
-The 130 cases in [`tests/test_curio.py`](tests/test_curio.py) use temporary SQLite databases and mock external services. They cover account security, library and collection workflows, sharing, PDF privacy, migrations, recommendations, provider credential logging and query counts.
+The 130 tests run against temporary SQLite databases with simulated provider responses. Run one group with a command such as `python -m pytest tests/unit -q`.
+
+| Group | Cases | Coverage |
+|---|---:|---|
+| [Unit](tests/unit) | 29 | Scoring, validation, security, text helpers and provider parsing |
+| [Integration](tests/integration) | 74 | Database, migrations, collections, discovery, exports and online recommendation logic |
+| [Acceptance](tests/acceptance) | 16 | Account, library and sharing workflows through HTTP |
+| [Non-functional](tests/non_functional) | 11 | Concurrency, privacy, query counts and caching |
+
+Live provider checks are separate. See the [testing guide](docs/PROJECT_DOCUMENTATION.md#tests).
 
 ## Find the code
 
-| Area | Files |
+| Area | Location |
 |---|---|
-| FastAPI startup and endpoints | [main.py](app/main.py), [routes.py](app/routers/routes.py) |
-| Settings, security and Jinja rendering | [core.py](app/core/core.py) |
-| SQLAlchemy, migrations and Pydantic validation | [database.py](app/database.py), [models.py](app/models/models.py), [schemas.py](app/schemas/schemas.py) |
-| Library, statistics, PDF exports and recommendations | [services.py](app/services/services.py), [recommendation.py](app/services/recommendation.py) |
-| Provider integrations | [clients.py](app/clients/clients.py) |
-| Pages, styles and interactions | [templates.html](frontend/templates/templates.html), [curio.css](frontend/static/css/curio.css), [curio.js](frontend/static/js/curio.js) |
-
-The 25 Jinja templates share one file. Search for a marker such as `<!-- TEMPLATE: items/list.html -->` to find a page. Keep the names intact so inheritance and includes continue to work. Restart the server after editing templates or bundled assets.
+| App startup, middleware and security | [main.py](app/main.py), [core](app/core) |
+| Page and API handlers | [routers](app/routers) |
+| Persistence and validation | [database.py](app/database.py), [migrations.py](app/migrations.py), [models](app/models), [schemas](app/schemas) |
+| Library, sharing, dashboards and PDF exports | [services](app/services) |
+| Online lookups and recommendations | [clients](app/clients), [recommendations](app/recommendations), [local catalogue](app/data/catalogue.json) |
+| Layouts, pages and browser assets | [Jinja templates](frontend/templates), [styles](frontend/static/css), [scripts](frontend/static/js), [images](frontend/static/img) |
+| Database setup and demo data | [init_db.py](scripts/init_db.py) |
 
 ## Submission
 
-Follow the [20-file checklist](docs/PROJECT_DOCUMENTATION.md#files-to-submit) and preserve the listed paths. The 19 project files include the tests and project guide. The final slot is for `report/Project_Report_Updated.pdf`, supplied separately from Git. Leave this README, local configuration, databases, virtual environments, caches and report drafts out of the upload.
+Submit the project as a single ZIP and attach the report separately. The [packaging guide](docs/PROJECT_DOCUMENTATION.md#submission) explains how to reproduce the archive and which local files to exclude.
