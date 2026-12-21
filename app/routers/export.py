@@ -8,7 +8,7 @@ from app.core.dependencies import get_current_user
 from app.core.params import EntityId
 from app.database import get_db
 from app.models import User
-from app.services import collection_service, item_service, pdf_export, pdf_layout
+from app.services import collection_service, item_service, pdf_export
 
 
 router = APIRouter(tags=["export"])
@@ -35,7 +35,7 @@ def export_collection(
         items=collection_service.sorted_items(collection),
         empty_message="This collection doesn't contain any items yet.",
     )
-    return _pdf_response(pdf, pdf_layout.safe_filename(collection.name))
+    return _pdf_response(pdf, pdf_export.safe_filename(collection.name))
 
 
 @router.get("/export/library.pdf", response_class=Response)
@@ -50,4 +50,4 @@ def export_library(db: Session = Depends(get_db), user: User = Depends(get_curre
         kind="Library",
         accent="library",
     )
-    return _pdf_response(pdf, pdf_layout.safe_filename(f"{user.username}-library", "library"))
+    return _pdf_response(pdf, pdf_export.safe_filename(f"{user.username}-library", "library"))

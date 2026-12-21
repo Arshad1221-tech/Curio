@@ -10,7 +10,7 @@ from app.core.security import verify_csrf
 from app.core.templates import flash, redirect, render
 from app.database import get_db
 from app.models import User
-from app.services import collection_service, pdf_export, pdf_layout, sharing_service
+from app.services import collection_service, pdf_export, sharing_service
 
 
 router = APIRouter(include_in_schema=False)
@@ -70,7 +70,7 @@ def shared_collection_pdf(token: str, db: Session = Depends(get_db)) -> Response
         empty_message="This collection doesn't contain any items yet.",
         kind="Shared collection",
     )
-    filename = pdf_layout.safe_filename(collection.name)
+    filename = pdf_export.safe_filename(collection.name)
     return Response(
         pdf,
         media_type="application/pdf",
