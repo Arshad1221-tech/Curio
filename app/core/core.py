@@ -5,7 +5,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
-import json
 import logging
 import os
 import re
@@ -28,7 +27,6 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
-from jinja2 import DictLoader
 from pydantic import ValidationError
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
@@ -404,24 +402,7 @@ login_limiter = LoginAttemptLimiter()
 
 # Templating
 
-def _load_templates() -> Jinja2Templates:
-    # Keep the original names so that Jinja extends, include and import still work.
-    bundle = (TEMPLATES_DIR / "templates.html").read_text(encoding="utf-8")
-    pages = {}
-    for section in bundle.split("<!-- TEMPLATE: ")[1:]:
-        name, body = section.split(" -->\n", 1)
-        pages[name] = body.rstrip()
-    templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
-    templates.env.loader = DictLoader(pages)
-    return templates
-
-
-templates = _load_templates()
-IMAGES = {
-    name: base64.b64decode(data)
-    for name, data in json.loads((STATIC_DIR / "img/images.json").read_text(encoding="utf-8")).items()
-}
-
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 FLASH_KEY = "_flashes"
 
 

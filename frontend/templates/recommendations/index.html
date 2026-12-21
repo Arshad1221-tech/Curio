@@ -1,0 +1,79 @@
+{% extends "layouts/app.html" %}
+{% import "partials/_macros.html" as ui with context %}
+
+{% block title %}Recommendations · {{ app_name }}{% endblock %}
+{% block topbar %}{{ ui.breadcrumbs([("Recommendations", None)]) }}{% endblock %}
+
+{% block content %}
+{% set pref_icons = {'genre': 'bi-bookmark-heart', 'creator': 'bi-person', 'tag': 'bi-tag'} %}
+
+<section class="hero-band rec-hero" aria-labelledby="rec-title">
+  <div class="rec-hero-head">
+    <div class="hero-copy">
+      <p class="eyebrow">For you</p>
+      <h1 class="page-title" id="rec-title">Recommended for you</h1>
+      <p class="page-lead">Suggestions ranked by how closely they match the genres, creators, tags and themes you rate highly — each one tells you why.</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn btn-glass" href="/discover"><i class="bi bi-compass" aria-hidden="true"></i>Browse Discover</a>
+    </div>
+  </div>
+  <div class="taste-card" role="region" aria-labelledby="taste-heading">
+    <div>
+      {% if not result.library_size %}
+      <h2 id="taste-heading"><i class="bi bi-lightbulb text-accent" aria-hidden="true"></i> Let’s get to know your taste</h2>
+      <p class="text-muted mb-4">
+        Your library is empty, so here are some well-loved starter picks.
+        Every item you add, rate, tag or favourite sharpens your recommendations.
+      </p>
+      <a class="btn btn-accent btn-sm" href="/items/new"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add something you love</a>
+      {% else %}
+      <h2 id="taste-heading">Your taste <em>profile</em></h2>
+      <p class="text-muted mb-4">Built from the {{ result.library_size }} item{{ 's' if result.library_size != 1 }} in your library. Favourites and high ratings count the most.</p>
+      {% if result.preferences %}
+      <div class="label-row">
+        {% for kind, label in result.preferences %}
+        <span class="pref-chip" data-kind="{{ kind }}"><i class="bi {{ pref_icons[kind] }}" aria-hidden="true"></i>{{ label }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% endif %}
+    </div>
+    <div class="taste-options">
+      <h3 class="h6 mb-2">{{ 'Automatic online matches' if online else 'Local matches only' }}</h3>
+      <p class="small text-muted mb-2">
+        {% if online %}
+        We search {{ 'TMDB, Google Books and iTunes' if tmdb_enabled else 'Google Books and iTunes' }} by genre.
+        If there are no matches, we use the catalogue and public collections.
+        {% if not tmdb_enabled %}Movie and TV searches need a TMDB key.{% endif %}
+        {% else %}
+        This view uses the catalogue and public collections.
+        {% endif %}
+      </p>
+      <a class="btn btn-sm btn-glass" href="{{ query_string(query, online='0' if online else '1') }}">{{ 'Show local picks only' if online else 'Search online automatically' }}</a>
+    </div>
+  </div>
+</section>
+
+<nav class="type-tabs" aria-label="Filter recommendations by type">
+  <a class="chip {{ 'is-active' if not selected_type }}" href="{{ query_string(query, type='') or '/recommendations' }}"{% if not selected_type %} aria-current="true"{% endif %}><i class="bi bi-grid" aria-hidden="true"></i>Everything</a>
+  {% for key, meta in MEDIA_TYPES.items() if key != 'other' %}
+  <a class="chip {{ 'is-active' if selected_type == key }}" href="{{ query_string(query, type=key) }}"{% if selected_type == key %} aria-current="true"{% endif %}><i class="bi {{ meta.icon }}" aria-hidden="true"></i>{{ meta.plural }}</a>
+  {% endfor %}
+</nav>
+
+<div id="rec-results" class="rec-results"
+     {%- if online_pending %} data-fragment-src="/recommendations/results{{ query_string(query) }}" aria-busy="true"{% endif %}>
+  {% if online_pending %}
+  {# Replace local picks when online matches arrive. #}
+  <div class="loading-banner js-only" data-fragment-status role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <span>Searching online for more matches…</span>
+  </div>
+  <noscript>
+    <p class="notice"><i class="bi bi-cloud" aria-hidden="true"></i><span>Online suggestions take a few seconds. <a href="/recommendations{{ query_string(query, wait='1') }}">Load them now</a>.</span></p>
+  </noscript>
+  {% endif %}
+  {% include "recommendations/_results.html" %}
+</div>
+{% endblock %}

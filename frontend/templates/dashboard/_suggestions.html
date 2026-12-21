@@ -1,0 +1,16 @@
+{% set next_url = '/dashboard' %}
+{% if suggestions and suggestions.recommendations %}
+<section class="section" aria-labelledby="suggestions-heading" data-animate>
+  <div class="section-head">
+    <div>
+      <h2 class="section-title" id="suggestions-heading">{{ 'Starter picks for you' if suggestions.cold_start else 'Recommended for you' }}</h2>
+      <p class="section-sub">Chosen from your favourite genres, creators and tags — each one tells you why</p>
+    </div>
+    <a class="section-link" href="/recommendations">See all<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+  </div>
+  <div class="rec-rows" data-stagger>
+    {% set rec_layout = 'row' %}
+    {% for rec in suggestions.recommendations %}{% include "partials/_recommendation_card.html" %}{% endfor %}
+  </div>
+</section>
+{% endif %}

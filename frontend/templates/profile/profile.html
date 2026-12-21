@@ -1,0 +1,163 @@
+{% extends "layouts/app.html" %}
+{% import "partials/_macros.html" as ui with context %}
+
+{% block title %}Profile and settings · {{ app_name }}{% endblock %}
+{% block topbar %}{{ ui.breadcrumbs([("Profile and settings", None)]) }}{% endblock %}
+
+{% block content %}
+{# Settings opens first when one of its forms came back with an error. #}
+{% set settings_first = password_errors or delete_errors %}
+
+<section class="profile-head hero-band" aria-labelledby="profile-name">
+  <span class="avatar avatar-xl" aria-hidden="true">{{ user.initials }}</span>
+  <div class="min-w-0">
+    <h1 id="profile-name">{{ user.name }}</h1>
+    <p class="profile-handle">@{{ user.username }} · Member since {{ user.created_at|datefmt("%B %Y") }}</p>
+    {% if user.bio %}<p class="mt-2 mb-0">{{ user.bio }}</p>{% endif %}
+  </div>
+  <div class="profile-stats">
+    <a class="profile-stat text-decoration-none" href="/items"><strong data-count-up="{{ summary.item_count }}">{{ summary.item_count }}</strong><span>Items</span></a>
+    <a class="profile-stat text-decoration-none" href="/collections"><strong data-count-up="{{ summary.collection_count }}">{{ summary.collection_count }}</strong><span>Collections</span></a>
+    <a class="profile-stat text-decoration-none" href="/items?favourites=1"><strong data-count-up="{{ summary.favourite_count }}">{{ summary.favourite_count }}</strong><span>Favourites</span></a>
+  </div>
+</section>
+
+<div class="tabs-underline" role="tablist" aria-label="Profile and settings" data-tabs>
+  <a class="tab" href="#profile" role="tab" id="tab-profile" data-tab="profile" aria-controls="panel-profile" aria-selected="{{ 'false' if settings_first else 'true' }}"><i class="bi bi-person" aria-hidden="true"></i>Profile</a>
+  <a class="tab" href="#settings" role="tab" id="tab-settings" data-tab="settings" aria-controls="panel-settings" aria-selected="{{ 'true' if settings_first else 'false' }}"><i class="bi bi-gear" aria-hidden="true"></i>Settings</a>
+</div>
+
+<section id="panel-profile" role="tabpanel" aria-labelledby="tab-profile" data-tab-panel {% if settings_first %}data-tab-inactive{% endif %}>
+  <div class="settings-section">
+    <div>
+      <h2>Profile details</h2>
+      <p>Your display name appears on collections you share.</p>
+    </div>
+    <div class="settings-body">
+      {{ ui.form_errors(profile_errors) }}
+      <form method="post" action="/profile" novalidate class="row g-3">
+        {{ ui.csrf_field() }}
+        <div class="col-md-6">
+          <label class="form-label" for="username">Username</label>
+          <input class="form-control" id="username" type="text" value="{{ user.username }}" disabled aria-describedby="usernameHelp">
+          <div class="form-text" id="usernameHelp">Usernames can’t be changed.</div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="display_name">Display name</label>
+          <input class="form-control{{ ui.invalid(profile_errors, 'display_name') }}" id="display_name" name="display_name"
+                 type="text" maxlength="80" value="{{ values.display_name }}" autocomplete="name">
+          {{ ui.field_error(profile_errors, 'display_name') }}
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="email">Email</label>
+          <input class="form-control{{ ui.invalid(profile_errors, 'email') }}" id="email" name="email" type="email"
+                 maxlength="255" value="{{ values.email }}" required autocomplete="email">
+          {{ ui.field_error(profile_errors, 'email') }}
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="bio">Bio</label>
+          <textarea class="form-control{{ ui.invalid(profile_errors, 'bio') }}" id="bio" name="bio" rows="3" maxlength="500"
+                    placeholder="A few words about what you love to read, watch and listen to.">{{ values.bio }}</textarea>
+          {{ ui.field_error(profile_errors, 'bio') }}
+        </div>
+        <div class="col-12"><button class="btn btn-primary" type="submit">Save changes</button></div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" data-tab-panel {% if not settings_first %}data-tab-inactive{% endif %}>
+  <div class="settings-section">
+    <div>
+      <h2>Password</h2>
+      <p>Changing your password signs out your other devices.</p>
+    </div>
+    <div class="settings-body">
+      {{ ui.form_errors(password_errors) }}
+      <form method="post" action="/profile/password" novalidate class="row g-3">
+        {{ ui.csrf_field() }}
+        <div class="col-12">
+          <label class="form-label" for="current_password">Current password</label>
+          <div class="password-field">
+            <input class="form-control{{ ui.invalid(password_errors, 'current_password') }}" id="current_password"
+                   name="current_password" type="password" autocomplete="current-password" required>
+            {{ ui.password_toggle('current_password') }}
+          </div>
+          {{ ui.field_error(password_errors, 'current_password') }}
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="new_password">New password</label>
+          <div class="password-field">
+            <input class="form-control{{ ui.invalid(password_errors, 'new_password') }}" id="new_password" name="new_password"
+                   type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+            {{ ui.password_toggle('new_password') }}
+          </div>
+          {{ ui.field_error(password_errors, 'new_password') }}
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="confirm_password">Confirm new password</label>
+          <div class="password-field">
+            <input class="form-control{{ ui.invalid(password_errors, 'confirm_password') }}" id="confirm_password"
+                   name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+            {{ ui.password_toggle('confirm_password') }}
+          </div>
+          {{ ui.field_error(password_errors, 'confirm_password') }}
+        </div>
+        <div class="col-12"><button class="btn btn-primary" type="submit">Update password</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <div>
+      <h2>Your data</h2>
+      <p>Download everything in your library as a printable PDF.</p>
+    </div>
+    <div class="settings-body">
+      <a class="btn btn-secondary" href="/export/library.pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Export library (PDF)</a>
+      <p class="form-text mt-2 mb-0">Includes your ratings, tags and notes. Individual collections can be exported from their own pages.</p>
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <div>
+      <h2>Metadata sources</h2>
+      <p>Where {{ app_name }} looks up details and artwork.</p>
+    </div>
+    <div class="settings-body">
+      <ul class="source-list">
+        {% for source in sources %}
+        <li>
+          <div><strong>{{ source.name }}</strong><span>{{ source.note }}</span></div>
+          <span class="source-state {{ 'on' if source.enabled else 'off' }}">{{ 'Available' if source.enabled else 'Needs a key' }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <div>
+      <h2>Delete account</h2>
+      <p>Permanently removes your account, items, tags, collections and share links.</p>
+    </div>
+    <div class="settings-body danger-zone">
+      {{ ui.form_errors(delete_errors) }}
+      <form method="post" action="/profile/delete" class="row g-2 align-items-end"
+            data-confirm="Delete your {{ app_name }} account and all of its data permanently? This cannot be undone." data-confirm-title="Delete your account?" data-confirm-label="Delete account">
+        {{ ui.csrf_field() }}
+        <div class="col-sm-8">
+          <label class="form-label" for="delete_password">Confirm with your password</label>
+          <div class="password-field">
+            <input class="form-control{{ ui.invalid(delete_errors, 'delete_password') }}" id="delete_password" name="delete_password"
+                   type="password" autocomplete="current-password" required>
+            {{ ui.password_toggle('delete_password') }}
+          </div>
+        </div>
+        <div class="col-sm-4"><button class="btn btn-outline-danger w-100" type="submit">Delete account</button></div>
+        <div class="col-12">{{ ui.field_error(delete_errors, 'delete_password') }}</div>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

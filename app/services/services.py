@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import math
 import re
 import threading
 import unicodedata
-from base64 import b64decode
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
@@ -55,7 +53,7 @@ from app.core.core import (
     generate_token,
     get_settings,
     hash_password,
-    IMAGES,
+    STATIC_DIR,
     ITEMS_PER_PAGE,
     MAX_KEYWORDS_PER_ITEM,
     MEDIA_TYPE_KEYS,
@@ -1335,9 +1333,9 @@ STATUS_PILL = {
     "completed": (HexColor("#e9eee3"), HexColor("#4f6449"), None),
 }
 
-LOGO = ImageReader(BytesIO(IMAGES["logo-mark.png"]))
+LOGO = ImageReader(str(STATIC_DIR / "img/logo-mark.png"))
 LOGO_RATIO = 171 / 160
-FONT_FILE = APP_DIR / "assets" / "fonts" / "fonts.json"
+FONT_DIR = APP_DIR / "assets" / "fonts"
 
 PAGE_WIDTH, PAGE_HEIGHT = A4
 MARGIN = 18 * mm
@@ -1351,13 +1349,12 @@ ROW_GAP = 3.2 * mm
 def _register_display_fonts() -> tuple[str, str]:
     """Register Fraunces, falling back to Times if unavailable."""
     try:
-        fonts = json.loads(FONT_FILE.read_text(encoding="utf-8"))
         for name in ("Fraunces-SemiBold", "Fraunces-SemiBoldItalic"):
             if name not in pdfmetrics.getRegisteredFontNames():
-                pdfmetrics.registerFont(TTFont(name, BytesIO(b64decode(fonts[f"{name}.ttf"]))))
+                pdfmetrics.registerFont(TTFont(name, str(FONT_DIR / f"{name}.ttf")))
         return "Fraunces-SemiBold", "Fraunces-SemiBoldItalic"
     except Exception:  # pragma: no cover - a deployment without the font files
-        logger.warning("Fraunces fonts not found in %s; PDF headings use Times instead", FONT_FILE)
+        logger.warning("Fraunces fonts not found in %s; PDF headings use Times instead", FONT_DIR)
         return "Times-Bold", "Times-BoldItalic"
 
 

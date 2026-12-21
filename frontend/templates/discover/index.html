@@ -1,0 +1,81 @@
+{% extends "layouts/app.html" %}
+{% import "partials/_macros.html" as ui with context %}
+
+{% block title %}Discover · {{ app_name }}{% endblock %}
+{% block topbar %}{{ ui.breadcrumbs([("Discover", None)]) }}{% endblock %}
+
+{% block content %}
+{% set search_types = [('book', 'bi-book', 'Books'), ('movie', 'bi-film', 'Movies'), ('tv', 'bi-tv', 'TV'), ('song', 'bi-music-note-beamed', 'Songs'), ('album', 'bi-vinyl', 'Albums')] %}
+
+<div data-discover data-unavailable="{{ lookup_unavailable|join(',') }}">
+  <section class="hero-band discover-hero" aria-labelledby="discover-title">
+    <div class="discover-hero-head">
+      <div class="hero-copy">
+        <p class="eyebrow">Explore</p>
+        <h1 class="page-title" id="discover-title">Discover <em>what’s next</em></h1>
+        <p class="page-lead">Search millions of books, films, shows and songs, start with well-loved picks, or follow a genre you love.</p>
+      </div>
+      <div class="page-actions">
+        <a class="btn btn-glass" href="/recommendations"><i class="bi bi-stars" aria-hidden="true"></i>Your recommendations</a>
+      </div>
+    </div>
+
+    <div class="discover-search" aria-labelledby="online-search-title">
+      <h2 class="discover-search-title" id="online-search-title">Search everything</h2>
+      <p class="discover-search-sub">Results come from TMDB, Google Books and iTunes. Save anything to your wishlist in one click.</p>
+      <div class="segmented segmented-glass mb-3" role="radiogroup" aria-label="What to search for">
+        {% for key, icon, label in search_types %}
+        <input type="radio" class="btn-check" name="discover-type" id="discover-{{ key }}" value="{{ key }}" autocomplete="off" {{ 'checked' if loop.first }}>
+        <label class="segmented-option" for="discover-{{ key }}"><i class="bi {{ icon }}" aria-hidden="true"></i>{{ label }}</label>
+        {% endfor %}
+      </div>
+      <form class="lookup-search input-icon" role="search" method="get" action="/discover" data-discover-form>
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <label class="visually-hidden" for="discover-q">Search online by title</label>
+        <input id="discover-q" class="form-control" type="search" name="q" placeholder="Search books by title…" maxlength="120" autocomplete="off" spellcheck="false">
+      </form>
+      <div class="lookup-meta"><span id="discover-status" class="lookup-status" role="status" aria-live="polite"></span></div>
+    </div>
+  </section>
+  <div id="discover-results" class="rec-grid discover-results" aria-label="Online results" data-stagger></div>
+</div>
+
+{% if picks %}
+<section class="section" aria-labelledby="picks-heading" data-animate>
+  <div class="section-head">
+    <div>
+      <h2 class="section-title" id="picks-heading">Popular starter picks</h2>
+      <p class="section-sub">Well-loved titles you haven’t saved yet</p>
+    </div>
+  </div>
+  <div class="scroller" data-scroller>
+    {{ ui.scroller_buttons() }}
+    <div class="scroller-track is-wide" data-scroller-track data-stagger>
+      {% for rec in picks %}{% include "partials/_recommendation_card.html" %}{% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="section" aria-labelledby="types-heading" data-animate>
+  <div class="section-head">
+    <div>
+      <h2 class="section-title" id="types-heading">Browse by type</h2>
+      <p class="section-sub">Personal suggestions for each kind of media</p>
+    </div>
+  </div>
+  <div class="category-grid" data-stagger>
+    {% for key in ['book', 'movie', 'tv', 'song', 'album'] %}
+    {% set meta = MEDIA_TYPES[key] %}
+    <a class="category-tile" data-type="{{ key }}" href="/recommendations?type={{ key }}">
+      <i class="bi {{ meta.icon }}" aria-hidden="true"></i>
+      <span><span class="category-name">{{ meta.plural }}</span><span class="category-note">Suggestions for you</span></span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
+<div{% if personal.library_size %} data-fragment-src="/discover{{ query_string(suggestions_only=1, genre=selected_genre) }}" aria-busy="true"{% endif %}>
+  {% include "discover/_suggestions.html" %}
+</div>
+{% endblock %}

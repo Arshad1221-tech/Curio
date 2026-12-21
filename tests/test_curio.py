@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import atexit
 import dataclasses
-import json
 import logging
 import os
 import re
@@ -1071,7 +1070,7 @@ def test_empty_export_and_library_accent():
 def test_headings_use_the_bundled_fraunces_font():
     assert services.DISPLAY == "Fraunces-SemiBold"
     assert services.DISPLAY_ITALIC == "Fraunces-SemiBoldItalic"
-    licence = json.loads(services.FONT_FILE.read_text(encoding="utf-8"))["OFL.txt"]
+    licence = (services.FONT_DIR / "OFL.txt").read_text(encoding="utf-8")
     assert "SIL Open Font License, Version 1.1" in licence
 
 

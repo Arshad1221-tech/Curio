@@ -1,0 +1,32 @@
+{% extends "layouts/auth.html" %}
+{% import "partials/_macros.html" as ui with context %}
+
+{% block title %}Log in · {{ app_name }}{% endblock %}
+
+{% block content %}
+<h1>Welcome back</h1>
+<p class="lead-text">Log in to your library, collections and recommendations.</p>
+
+{{ ui.form_errors(errors) }}
+
+<form method="post" action="/login" novalidate class="d-grid gap-4">
+  {{ ui.csrf_field() }}
+  <input type="hidden" name="next" value="{{ next_url }}">
+  <div>
+    <label class="form-label" for="identifier">Username or email</label>
+    <input class="form-control{{ ' is-invalid' if errors }}" id="identifier" name="identifier" type="text"
+           value="{{ values.identifier or '' }}" autocomplete="username" required autofocus>
+  </div>
+  <div>
+    <label class="form-label" for="password">Password</label>
+    <div class="password-field">
+      <input class="form-control{{ ' is-invalid' if errors }}" id="password" name="password" type="password"
+             autocomplete="current-password" required>
+      {{ ui.password_toggle('password') }}
+    </div>
+  </div>
+  <button class="btn btn-primary btn-lg w-100" type="submit">Log in</button>
+</form>
+
+<p class="auth-switch">New to {{ app_name }}? <a href="/register">Create an account</a></p>
+{% endblock %}

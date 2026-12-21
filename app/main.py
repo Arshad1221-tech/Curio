@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from os import PathLike
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
@@ -16,7 +16,6 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.core.core import (
     get_settings,
-    IMAGES,
     instrument_engine,
     ProfilingMiddleware,
     register_exception_handlers,
@@ -107,12 +106,6 @@ def create_app() -> FastAPI:
         ProfilingMiddleware, enabled=settings.profile, slow_request_ms=settings.slow_request_ms
     )
     instrument_engine(engine, slow_query_ms=settings.slow_query_ms)
-
-    @application.api_route("/static/img/{filename}", methods=["GET", "HEAD"], include_in_schema=False)
-    def image(filename: str) -> Response:
-        if filename not in IMAGES:
-            raise HTTPException(status_code=404)
-        return Response(IMAGES[filename], media_type="image/png")
 
     application.mount("/static", CachedStaticFiles(directory=STATIC_DIR), name="static")
 
