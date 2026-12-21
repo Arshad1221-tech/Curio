@@ -18,7 +18,7 @@ from app.core.config import get_settings, STATIC_DIR
 from app.core.exceptions import register_exception_handlers
 from app.core.middleware import instrument_engine, ProfilingMiddleware
 from app.database import engine, init_db
-from app.routers.routes import ROUTERS
+from app.routers import ROUTERS
 
 __version__ = "1.0.0"
 
