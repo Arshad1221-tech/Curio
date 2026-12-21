@@ -58,24 +58,11 @@ from app.core.exceptions import ConflictError, CurioError, NotFoundError
 from app.core.params import parse_int
 from app.core.security import dummy_hash, generate_token, hash_password, needs_rehash, verify_password
 from app.core.utils import extract_keywords, merge_unique, split_creators, to_csv
-from app.models.models import (
-    Collection,
-    collection_items,
-    collection_name_key,
-    Item,
-    item_tags,
-    Tag,
-    User,
-    utcnow,
-)
-from app.schemas.schemas import (
-    CollectionIn,
-    ItemIn,
-    MetadataResult,
-    PasswordChange,
-    ProfileUpdate,
-    UserCreate,
-)
+from app.models import Collection, collection_items, collection_name_key, Item, item_tags, Tag, User, utcnow
+from app.schemas.collection import CollectionIn
+from app.schemas.item import ItemIn
+from app.schemas.metadata import MetadataResult
+from app.schemas.user import PasswordChange, ProfileUpdate, UserCreate
 
 
 # Invalidate rankings only after commit.

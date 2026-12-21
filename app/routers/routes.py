@@ -21,25 +21,13 @@ from app.core.params import EntityId, form_data, form_text, MAX_ID, parse_id_lis
 from app.core.security import login_limiter, rotate_csrf_token, session_fingerprint, verify_csrf
 from app.core.templates import flash, query_string, redirect, render, safe_next_url
 from app.database import get_db
-from app.models.models import Collection, Item, User
-from app.schemas.schemas import (
-    CollectionIn,
-    CollectionOut,
-    CoverOut,
-    DashboardStatsOut,
-    FavouriteOut,
-    ItemIn,
-    ItemOut,
-    MetadataResult,
-    MetadataSearchResponse,
-    MetadataSourceStatus,
-    PasswordChange,
-    ProfileUpdate,
-    RecommendationListOut,
-    RecommendationOut,
-    UserCreate,
-    UserOut,
-)
+from app.models import Collection, Item, User
+from app.schemas.collection import CollectionIn, CollectionOut
+from app.schemas.item import FavouriteOut, ItemIn, ItemOut
+from app.schemas.metadata import CoverOut, MetadataResult, MetadataSearchResponse, MetadataSourceStatus
+from app.schemas.recommendation import RecommendationListOut, RecommendationOut
+from app.schemas.stats import DashboardStatsOut
+from app.schemas.user import PasswordChange, ProfileUpdate, UserCreate, UserOut
 from app.services import recommendation, services
 from app.services.recommendation import Recommendation
 from app.services.services import ItemFilters

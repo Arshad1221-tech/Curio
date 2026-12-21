@@ -44,10 +44,13 @@ from app.core.middleware import ProfilingMiddleware
 from app.core.params import MAX_ID, parse_id_list, parse_int
 from app.core.security import hash_password, needs_rehash, verify_password
 from app.core.utils import canonical_genres, clean_list, display_genre, extract_keywords
-from app.database import engine, SessionLocal, upgrade_schema
+from app.database import engine, SessionLocal
+from app.migrations import upgrade_schema
 from app.main import app
-from app.models.models import Base, Collection, collection_items, collection_name_key, Item, Tag
-from app.schemas.schemas import CollectionIn, MetadataResult, UserCreate
+from app.models import Base, Collection, collection_items, collection_name_key, Item, Tag
+from app.schemas.collection import CollectionIn
+from app.schemas.metadata import MetadataResult
+from app.schemas.user import UserCreate
 from app.services import recommendation, services
 from app.services.recommendation import (
     build_profile,

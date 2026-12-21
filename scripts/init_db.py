@@ -15,8 +15,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.core.config import get_settings
 from app.database import init_db, SessionLocal
-from app.models.models import Item
-from app.schemas.schemas import CollectionIn, ItemIn, UserCreate
+from app.models import Item
+from app.schemas.collection import CollectionIn
+from app.schemas.item import ItemIn
+from app.schemas.user import UserCreate
 from app.services import services
 from app.services.recommendation import load_catalogue
 

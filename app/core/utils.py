@@ -184,3 +184,10 @@ def split_creators(creator: str | None) -> list[str]:
     if not creator:
         return []
     return [name.strip() for name in creator.replace("&", ",").split(",") if name.strip()]
+
+
+def strip_or_none(value: object) -> object:
+    if isinstance(value, str):
+        value = value.strip()
+        return value or None
+    return value

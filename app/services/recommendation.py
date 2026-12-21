@@ -28,8 +28,8 @@ from app.core.utils import (
     normalise_label,
     split_creators,
 )
-from app.models.models import Collection, collection_items, Item, item_tags, Tag, User
-from app.schemas.schemas import MetadataResult
+from app.models import Collection, collection_items, Item, item_tags, Tag, User
+from app.schemas.metadata import MetadataResult
 from app.services import services
 
 

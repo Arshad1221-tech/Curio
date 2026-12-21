@@ -21,7 +21,7 @@ from PIL import Image, ImageOps
 from app.core.config import get_settings, Settings
 from app.core.exceptions import CurioError, ExternalServiceError, ServiceNotConfiguredError
 from app.core.utils import canonical_genres, strip_html
-from app.schemas.schemas import MetadataResult, MetadataSourceStatus
+from app.schemas.metadata import MetadataResult, MetadataSourceStatus
 
 
 # Base
