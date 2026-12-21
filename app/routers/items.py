@@ -111,7 +111,7 @@ def library(
         q=q, media_type=media_type, tag=tag, genre=genre, status=status,
         favourites=favourites, rating=rating, sort=sort, page=page,
     )
-    counts, genres = item_service.library_facets(db, user)
+    counts, genres, tags = item_service.library_facets(db, user)
     context = {
         "active": "items",
         "filters": filters,
@@ -119,7 +119,7 @@ def library(
         "result": item_service.list_items(db, user, filters, with_tags=False),
         "type_counts": counts,
         "library_total": sum(counts.values()),
-        "tags": item_service.tag_counts(db, user),
+        "tags": tags,
         "genres": genres,
     }
     return render(request, "items/list.html", context)

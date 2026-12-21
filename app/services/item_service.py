@@ -8,7 +8,7 @@ from typing import Any
 
 from sqlalchemy import delete, func, literal, or_, select, String
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import joinedload, selectinload, Session
+from sqlalchemy.orm import joinedload, load_only, selectinload, Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.core.constants import ITEMS_PER_PAGE, MAX_KEYWORDS_PER_ITEM, MEDIA_TYPE_KEYS, SORT_OPTIONS, STATUS_KEYS
@@ -152,6 +152,11 @@ def _fetch_page(db: Session, stmt, page: int, per_page: int, with_tags: bool) ->
     stmt = stmt.add_columns(func.count().over().label("total")).offset((page - 1) * per_page).limit(per_page)
     if with_tags:
         stmt = stmt.options(selectinload(Item.tags))
+    else:
+        stmt = stmt.options(load_only(
+            Item.id, Item.title, Item.media_type, Item.creator, Item.release_year,
+            Item.image_url, Item.status, Item.rating, Item.is_favourite, raiseload=True,
+        ))
     rows = db.execute(stmt).all()
     return (rows[0].total if rows else 0), [row[0] for row in rows]
 
@@ -341,14 +346,26 @@ def find_duplicate(db: Session, user: User, media_type: str, title: str, externa
 
 
 # Facets used by filters and the dashboard
-def library_facets(db: Session, user: User) -> tuple[dict[str, int], list[tuple[str, int]]]:
-    """Item counts per media type and per genre, from a single query."""
+def library_facets(db: Session, user: User) -> tuple[dict[str, int], list[tuple[str, int]], list[tuple[str, int]]]:
+    """Fetch type, genre and tag counts together without multiplying items by their tags."""
+    groups = (
+        select(Item.media_type, Item.genres, func.count(Item.id))
+        .where(Item.user_id == user.id)
+        .group_by(Item.media_type, Item.genres)
+    )
+    tags = []
     types = {key: 0 for key in MEDIA_TYPE_KEYS}
     genres: Counter[str] = Counter()
-    for media_type, genre_csv in db.execute(select(Item.media_type, Item.genres).where(Item.user_id == user.id)):
-        types[media_type] = types.get(media_type, 0) + 1
-        genres.update(g.strip() for g in (genre_csv or "").split(",") if g.strip())
-    return types, sorted(genres.items(), key=lambda pair: (-pair[1], pair[0]))
+    for media_type, value, count in db.execute(groups.union_all(_tag_counts(user))):
+        if media_type is None:
+            tags.append((value, count))
+            continue
+        types[media_type] = types.get(media_type, 0) + count
+        for genre in (value or "").split(","):
+            if genre.strip():
+                genres[genre.strip()] += count
+    order = lambda pair: (-pair[1], pair[0])
+    return types, sorted(genres.items(), key=order), sorted(tags, key=order)
 
 
 def type_counts(db: Session, user: User) -> dict[str, int]:
@@ -360,15 +377,18 @@ def type_counts(db: Session, user: User) -> dict[str, int]:
     return counts
 
 
-def tag_counts(db: Session, user: User) -> list[tuple[str, int]]:
-    stmt = (
-        select(Tag.name, func.count(item_tags.c.item_id))
+def _tag_counts(user: User):
+    return (
+        select(literal(None, String), Tag.name, func.count(item_tags.c.item_id))
         .join(item_tags, item_tags.c.tag_id == Tag.id)
         .where(Tag.user_id == user.id)
         .group_by(Tag.name)
-        .order_by(func.count(item_tags.c.item_id).desc(), Tag.name)
     )
-    return [(name, count) for name, count in db.execute(stmt).all()]
+
+
+def tag_counts(db: Session, user: User) -> list[tuple[str, int]]:
+    stmt = _tag_counts(user).order_by(func.count(item_tags.c.item_id).desc(), Tag.name)
+    return [(name, count) for _, name, count in db.execute(stmt)]
 
 
 def genre_counts(db: Session, user: User) -> list[tuple[str, int]]:
