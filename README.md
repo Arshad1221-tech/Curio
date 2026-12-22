@@ -76,7 +76,7 @@ Live provider checks are separate. See the [testing guide](docs/PROJECT_DOCUMENT
 | Page and API handlers | [routers](app/routers) |
 | Persistence and validation | [database.py](app/database.py), [migrations.py](app/migrations.py), [models](app/models), [schemas](app/schemas) |
 | Library, sharing, dashboards and PDF exports | [services](app/services) |
-| Online lookups and recommendations | [clients](app/clients), [recommendations](app/recommendations), [local catalogue](app/data/catalogue.json) |
+| Online lookups and recommendations | [clients](app/clients), [recommendations](app/recommendations), [local catalogue](data/catalogue.json) |
 | Layouts, pages and browser assets | [Jinja templates](frontend/templates), [styles](frontend/static/css), [scripts](frontend/static/js), [images](frontend/static/img) |
 | Database setup and demo data | [init_db.py](scripts/init_db.py) |
 

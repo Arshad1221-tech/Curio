@@ -11,7 +11,6 @@ from dotenv import load_dotenv
 
 
 BASE_DIR = Path(__file__).resolve().parents[2]
-APP_DIR = BASE_DIR / "app"
 DATA_DIR = BASE_DIR / "data"
 # Keep frontend files outside the Python package.
 FRONTEND_DIR = BASE_DIR / "frontend"

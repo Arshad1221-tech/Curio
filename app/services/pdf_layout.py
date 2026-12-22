@@ -13,7 +13,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-from app.core.config import APP_DIR, STATIC_DIR
+from app.core.config import BASE_DIR, STATIC_DIR
 from app.core.constants import MEDIA_TYPES, SQUARE_ARTWORK_TYPES, STATUSES
 from app.models import Item
 from app.services import pdf_covers
@@ -72,7 +72,7 @@ STATUS_PILL = {
 
 LOGO = ImageReader(str(STATIC_DIR / "img/logo-mark.png"))
 LOGO_RATIO = 171 / 160
-FONT_DIR = APP_DIR / "assets" / "fonts"
+FONT_DIR = BASE_DIR / "assets"
 
 PAGE_WIDTH, PAGE_HEIGHT = A4
 MARGIN = 18 * mm

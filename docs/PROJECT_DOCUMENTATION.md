@@ -45,7 +45,7 @@ Check that the archive includes `.env.example`, `requirements.txt`, the README, 
 | `app/clients/` | TMDB, Google Books, iTunes and Open Library clients |
 | `app/services/` | Accounts, items, collections, sharing, statistics, metadata, cover lookup and PDF generation |
 | `app/recommendations/` | Candidate selection, feature extraction, scoring, explanations and caching |
-| `app/data/`, `app/assets/fonts/` | Offline catalogue, Fraunces fonts and their licence |
+| `data/`, `assets/` | Offline catalogue, Fraunces fonts and their licence |
 | `frontend/templates/` | 25 Jinja templates with shared layouts, partials and pages grouped by feature |
 | `frontend/static/` | Stylesheets, browser scripts and PNG images |
 | `scripts/init_db.py` | Database setup, sample records and optional cover lookup |
@@ -169,7 +169,7 @@ Curio uses a **content-based recommender** in `app/recommendations/`, written in
 | Source | Description |
 |--------|-------------|
 | Online | Curio automatically queries TMDB for movies and TV, Google Books for books and iTunes for music. It searches up to two preferred genres for each of up to three media types. Filtering by type restricts the search to that type. |
-| Local catalogue | The 65 titles in `app/data/catalogue.json` supply fallback matches and starter picks. |
+| Local catalogue | The 65 titles in `data/catalogue.json` supply fallback matches and starter picks. |
 | Community | The fallback pool also includes items from other users’ publicly shared collections. The query excludes tags, notes, statuses, ratings and favourite flags. |
 
 The dashboard, Discover and Recommendations pages show local picks immediately while the browser requests personalised online matches in the background. Genre searches send the media type and genre to the provider. Personal tags and ratings stay on the server.

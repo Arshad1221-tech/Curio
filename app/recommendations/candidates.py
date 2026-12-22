@@ -9,7 +9,7 @@ from functools import lru_cache
 from sqlalchemy import select, Select
 from sqlalchemy.orm import Session
 
-from app.core.config import APP_DIR
+from app.core.config import DATA_DIR
 from app.core.constants import MAX_KEYWORDS_PER_ITEM
 from app.core.exceptions import CurioError
 from app.core.utils import canonical_genres, display_genre, extract_keywords, merge_unique, normalise_label
@@ -21,7 +21,7 @@ from app.services import metadata_service
 
 logger = logging.getLogger("curio.recommendations")
 
-CATALOGUE_PATH = APP_DIR / "data" / "catalogue.json"
+CATALOGUE_PATH = DATA_DIR / "catalogue.json"
 MAX_ONLINE_TYPES = 3
 GENRES_PER_TYPE = 2
 ONLINE_RESULTS_PER_QUERY = 20
