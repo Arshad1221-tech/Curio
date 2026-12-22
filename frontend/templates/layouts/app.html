@@ -119,10 +119,3 @@
   <a href="/discover"{% if active in ("discover", "recommendations") %} aria-current="page"{% endif %}><i class="bi bi-compass" aria-hidden="true"></i>Discover</a>
 </nav>
 {% endblock %}
-
-{% block scripts %}
-  <script src="{{ static_url('js/navigation.js') }}"></script>
-  {% for script in page_scripts %}
-  <script src="{{ static_url('js/' ~ script ~ '.js') }}"></script>
-  {% endfor %}
-{% endblock %}
