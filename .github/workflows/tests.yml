@@ -1,0 +1,54 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch: # run the live API checks from the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Test suite
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run all tests with warnings as errors
+        shell: bash # keeps the pytest exit code when piping to tee
+        run: python -m pytest -v -W error -ra | tee results.txt
+      - name: Add the results to the run summary
+        if: always() && hashFiles('results.txt') != ''
+        run: |
+          { echo '```'; tail -n 25 results.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  live-apis:
+    name: Live API checks
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Check the live metadata APIs
+        env:
+          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          GOOGLE_BOOKS_API_KEY: ${{ secrets.GOOGLE_BOOKS_API_KEY }}
+          ITUNES_COUNTRY: GB
+        run: python -m scripts.test_live_apis

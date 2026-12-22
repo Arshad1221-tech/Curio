@@ -18,8 +18,9 @@ env/
 .env.*
 !.env.example
 
-# Keep app/data tracked and ignore runtime data.
-/data/
+# Keep the catalogue tracked and ignore runtime data.
+/data/*
+!/data/catalogue.json
 *.db
 *.sqlite3
 exports/

@@ -1,0 +1,73 @@
+{# Login and registration. The routes pass mode="login" or mode="register". #}
+{% extends "base.html" %}
+{% import "components.html" as ui with context %}
+{% set registering = mode == "register" %}
+
+{% block title %}{{ 'Create your account' if registering else 'Log in' }} · {{ app_name }}{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+
+{% block body %}
+<div class="auth">
+  <aside class="auth-aside">
+    <div class="hero-glow" aria-hidden="true"><span></span><span></span></div>
+    {{ ui.brand() }}
+    <div>
+      <div class="auth-art" aria-hidden="true">
+        {{ ui.faux_cover("lantern faux-1", "The Lantern Keeper", "Mara Ashdown") }}
+        {{ ui.faux_cover("atlas poster faux-2", "Midnight Atlas", "Ren Okafor") }}
+        {{ ui.faux_cover("salt faux-3", "Salt & Signal", "Ines Calloway") }}
+        {{ ui.faux_cover("moons square faux-4", "Paper Moons", "The Quiet Hours") }}
+      </div>
+      <h2>{{ tagline }}</h2>
+      <p>Books, films, shows, songs and albums — gathered in one calm, beautiful library that is entirely yours.</p>
+    </div>
+    <ul class="auth-points">
+      <li><i class="bi bi-check2-circle" aria-hidden="true"></i>Details and artwork filled in for you</li>
+      <li><i class="bi bi-check2-circle" aria-hidden="true"></i>Recommendations that explain themselves</li>
+      <li><i class="bi bi-check2-circle" aria-hidden="true"></i>Share collections or export them as PDFs</li>
+    </ul>
+  </aside>
+
+  <main id="main" class="auth-main page-enter" tabindex="-1">
+    <div class="auth-form">
+      {{ ui.brand("/", "auth-mobile-brand") }}
+      <h1>{{ 'Create your account' if registering else 'Welcome back' }}</h1>
+      <p class="lead-text">{{ 'It only takes a minute to start your collection.' if registering else 'Log in to your library, collections and recommendations.' }}</p>
+
+      {{ ui.form_errors(errors) }}
+
+      <form method="post" action="/{{ mode }}" novalidate class="d-grid gap-4">
+        {{ ui.csrf_field() }}
+        {% if registering %}
+        <div>
+          {{ ui.field("username", "Username", values.username or "", errors, autocomplete="username", required=True, minlength=3, maxlength=30,
+                      pattern="[A-Za-z0-9_.\\-]{3,30}", autofocus=True, help="3–30 characters: letters, numbers, dots, dashes or underscores.") }}
+        </div>
+        <div>{{ ui.field("email", "Email", values.email or "", errors, type="email", autocomplete="email", required=True, maxlength=255) }}</div>
+        <div>{{ ui.field("display_name", "Display name", values.display_name or "", errors, optional=True, autocomplete="name", maxlength=80) }}</div>
+        <div class="row g-3">
+          <div class="col-sm-6">
+            {{ ui.field("password", "Password", errors=errors, type="password", autocomplete="new-password", required=True, minlength=8, maxlength=128, aria_describedby="passwordHelp") }}
+          </div>
+          <div class="col-sm-6">
+            {{ ui.field("confirm_password", "Confirm password", errors=errors, type="password", autocomplete="new-password", required=True, minlength=8, maxlength=128) }}
+          </div>
+          <div class="col-12"><div id="passwordHelp" class="form-text mt-0">At least 8 characters, including a letter and a number.</div></div>
+        </div>
+        {% else %}
+        <input type="hidden" name="next" value="{{ next_url }}">
+        <div>{{ ui.field("identifier", "Username or email", values.identifier or "", invalid=errors, autocomplete="username", required=True, autofocus=True) }}</div>
+        <div>{{ ui.field("password", "Password", type="password", invalid=errors, autocomplete="current-password", required=True) }}</div>
+        {% endif %}
+        <button class="btn btn-primary btn-lg w-100" type="submit">{{ 'Create account' if registering else 'Log in' }}</button>
+      </form>
+
+      {% if registering %}
+      <p class="auth-switch">Already have an account? <a href="/login">Log in</a></p>
+      {% else %}
+      <p class="auth-switch">New to {{ app_name }}? <a href="/register">Create an account</a></p>
+      {% endif %}
+    </div>
+  </main>
+</div>
+{% endblock %}

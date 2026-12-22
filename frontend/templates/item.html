@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% import "components.html" as ui with context %}
+
+{% block title %}{{ item.title }} · {{ app_name }}{% endblock %}
+{% block topbar %}{{ ui.breadcrumbs([("My Library", "/items"), (media_meta(item.media_type).plural, "/items?type=" ~ item.media_type), (item.title, None)]) }}{% endblock %}
+
+{% block content %}
+{# The rating and status controls submit this form, so it repeats every other value. #}
+<form id="quick-form" method="post" action="/items/{{ item.id }}/edit" data-quick-update data-item-id="{{ item.id }}" hidden>
+  {{ ui.csrf_field() }}
+  {% for name in ["media_type", "title", "creator", "release_year", "image_url", "external_source", "external_id", "external_url"] %}
+  <input type="hidden" name="{{ name }}" value="{{ item[name] or '' }}">
+  {% endfor %}
+  <input type="hidden" name="genres" value="{{ item.genre_list|join(', ') }}">
+  <input type="hidden" name="tags" value="{{ item.tag_names|join(', ') }}">
+  <input type="hidden" name="keywords" value="{{ item.keyword_list|join(', ') }}">
+  <textarea name="description" hidden>{{ item.description or '' }}</textarea>
+  <textarea name="notes" hidden>{{ item.notes or '' }}</textarea>
+  <input type="hidden" name="is_favourite" value="{{ '1' if item.is_favourite else '' }}" data-quick-favourite>
+  {% for collection in item_collections %}<input type="hidden" name="collection_ids" value="{{ collection.id }}">{% endfor %}
+</form>
+
+<article class="detail">
+  <header class="detail-hero hero-band">
+    {% if item.image_url %}<div class="detail-backdrop" aria-hidden="true"><img src="{{ item.image_url }}" alt="" referrerpolicy="no-referrer"></div>{% endif %}
+    <div class="detail-hero-grid">
+      <div class="detail-cover" data-tilt>{{ ui.cover(item, lookup='item') }}</div>
+      <div class="min-w-0 hero-copy">
+        <p class="eyebrow"><i class="bi {{ item.media_icon }}" aria-hidden="true"></i>{{ item.media_label }}{% if item.release_year %} · {{ item.release_year }}{% endif %}</p>
+        <h1 class="detail-title">{{ item.title }}</h1>
+        {% if item.creator %}<p class="detail-byline">by <a href="/items?q={{ item.creator|urlencode }}" title="Find more by {{ item.creator }} in your library">{{ item.creator }}</a></p>{% endif %}
+        <div class="detail-facts">
+          <span data-hero-rating>{{ ui.stars(item.rating) }}</span>
+          <span data-hero-status>{{ ui.status_pill(item) }}</span>
+          {% for genre in item.genre_list[:3] %}<span class="fact">{{ genre }}</span>{% endfor %}
+        </div>
+        <div class="detail-actions">
+          <button type="button" class="btn btn-glass btn-fav {{ 'is-active' if item.is_favourite }}" data-favourite-toggle data-item-id="{{ item.id }}"
+                  aria-pressed="{{ 'true' if item.is_favourite else 'false' }}" data-label-on="Favourite" data-label-off="Add to favourites">
+            <i class="bi {{ 'bi-heart-fill' if item.is_favourite else 'bi-heart' }}" aria-hidden="true"></i>
+            <span data-favourite-label>{{ 'Favourite' if item.is_favourite else 'Add to favourites' }}</span>
+          </button>
+          <a class="btn btn-glass" href="/items/{{ item.id }}/edit"><i class="bi bi-pencil" aria-hidden="true"></i>Edit</a>
+          <div class="dropdown">
+            <button class="btn btn-glass btn-icon" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="More actions">
+              <i class="bi bi-three-dots" aria-hidden="true"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#collectionsModal"><i class="bi bi-folder-plus" aria-hidden="true"></i>Manage collections</button></li>
+              {% if item.external_url %}<li><a class="dropdown-item" href="{{ item.external_url }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>View online</a></li>{% endif %}
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <form method="post" action="/items/{{ item.id }}/delete" data-confirm="Remove “{{ item.title }}” from your library? This cannot be undone." data-confirm-title="Delete this item?" data-confirm-label="Delete">
+                  {{ ui.csrf_field() }}
+                  <button class="dropdown-item text-danger" type="submit"><i class="bi bi-trash" aria-hidden="true"></i>Delete item</button>
+                </form>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <div class="detail-body">
+    <div class="detail-main min-w-0">
+      <div class="detail-controls panel" data-animate>
+        <div>
+          <span class="control-label" id="rating-label">Your rating</span>
+          {{ ui.rating_picker(item.rating, "quick-rating", form_id="quick-form") }}
+        </div>
+        <div>
+          <span class="control-label" id="status-label">Status</span>
+          {{ ui.status_picker(item.status, form_id="quick-form") }}
+        </div>
+        <noscript><button class="btn btn-primary btn-sm" type="submit" form="quick-form">Save rating and status</button></noscript>
+      </div>
+
+      {% if item.description %}
+      <section class="detail-section" aria-labelledby="about-heading">
+        <h2 class="detail-section-title" id="about-heading">About</h2>
+        <p class="prose">{{ item.description }}</p>
+      </section>
+      {% endif %}
+
+      <section class="detail-section" aria-labelledby="notes-heading">
+        <h2 class="detail-section-title" id="notes-heading">Your notes</h2>
+        {% if item.notes %}
+        <div class="note-card">{{ item.notes }}</div>
+        {% else %}
+        <p class="text-muted mb-0">No notes yet. <a href="/items/{{ item.id }}/edit#notes">Add a note</a> about why it mattered — only you can see it.</p>
+        {% endif %}
+        {% if item.tags %}
+        <div class="label-row mt-4" aria-label="Tags">
+          {% for tag in item.tags %}<a class="tag-link" href="/items?tag={{ tag.name|urlencode }}">#{{ tag.name }}</a>{% endfor %}
+        </div>
+        {% endif %}
+      </section>
+
+    </div>
+    <aside class="detail-side min-w-0" aria-label="About this item">
+      {% if item.genre_list %}
+      <section class="detail-section" aria-labelledby="genres-heading">
+        <h2 class="detail-section-title" id="genres-heading">Genres</h2>
+        <div class="label-row">
+          {% for genre in item.genre_list %}<a class="genre-link" href="/items?genre={{ genre|urlencode }}">{{ genre }}</a>{% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      <section class="detail-section" aria-labelledby="item-collections-heading">
+        <h2 class="detail-section-title" id="item-collections-heading">In your collections</h2>
+        {% if item_collections %}
+        <div class="collection-links">
+          {% for collection in item_collections %}
+          <a class="collection-link" href="/collections/{{ collection.id }}"><span class="dot" aria-hidden="true"><i class="bi bi-folder2"></i></span>{{ collection.name }}</a>
+          {% endfor %}
+          <button class="btn btn-ghost btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#collectionsModal"><i class="bi bi-pencil" aria-hidden="true"></i>Manage</button>
+        </div>
+        {% elif collections %}
+        <p class="text-muted mb-3">Not in any collection yet.</p>
+        <button class="btn btn-secondary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#collectionsModal"><i class="bi bi-folder-plus" aria-hidden="true"></i>Add to a collection</button>
+        {% else %}
+        <p class="text-muted mb-3">Group your items into collections like “Summer reads” or “Road-trip playlist”.</p>
+        <a class="btn btn-secondary btn-sm" href="/collections"><i class="bi bi-folder-plus" aria-hidden="true"></i>Create a collection</a>
+        {% endif %}
+      </section>
+
+      <section class="detail-section" aria-labelledby="details-heading">
+        <h2 class="detail-section-title" id="details-heading">Details</h2>
+        <dl class="meta-grid">
+          <div><dt>Type</dt><dd>{{ item.media_label }}</dd></div>
+          {% if item.creator %}<div><dt>{{ item.creator_label }}</dt><dd>{{ item.creator }}</dd></div>{% endif %}
+          {% if item.release_year %}<div><dt>Year</dt><dd>{{ item.release_year }}</dd></div>{% endif %}
+          <div><dt>Status</dt><dd data-status-text>{{ item.status_label }}</dd></div>
+          <div><dt>Added</dt><dd>{{ item.created_at|datefmt }}</dd></div>
+          {% if item.updated_at and item.updated_at.date() != item.created_at.date() %}<div><dt>Updated</dt><dd>{{ item.updated_at|datefmt }}</dd></div>{% endif %}
+          <div>
+            <dt>Source</dt>
+            <dd>
+              {{ EXTERNAL_SOURCES.get(item.external_source, item.external_source) }}
+              {% if item.external_url %} · <a href="{{ item.external_url }}" target="_blank" rel="noopener noreferrer">View online<span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}
+            </dd>
+          </div>
+        </dl>
+      </section>
+    </aside>
+  </div>
+</article>
+
+{% call ui.modal_form("collections", "Collections", "/items/" ~ item.id ~ "/collections", "Choose where “" ~ item.title ~ "” belongs.", size="modal-dialog-scrollable") %}
+<div class="modal-body">
+  {% if collections %}
+  <div class="pick-list">
+    {% for collection in collections %}
+    <label class="pick-row" for="detail-col-{{ collection.id }}">
+      <input class="form-check-input m-0 flex-shrink-0" type="checkbox" name="collection_ids" value="{{ collection.id }}" id="detail-col-{{ collection.id }}" {{ 'checked' if collection.id in member_ids }}>
+      <span class="min-w-0"><span class="d-block fw-semibold text-truncate">{{ collection.name }}</span><span class="small text-muted">{{ ui.plural(collection.item_count) }}</span></span>
+    </label>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="text-muted mb-0">You don’t have any collections yet. <a href="/collections">Create one</a> first.</p>
+  {% endif %}
+</div>
+<div class="modal-footer">
+  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+  {% if collections %}<button type="submit" class="btn btn-primary">Save collections</button>{% endif %}
+</div>
+{% endcall %}
+{% endblock %}

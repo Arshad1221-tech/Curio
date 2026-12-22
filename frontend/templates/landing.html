@@ -1,4 +1,6 @@
-{% extends "layouts/public.html" %}
+{% extends "base.html" %}
+{% import "components.html" as ui with context %}
+{% set layout = "public" %}
 
 {% block body_class %}public-body landing-body{% endblock %}
 
@@ -34,11 +36,11 @@
     </div>
 
     <div class="hero-art" aria-hidden="true">
-      <div class="faux faux-lantern faux-1"><span class="faux-title">The Lantern Keeper</span><span class="faux-by">Mara Ashdown</span></div>
-      <div class="faux faux-atlas poster faux-2"><span class="faux-title">Midnight Atlas</span><span class="faux-by">A film by Ren Okafor</span></div>
-      <div class="faux faux-salt faux-3"><span class="faux-title">Salt &amp; Signal</span><span class="faux-by">Ines Calloway</span></div>
-      <div class="faux faux-moons square faux-4"><span class="faux-title">Paper Moons</span><span class="faux-by">The Quiet Hours</span></div>
-      <div class="faux faux-field square faux-5"><span class="faux-title">Fieldwork</span><span class="faux-by">Okoro Ensemble</span></div>
+      {{ ui.faux_cover("lantern faux-1", "The Lantern Keeper", "Mara Ashdown") }}
+      {{ ui.faux_cover("atlas poster faux-2", "Midnight Atlas", "A film by Ren Okafor") }}
+      {{ ui.faux_cover("salt faux-3", "Salt & Signal", "Ines Calloway") }}
+      {{ ui.faux_cover("moons square faux-4", "Paper Moons", "The Quiet Hours") }}
+      {{ ui.faux_cover("field square faux-5", "Fieldwork", "Okoro Ensemble") }}
       <div class="float-card float-rec"><i class="bi bi-stars"></i><div><strong>Because you love slow sci-fi</strong><small>92% match · Midnight Atlas</small></div></div>
       <div class="float-card float-col"><i class="bi bi-heart-fill float-heart"></i><div><strong>Weekend watchlist</strong><small>12 items · shared</small></div></div>
     </div>
@@ -142,17 +144,17 @@
     </div>
     <div class="preview-cards" aria-hidden="true" data-stagger>
       <div class="preview-card">
-        <div class="position-relative"><div class="faux faux-atlas poster"><span class="faux-title">Midnight Atlas</span><span class="faux-by">Ren Okafor</span></div><span class="match-badge" style="--m: 94">94% match</span></div>
+        <div class="position-relative">{{ ui.faux_cover("atlas poster", "Midnight Atlas", "Ren Okafor") }}<span class="match-badge" style="--m: 94">94% match</span></div>
         <span class="preview-title">Midnight Atlas</span>
         <ul class="rec-reasons"><li><i class="bi bi-stars"></i><span>Because you enjoy Science Fiction</span></li></ul>
       </div>
       <div class="preview-card">
-        <div class="position-relative"><div class="faux faux-orchard"><span class="faux-title">The Quiet Orchard</span><span class="faux-by">Ada Fenwick</span></div><span class="match-badge" style="--m: 88">88% match</span></div>
+        <div class="position-relative">{{ ui.faux_cover("orchard", "The Quiet Orchard", "Ada Fenwick") }}<span class="match-badge" style="--m: 88">88% match</span></div>
         <span class="preview-title">The Quiet Orchard</span>
         <ul class="rec-reasons"><li><i class="bi bi-stars"></i><span>Matches your tag #comfort read</span></li></ul>
       </div>
       <div class="preview-card">
-        <div class="position-relative"><div class="faux faux-moons square"><span class="faux-title">Paper Moons</span><span class="faux-by">The Quiet Hours</span></div><span class="match-badge" style="--m: 81">81% match</span></div>
+        <div class="position-relative">{{ ui.faux_cover("moons square", "Paper Moons", "The Quiet Hours") }}<span class="match-badge" style="--m: 81">81% match</span></div>
         <span class="preview-title">Paper Moons</span>
         <ul class="rec-reasons"><li><i class="bi bi-stars"></i><span>Because you love Ambient albums</span></li></ul>
       </div>
