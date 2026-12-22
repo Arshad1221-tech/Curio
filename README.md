@@ -28,7 +28,7 @@ Curio/
 │   ├── recommendations.py        Scoring, caching and the Discover page
 │   ├── pdf.py                    PDF exports
 │   └── utils.py                  Text, form, cache and template helpers
-├── frontend/templates/           Pages and reusable components
+├── frontend/templates/           Pages, base.html (layout) and components.html (shared macros)
 ├── frontend/static/              style.css, main.js and images
 ├── tests/                        Unit, integration, acceptance and non-functional tests
 ├── scripts/                      Database setup and live API checks

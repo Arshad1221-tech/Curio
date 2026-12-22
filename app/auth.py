@@ -354,7 +354,8 @@ def submit_registration(
 def login_page(request: Request, user: OptionalUser, next_url: str | None = Query(None, alias="next")) -> Response:
     if user:
         return redirect(safe_next_url(next_url))
-    return render(request, "auth.html", {"mode": "login", "values": {}, "errors": {}, "next_url": safe_next_url(next_url)})
+    context = {"mode": "login", "values": {}, "errors": {}, "next_url": safe_next_url(next_url)}
+    return render(request, "auth.html", context)
 
 
 @router.post("/login", dependencies=CSRF_PROTECTED)
@@ -369,7 +370,10 @@ def submit_login(
     destination = safe_next_url(next_url)
 
     def failed(message: str, status_code: int = 400) -> Response:
-        context = {"mode": "login", "values": {"identifier": identifier}, "next_url": destination, "errors": {"__all__": message}}
+        context = {
+            "mode": "login", "values": {"identifier": identifier},
+            "errors": {"__all__": message}, "next_url": destination,
+        }
         return render(request, "auth.html", context, status_code)
 
     if not identifier.strip() or not password:
