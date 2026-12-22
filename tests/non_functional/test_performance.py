@@ -9,12 +9,11 @@ from contextlib import contextmanager
 from fastapi.testclient import TestClient
 from sqlalchemy import event
 
-from app.core.middleware import ProfilingMiddleware
+from app import metadata, recommendations
+from app.main import ProfilingMiddleware
 from app.database import engine
 from app.main import app
-from app.recommendations import candidates, service as recommendations
-from app.recommendations.features import ContentItem
-from app.services import metadata_service
+from app.recommendations import ContentItem
 from tests.helpers import add_members, create_rated_item, create_shelf
 
 
@@ -106,13 +105,13 @@ def test_online_providers_are_queried_in_parallel(monkeypatch):
             running["now"] -= 1
         return []
 
-    monkeypatch.setattr(metadata_service, "discover", slow_discover)
+    monkeypatch.setattr(metadata, "discover", slow_discover)
     library = [
         ContentItem(media_type=t, title=f"{t} {g}", genres=[g], rating=5)
         for t in ("book", "song", "album") for g in ("Rock", "Jazz")
     ]
     started = time.perf_counter()
-    candidates.online_content(library)
+    recommendations.online_content(library)
     assert running["most"] > 1
     assert time.perf_counter() - started < 0.2 * 6
 

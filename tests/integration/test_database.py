@@ -4,15 +4,15 @@ import pytest
 from sqlalchemy import event, insert
 from sqlalchemy.exc import IntegrityError
 
+from app import auth
 from app.database import engine, SessionLocal
 from app.models import Collection, collection_items
-from app.services import user_service
 from tests.helpers import add_members, collection_id_from, create_item, create_rated_item, post_collection
 
 
 def test_database_index_rejects_duplicates_even_without_the_service(logged_in):
     with SessionLocal() as db:
-        user = user_service.get_user_by_username(db, "alice")
+        user = auth.get_user_by_username(db, "alice")
         db.add(Collection(user_id=user.id, name="Movies"))
         db.commit()
         db.add(Collection(user_id=user.id, name="MOVIES"))

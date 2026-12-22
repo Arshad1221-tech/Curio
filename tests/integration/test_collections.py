@@ -5,10 +5,10 @@ import threading
 
 from sqlalchemy import func, select
 
+from app import auth, collections
 from app.database import SessionLocal
 from app.models import Collection, Item
-from app.schemas.collection import CollectionIn
-from app.services import collection_service, user_service
+from app.schemas import CollectionIn
 from tests.helpers import (
     add_members,
     collection_id_from,
@@ -48,8 +48,8 @@ def test_different_users_may_use_the_same_name(logged_in):
     assert post_collection(logged_in, "Movies").status_code == 303
     register_user("bob")
     with SessionLocal() as db:
-        bob = user_service.get_user_by_username(db, "bob")
-        collection_service.create_collection(db, bob, CollectionIn(name="movies"))
+        bob = auth.get_user_by_username(db, "bob")
+        collections.create_collection(db, bob, CollectionIn(name="movies"))
     assert collection_names("alice") == ["Movies"]
     assert collection_names("bob") == ["movies"]
 

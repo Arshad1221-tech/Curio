@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.pool import NullPool
 
 from app.database import engine
-from app.migrations import upgrade_schema
+from app.database import upgrade_schema
 from app.models import Base, collection_name_key
 
 

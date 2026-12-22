@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.config import get_settings
-from app.core.security import hash_password, needs_rehash, verify_password
+from app.config import get_settings
+from app.auth import hash_password, needs_rehash, verify_password
 
 
 def test_production_requires_a_secret_key(monkeypatch):

@@ -13,14 +13,12 @@ from sqlalchemy.orm import Session
 # Allow direct script execution.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.core.config import get_settings
+from app import auth, collections, library, metadata
+from app.config import get_settings
 from app.database import engine, init_db, SessionLocal
 from app.models import Item
-from app.recommendations.candidates import load_catalogue
-from app.schemas.collection import CollectionIn
-from app.schemas.item import ItemIn
-from app.schemas.user import UserCreate
-from app.services import collection_service, cover_service, item_service, sharing_service, user_service
+from app.recommendations import load_catalogue
+from app.schemas import CollectionIn, ItemIn, UserCreate
 
 
 DEMO_USERNAME = "demo"
@@ -48,12 +46,23 @@ DEMO_COLLECTIONS = [
 ]
 
 
+def fill_missing_covers(db: Session, items: list[Item]) -> int:
+    """Look up covers for several items and return how many were found."""
+    found = 0
+    for item in items:
+        if not item.image_url:
+            item.image_url = metadata.find_cover(item.media_type, item.title, item.creator, item.release_year)
+            found += bool(item.image_url)
+    db.commit()
+    return found
+
+
 def create_demo_account(db: Session) -> tuple[bool, str]:
     """Seed the demo account and return its creation status."""
-    if user_service.get_user_by_username(db, DEMO_USERNAME):
+    if auth.get_user_by_username(db, DEMO_USERNAME):
         return False, f"Demo account already exists (username: {DEMO_USERNAME})."
 
-    user = user_service.register_user(
+    user = auth.register_user(
         db,
         UserCreate(
             username=DEMO_USERNAME,
@@ -70,7 +79,7 @@ def create_demo_account(db: Session) -> tuple[bool, str]:
         source = catalogue.get((media_type, title))
         if source is None:
             continue
-        item = item_service.create_item(
+        item = library.create_item(
             db,
             user,
             ItemIn(
@@ -93,13 +102,13 @@ def create_demo_account(db: Session) -> tuple[bool, str]:
         created[title] = item.id
 
     # Skip unavailable cover art.
-    covers = cover_service.fill_missing_covers(db, item_service.all_items(db, user))
+    covers = fill_missing_covers(db, library.all_items(db, user))
 
     for name, description, titles, shared in DEMO_COLLECTIONS:
-        collection = collection_service.create_collection(db, user, CollectionIn(name=name, description=description))
-        collection_service.add_items(db, user, collection.id, [created[t] for t in titles if t in created])
+        collection = collections.create_collection(db, user, CollectionIn(name=name, description=description))
+        collections.add_items(db, user, collection.id, [created[t] for t in titles if t in created])
         if shared:
-            sharing_service.enable_sharing(db, user, collection.id)
+            collections.enable_sharing(db, user, collection.id)
 
     return True, (
         f"Demo account created - username: {DEMO_USERNAME} / password: {DEMO_PASSWORD} "
@@ -130,7 +139,7 @@ def main() -> None:
         with SessionLocal() as db:
             missing = list(db.scalars(select(Item).where(Item.image_url.is_(None))))
             print(f"Looking up covers for {len(missing)} item(s)...")
-            found = cover_service.fill_missing_covers(db, missing)
+            found = fill_missing_covers(db, missing)
             print(f"Done: {found} cover(s) found, {len(missing) - found} without a confident match.")
 
 

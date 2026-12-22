@@ -5,12 +5,11 @@ import dataclasses
 import httpx
 import pytest
 
-from app.clients import itunes
-from app.clients.base import MetadataClientError
-from app.clients.tmdb import TMDBClient
-from app.core.config import get_settings
-from app.schemas.metadata import MetadataResult
-from app.services import cover_service, metadata_service
+from app import metadata
+from app.metadata import MetadataClientError
+from app.metadata import TMDBClient
+from app.config import get_settings
+from app.schemas import MetadataResult
 
 
 def _result(title, image="https://img.example/x.jpg", year=None, creator=None):
@@ -21,16 +20,16 @@ def _result(title, image="https://img.example/x.jpg", year=None, creator=None):
 def test_best_match_requires_a_matching_title():
     results = [_result("Something Else"), _result("Dune Messiah", image="https://img.example/messiah.jpg"),
                _result("Dune", image="https://img.example/dune.jpg", creator="Frank Herbert")]
-    assert cover_service._best_match(results, "Dune", "Frank Herbert", 1965).image_url == "https://img.example/dune.jpg"
-    assert cover_service._best_match([_result("Something Else")], "Dune", None, None) is None
-    assert cover_service._best_match([_result("Dune", image=None)], "Dune", None, None) is None
+    assert metadata._best_match(results, "Dune", "Frank Herbert", 1965).image_url == "https://img.example/dune.jpg"
+    assert metadata._best_match([_result("Something Else")], "Dune", None, None) is None
+    assert metadata._best_match([_result("Dune", image=None)], "Dune", None, None) is None
 
 
 def test_best_match_prefers_the_right_year_and_ignores_punctuation():
     results = [_result("Dune", image="https://img.example/1984.jpg", year=1984),
                _result("Dune", image="https://img.example/2021.jpg", year=2021)]
-    assert cover_service._best_match(results, "Dune", None, 2021).image_url == "https://img.example/2021.jpg"
-    assert cover_service._best_match([_result("Humble")], "HUMBLE.", None, None) is not None
+    assert metadata._best_match(results, "Dune", None, 2021).image_url == "https://img.example/2021.jpg"
+    assert metadata._best_match([_result("Humble")], "HUMBLE.", None, None) is not None
 
 
 def test_find_cover_uses_search_and_caches(monkeypatch):
@@ -40,10 +39,10 @@ def test_find_cover_uses_search_and_caches(monkeypatch):
         calls.append(query)
         return [_result("Project Hail Mary", image="https://img.example/phm.jpg")]
 
-    monkeypatch.setattr(metadata_service, "search", fake_search)
-    monkeypatch.setattr(cover_service, "get_settings", lambda: type("S", (), {"auto_covers": True})())
-    first = cover_service.find_cover("book", "Project Hail Mary", "Andy Weir", 2021)
-    second = cover_service.find_cover("book", "Project Hail Mary", "Andy Weir", 2021)
+    monkeypatch.setattr(metadata, "search", fake_search)
+    monkeypatch.setattr(metadata, "get_settings", lambda: type("S", (), {"auto_covers": True})())
+    first = metadata.find_cover("book", "Project Hail Mary", "Andy Weir", 2021)
+    second = metadata.find_cover("book", "Project Hail Mary", "Andy Weir", 2021)
     assert first == second == "https://img.example/phm.jpg"
     assert calls == ["Project Hail Mary Andy Weir"]  # second call served from the cache
 
@@ -100,13 +99,13 @@ def test_music_discovery_checks_genres_before_limiting_results(entity):
         ]
         return httpx.Response(200, json={"results": [dict(row, trackId=i, collectionId=i) for i, row in enumerate(rows)]})
 
-    client = itunes.ITunesClient(get_settings(), httpx.MockTransport(respond))
+    client = metadata.ITunesClient(get_settings(), httpx.MockTransport(respond))
     [item] = client.discover("Jazz", entity=entity, limit=1)
     assert item.title == ("Take Five" if entity == "song" else "Time Out")
 
 
 def test_music_discovery_leaves_room_for_other_artists(monkeypatch):
-    client = itunes.ITunesClient(get_settings())
+    client = metadata.ITunesClient(get_settings())
     tracks = [MetadataResult(source="itunes", media_type="song", title=str(i), external_id=str(i),
                              creator=artist, genres=["Jazz"]) for i, artist in enumerate(["A", "A", "A", "B"])]
     monkeypatch.setattr(client, "search", lambda *args, **kwargs: tracks)

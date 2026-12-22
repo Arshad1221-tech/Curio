@@ -20,10 +20,10 @@ os.environ["TMDB_READ_ACCESS_TOKEN"] = ""
 os.environ["CURIO_AUTO_COVERS"] = "false"  # tests never call the real metadata APIs
 os.environ["CURIO_PDF_COVERS"] = "false"  # ...or download cover images for PDFs
 
+from app import recommendations
 from app.database import engine
 from app.main import app
 from app.models import Base
-from app.recommendations import service as recommendations
 from tests.helpers import extract_csrf
 
 atexit.register(engine.dispose)

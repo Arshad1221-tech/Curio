@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from app.recommendations import engine as ranking
-from app.recommendations.engine import recommend, starter_picks
-from app.recommendations.features import build_profile, preference_weight
+from app import recommendations
+from app.recommendations import recommend, starter_picks
+from app.recommendations import build_profile, preference_weight
 from tests.helpers import content_item
 
 
@@ -14,11 +14,11 @@ def test_music_recommendations_exclude_remasters_of_saved_titles():
 
 
 def test_mixed_suggestions_balance_types_and_fill_spare_slots():
-    pool = [ranking.Recommendation(content_item(str(i), kind), 10-i, [])
+    pool = [recommendations.Recommendation(content_item(str(i), kind), 10-i, [])
             for i, kind in enumerate(["song"] * 5 + ["movie", "book"])]
-    assert ranking.select_matches(pool, 4) == [pool[0], pool[1], pool[5], pool[6]]
-    assert ranking.select_matches(pool[:6], 4) == [pool[0], pool[1], pool[2], pool[5]]
-    assert ranking.select_matches(pool[:5], 4) == pool[:4]
+    assert recommendations.select_matches(pool, 4) == [pool[0], pool[1], pool[5], pool[6]]
+    assert recommendations.select_matches(pool[:6], 4) == [pool[0], pool[1], pool[2], pool[5]]
+    assert recommendations.select_matches(pool[:5], 4) == pool[:4]
 
 
 CANDIDATES = [

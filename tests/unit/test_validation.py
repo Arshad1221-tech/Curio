@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from app.core.params import MAX_ID, parse_id_list, parse_int
-from app.core.utils import clean_list
+from app.utils import MAX_ID, parse_id_list, parse_int
+from app.utils import clean_list
 from app.models import collection_name_key
 
 

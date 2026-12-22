@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import threading
 
-from app.core.exceptions import ConflictError
+from app import auth, collections
+from app.utils import ConflictError
 from app.database import SessionLocal
-from app.schemas.collection import CollectionIn
-from app.services import collection_service, user_service
+from app.schemas import CollectionIn
 from tests.helpers import (
     collection_id_from,
     collection_names,
@@ -18,7 +18,7 @@ from tests.helpers import (
 
 def test_simultaneous_creates_make_one_collection(logged_in, monkeypatch):
     """Synchronise the inserts to test concurrent duplicate protection."""
-    original = collection_service.find_by_name
+    original = collections.find_by_name
     barrier = threading.Barrier(4)
 
     def check_then_wait(*args, **kwargs):
@@ -26,14 +26,14 @@ def test_simultaneous_creates_make_one_collection(logged_in, monkeypatch):
         barrier.wait(timeout=10)
         return found
 
-    monkeypatch.setattr(collection_service, "find_by_name", check_then_wait)
+    monkeypatch.setattr(collections, "find_by_name", check_then_wait)
     outcomes: list[str] = []
 
     def create(name):
         with SessionLocal() as db:
-            user = user_service.get_user_by_username(db, "alice")
+            user = auth.get_user_by_username(db, "alice")
             try:
-                collection_service.create_collection(db, user, CollectionIn(name=name))
+                collections.create_collection(db, user, CollectionIn(name=name))
                 outcomes.append("created")
             except ConflictError as exc:
                 assert "already have a collection" in exc.message
@@ -58,9 +58,9 @@ def test_simultaneous_adds_keep_one_membership(logged_in):
     def add():
         try:
             with SessionLocal() as db:
-                user = user_service.get_user_by_username(db, "alice")
+                user = auth.get_user_by_username(db, "alice")
                 barrier.wait(timeout=10)
-                results.append(collection_service.add_items(db, user, collection_id, [item_id]))
+                results.append(collections.add_items(db, user, collection_id, [item_id]))
         except Exception as exc:  # pragma: no cover - reported below
             errors.append(exc)
 

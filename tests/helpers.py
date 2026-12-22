@@ -4,11 +4,11 @@ import re
 
 from sqlalchemy import func, select
 
+from app import auth
 from app.database import SessionLocal
 from app.models import Collection, collection_items, Item, Tag
-from app.recommendations.features import ContentItem
-from app.schemas.user import UserCreate
-from app.services import user_service
+from app.recommendations import ContentItem
+from app.schemas import UserCreate
 
 
 CSRF_RE = re.compile(r'name="csrf-token" content="([^"]+)"')
@@ -73,7 +73,7 @@ def collection_id_from(response) -> int:
 
 def collection_names(username="alice"):
     with SessionLocal() as db:
-        user = user_service.get_user_by_username(db, username)
+        user = auth.get_user_by_username(db, username)
         return sorted(db.scalars(select(Collection.name).where(Collection.user_id == user.id)))
 
 
@@ -88,7 +88,7 @@ def membership_count(collection_id, item_id):
 
 def register_user(username):
     with SessionLocal() as db:
-        return user_service.register_user(
+        return auth.register_user(
             db,
             UserCreate(username=username, email=f"{username}@example.com", password="Password123",
                        confirm_password="Password123"),

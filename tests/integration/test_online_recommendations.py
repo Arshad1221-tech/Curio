@@ -2,11 +2,10 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.exceptions import ExternalServiceError
-from app.recommendations import candidates
-from app.recommendations.engine import recommend
-from app.schemas.metadata import MetadataResult
-from app.services import metadata_service
+from app import metadata, recommendations
+from app.utils import ExternalServiceError
+from app.recommendations import recommend
+from app.schemas import MetadataResult
 from tests.helpers import content_item, create_rated_item
 
 
@@ -19,9 +18,9 @@ def test_google_books_subject_helps_broad_labels_without_changing_genres(monkeyp
                                   ("Missing", []), ("Unrelated", ["Cooking"])]
         ]
 
-    monkeypatch.setattr(metadata_service, "discover", discover)
+    monkeypatch.setattr(metadata, "discover", discover)
     library = [content_item("The Hobbit", media_type="book", genres=["Fantasy"])]
-    pool, errors = candidates.online_content(library)
+    pool, errors = recommendations.online_content(library)
     assert not errors
     matches = {r.item.title: r for r in recommend(library, pool)}
     assert set(matches) == {"Exact", "Broad", "Missing"}
@@ -42,7 +41,7 @@ def _fake_discover(calls):
 
 def test_online_suggestions_do_not_block_the_page(logged_in, monkeypatch):
     calls: list[tuple[str, str]] = []
-    monkeypatch.setattr(metadata_service, "discover", _fake_discover(calls))
+    monkeypatch.setattr(metadata, "discover", _fake_discover(calls))
     create_rated_item(logged_in, "Arrival")
 
     page = logged_in.get("/recommendations")
@@ -61,7 +60,7 @@ def test_online_suggestions_do_not_block_the_page(logged_in, monkeypatch):
 
 def test_online_suggestions_without_javascript_render_in_one_go(logged_in, monkeypatch):
     calls: list[tuple[str, str]] = []
-    monkeypatch.setattr(metadata_service, "discover", _fake_discover(calls))
+    monkeypatch.setattr(metadata, "discover", _fake_discover(calls))
     create_rated_item(logged_in, "Arrival")
     page = logged_in.get("/recommendations?wait=1").text
     assert calls
@@ -71,7 +70,7 @@ def test_online_suggestions_without_javascript_render_in_one_go(logged_in, monke
 
 def test_online_matches_take_priority_and_are_shared_across_pages(logged_in, monkeypatch):
     calls = []
-    monkeypatch.setattr(metadata_service, "discover", _fake_discover(calls))
+    monkeypatch.setattr(metadata, "discover", _fake_discover(calls))
     create_rated_item(logged_in, "Arrival", genres="Science Fiction", tags="private-label")
     for path in ("/dashboard", "/discover"):
         assert f'data-fragment-src="{path}?suggestions_only=1"' in logged_in.get(path).text
@@ -96,7 +95,7 @@ def test_no_usable_online_match_falls_back_to_catalogue(logged_in, monkeypatch, 
         genres = [genre] if outcome == "already saved" else ["Comedy"]
         return [MetadataResult(source="tmdb", external_id="77", media_type=media_type, title=title, genres=genres)]
 
-    monkeypatch.setattr(metadata_service, "discover", discover)
+    monkeypatch.setattr(metadata, "discover", discover)
     create_rated_item(logged_in, "Arrival", genres="Science Fiction")
     data = logged_in.get("/api/recommendations?type=movie").json()
     assert not data["online_used"]
@@ -107,7 +106,7 @@ def test_no_usable_online_match_falls_back_to_catalogue(logged_in, monkeypatch, 
 
 def test_local_only_and_empty_library_skip_online_search(logged_in, monkeypatch):
     calls = []
-    monkeypatch.setattr(metadata_service, "discover", _fake_discover(calls))
+    monkeypatch.setattr(metadata, "discover", _fake_discover(calls))
     assert logged_in.get("/api/recommendations").json()["cold_start"]
     create_rated_item(logged_in, "Arrival")
     assert "data-fragment-src" not in logged_in.get("/recommendations?online=0").text

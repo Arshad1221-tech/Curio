@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from app.core.utils import canonical_genres, display_genre, extract_keywords
-from app.services.dashboard_service import axis_ticks, percentages, share_of
+from app.utils import canonical_genres, display_genre, extract_keywords
+from app.dashboard import axis_ticks, percentages, share_of
 
 
 def test_chart_helpers():

@@ -21,6 +21,7 @@ STATIC_DIR = BASE_DIR / "frontend" / "static"
 APP_NAME = "Curio"
 TAGLINE = "Collect what you love. Discover what’s next."
 VERSION = "1.0.0"
+USER_AGENT = "Curio/1.0 (personal collections web app)"  # sent to metadata and cover providers
 
 # Media types, statuses and limits
 MEDIA_TYPES: dict[str, dict[str, str]] = {
