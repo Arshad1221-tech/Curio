@@ -1,5 +1,5 @@
-{% extends "layouts/app.html" %}
-{% import "partials/_macros.html" as ui with context %}
+{% extends "base.html" %}
+{% import "components.html" as ui with context %}
 
 {% block title %}Recommendations · {{ app_name }}{% endblock %}
 {% block topbar %}{{ ui.breadcrumbs([("Recommendations", None)]) }}{% endblock %}
@@ -29,7 +29,7 @@
       <a class="btn btn-accent btn-sm" href="/items/new"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add something you love</a>
       {% else %}
       <h2 id="taste-heading">Your taste <em>profile</em></h2>
-      <p class="text-muted mb-4">Built from the {{ result.library_size }} item{{ 's' if result.library_size != 1 }} in your library. Favourites and high ratings count the most.</p>
+      <p class="text-muted mb-4">Built from the {{ ui.plural(result.library_size) }} in your library. Favourites and high ratings count the most.</p>
       {% if result.preferences %}
       <div class="label-row">
         {% for kind, label in result.preferences %}
@@ -74,6 +74,6 @@
     <p class="notice"><i class="bi bi-cloud" aria-hidden="true"></i><span>Online suggestions take a few seconds. <a href="/recommendations{{ query_string(query, wait='1') }}">Load them now</a>.</span></p>
   </noscript>
   {% endif %}
-  {% include "recommendations/_results.html" %}
+  {% include "suggestions.html" %}
 </div>
 {% endblock %}

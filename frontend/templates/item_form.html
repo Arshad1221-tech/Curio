@@ -1,5 +1,5 @@
-{% extends "layouts/app.html" %}
-{% import "partials/_macros.html" as ui with context %}
+{% extends "base.html" %}
+{% import "components.html" as ui with context %}
 
 {% block title %}{{ 'Edit ' ~ item.title if editing else 'Add an item' }} · {{ app_name }}{% endblock %}
 {% block topbar %}
@@ -10,7 +10,6 @@
 {% block content %}
 {# Show the full form for edits and validation errors. #}
 {% set show_all = editing or errors or values.title %}
-{% set status_icons = {'wishlist': 'bi-bookmark', 'in_progress': 'bi-hourglass-split', 'completed': 'bi-check2-circle'} %}
 
 <div class="page-head">
   <div>
@@ -94,39 +93,19 @@
     </div>
 
     <div class="row g-3">
+      <div class="col-12">{{ ui.field("title", "Title", values.title or "", errors, maxlength=255, required=True, placeholder="e.g. The Hobbit") }}</div>
+      <div class="col-md-8">{{ ui.field("creator", media_meta(values.media_type).creator, values.creator or "", errors, maxlength=255) }}</div>
+      <div class="col-md-4">{{ ui.field("release_year", "Year", values.release_year or "", errors, type="number", min=1000, max=2100, inputmode="numeric") }}</div>
       <div class="col-12">
-        <label class="form-label" for="title">Title</label>
-        <input class="form-control{{ ui.invalid(errors, 'title') }}" id="title" name="title" type="text" maxlength="255" required
-               value="{{ values.title or '' }}" placeholder="e.g. The Hobbit">
-        {{ ui.field_error(errors, 'title') }}
-      </div>
-      <div class="col-md-8">
-        <label class="form-label" for="creator"><span id="creator-label">{{ media_meta(values.media_type).creator }}</span></label>
-        <input class="form-control{{ ui.invalid(errors, 'creator') }}" id="creator" name="creator" type="text" maxlength="255" value="{{ values.creator or '' }}">
-        {{ ui.field_error(errors, 'creator') }}
-      </div>
-      <div class="col-md-4">
-        <label class="form-label" for="release_year">Year</label>
-        <input class="form-control{{ ui.invalid(errors, 'release_year') }}" id="release_year" name="release_year" type="number"
-               min="1000" max="2100" inputmode="numeric" value="{{ values.release_year or '' }}">
-        {{ ui.field_error(errors, 'release_year') }}
-      </div>
-      <div class="col-12">
-        <label class="form-label" for="genres">Genres</label>
-        <input class="form-control{{ ui.invalid(errors, 'genres') }}" id="genres" name="genres" type="text"
-               value="{{ values.genres or '' }}" placeholder="e.g. Fantasy, Adventure" aria-describedby="genresHelp">
-        <div id="genresHelp" class="form-text">Separate genres with commas — genres power your recommendations.</div>
-        {{ ui.field_error(errors, 'genres') }}
+        {{ ui.field("genres", "Genres", values.genres or "", errors, placeholder="e.g. Fantasy, Adventure",
+                    help="Separate genres with commas — genres power your recommendations.") }}
       </div>
       <div class="col-12">
         <details class="disclosure" {% if editing or errors.get('description') or errors.get('image_url') %}open{% endif %}>
           <summary><i class="bi bi-image" aria-hidden="true"></i>Description and artwork<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
           <div class="disclosure-body row g-3">
             <div class="col-12">
-              <label class="form-label" for="description">Description</label>
-              <textarea class="form-control{{ ui.invalid(errors, 'description') }}" id="description" name="description" rows="4"
-                        maxlength="5000" placeholder="What is it about?">{{ values.description or '' }}</textarea>
-              {{ ui.field_error(errors, 'description') }}
+              {{ ui.field("description", "Description", values.description or "", errors, type="textarea", rows=4, maxlength=5000, placeholder="What is it about?") }}
             </div>
             <div class="col-12">
               <label class="form-label" for="image_url">Cover image URL</label>
@@ -138,7 +117,7 @@
                   </div>
                 </div>
                 <div class="flex-grow-1 min-w-0">
-                  <input class="form-control{{ ui.invalid(errors, 'image_url') }}" id="image_url" name="image_url" type="url" maxlength="1000"
+                  <input class="form-control{{ ' is-invalid' if errors.get('image_url') }}" id="image_url" name="image_url" type="url" maxlength="1000"
                          value="{{ values.image_url or '' }}" placeholder="https://…" data-image-preview="#image-preview">
                   <div class="form-text">Filled automatically when you pick a search result.</div>
                   {{ ui.field_error(errors, 'image_url') }}
@@ -163,20 +142,12 @@
     <div class="row g-4">
       <div class="col-md-6">
         <span class="form-label d-block" id="rating-label">Your rating</span>
-        <div class="star-input-wrap" id="rating-group">
-          {{ ui.star_input(values.rating, id_prefix="rating", label_id="rating-label") }}
-          <button type="button" class="star-clear" data-clear-rating="#rating-group"{% if not values.rating %} hidden{% endif %}>Clear</button>
-        </div>
+        {{ ui.rating_picker(values.rating, "rating") }}
         {{ ui.field_error(errors, 'rating') }}
       </div>
       <div class="col-md-6">
         <span class="form-label d-block" id="status-label">Status</span>
-        <div class="segmented" role="radiogroup" aria-labelledby="status-label">
-          {% for key, label in STATUSES.items() %}
-          <input type="radio" class="btn-check" name="status" id="status-{{ key }}" value="{{ key }}" autocomplete="off" {{ 'checked' if (values.status or 'completed') == key }}>
-          <label class="segmented-option" for="status-{{ key }}"><i class="bi {{ status_icons[key] }}" aria-hidden="true"></i>{{ label }}</label>
-          {% endfor %}
-        </div>
+        {{ ui.status_picker(values.status or "completed") }}
         {{ ui.field_error(errors, 'status') }}
       </div>
       <div class="col-12">
@@ -186,18 +157,13 @@
         </div>
       </div>
       <div class="col-12">
-        <label class="form-label" for="tags">Tags</label>
-        <input class="form-control{{ ui.invalid(errors, 'tags') }}" id="tags" name="tags" type="text" list="known-tags"
-               value="{{ values.tags or '' }}" placeholder="e.g. comfort read, rewatch, road trip" aria-describedby="tagsHelp">
+        {{ ui.field("tags", "Tags", values.tags or "", errors, placeholder="e.g. comfort read, rewatch, road trip", list="known-tags",
+                    help="Personal labels separated by commas." ~ (" Existing: " ~ known_tags[:8]|join(", ") if known_tags else "")) }}
         <datalist id="known-tags">{% for tag in known_tags %}<option value="{{ tag }}"></option>{% endfor %}</datalist>
-        <div id="tagsHelp" class="form-text">Personal labels separated by commas.{% if known_tags %} Existing: {{ known_tags[:8]|join(', ') }}{% endif %}</div>
-        {{ ui.field_error(errors, 'tags') }}
       </div>
       <div class="col-12">
-        <label class="form-label" for="notes">Personal notes</label>
-        <textarea class="form-control{{ ui.invalid(errors, 'notes') }}" id="notes" name="notes" rows="4" maxlength="5000"
-                  placeholder="Why do you love it? A favourite quote, scene or lyric?">{{ values.notes or '' }}</textarea>
-        {{ ui.field_error(errors, 'notes') }}
+        {{ ui.field("notes", "Personal notes", values.notes or "", errors, type="textarea", rows=4, maxlength=5000,
+                    placeholder="Why do you love it? A favourite quote, scene or lyric?") }}
       </div>
       <div class="col-12">
         <span class="form-label d-block" id="collections-label">Collections</span>

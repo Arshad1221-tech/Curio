@@ -1,4 +1,5 @@
-{% extends "layouts/app.html" if user else "layouts/public.html" %}
+{% extends "base.html" %}
+{% set layout = "app" if user else "public" %}
 
 {% block title %}{{ error_title }} · {{ app_name }}{% endblock %}
 

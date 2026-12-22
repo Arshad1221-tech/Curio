@@ -1,27 +1,20 @@
-{% extends "layouts/app.html" %}
-{% import "partials/_macros.html" as ui with context %}
+{% extends "base.html" %}
+{% import "components.html" as ui with context %}
 
 {% block title %}{{ item.title }} · {{ app_name }}{% endblock %}
 {% block topbar %}{{ ui.breadcrumbs([("My Library", "/items"), (media_meta(item.media_type).plural, "/items?type=" ~ item.media_type), (item.title, None)]) }}{% endblock %}
 
 {% block content %}
-{% set status_icons = {'wishlist': 'bi-bookmark', 'in_progress': 'bi-hourglass-split', 'completed': 'bi-check2-circle'} %}
-
-{# Quick updates preserve other form values. #}
+{# The rating and status controls submit this form, so it repeats every other value. #}
 <form id="quick-form" method="post" action="/items/{{ item.id }}/edit" data-quick-update data-item-id="{{ item.id }}" hidden>
   {{ ui.csrf_field() }}
-  <input type="hidden" name="media_type" value="{{ item.media_type }}">
-  <input type="hidden" name="title" value="{{ item.title }}">
-  <input type="hidden" name="creator" value="{{ item.creator or '' }}">
-  <input type="hidden" name="release_year" value="{{ item.release_year or '' }}">
-  <textarea name="description" hidden>{{ item.description or '' }}</textarea>
+  {% for name in ["media_type", "title", "creator", "release_year", "image_url", "external_source", "external_id", "external_url"] %}
+  <input type="hidden" name="{{ name }}" value="{{ item[name] or '' }}">
+  {% endfor %}
   <input type="hidden" name="genres" value="{{ item.genre_list|join(', ') }}">
   <input type="hidden" name="tags" value="{{ item.tag_names|join(', ') }}">
   <input type="hidden" name="keywords" value="{{ item.keyword_list|join(', ') }}">
-  <input type="hidden" name="image_url" value="{{ item.image_url or '' }}">
-  <input type="hidden" name="external_source" value="{{ item.external_source }}">
-  <input type="hidden" name="external_id" value="{{ item.external_id or '' }}">
-  <input type="hidden" name="external_url" value="{{ item.external_url or '' }}">
+  <textarea name="description" hidden>{{ item.description or '' }}</textarea>
   <textarea name="notes" hidden>{{ item.notes or '' }}</textarea>
   <input type="hidden" name="is_favourite" value="{{ '1' if item.is_favourite else '' }}" data-quick-favourite>
   {% for collection in item_collections %}<input type="hidden" name="collection_ids" value="{{ collection.id }}">{% endfor %}
@@ -37,8 +30,8 @@
         <h1 class="detail-title">{{ item.title }}</h1>
         {% if item.creator %}<p class="detail-byline">by <a href="/items?q={{ item.creator|urlencode }}" title="Find more by {{ item.creator }} in your library">{{ item.creator }}</a></p>{% endif %}
         <div class="detail-facts">
-          <span data-hero-rating>{% if item.rating %}{{ ui.stars(item.rating) }}{% endif %}</span>
-          <span data-hero-status>{{ ui.status_pill(item.status, item.status_label) }}</span>
+          <span data-hero-rating>{{ ui.stars(item.rating) }}</span>
+          <span data-hero-status>{{ ui.status_pill(item) }}</span>
           {% for genre in item.genre_list[:3] %}<span class="fact">{{ genre }}</span>{% endfor %}
         </div>
         <div class="detail-actions">
@@ -75,19 +68,11 @@
       <div class="detail-controls panel" data-animate>
         <div>
           <span class="control-label" id="rating-label">Your rating</span>
-          <div class="star-input-wrap" id="quick-rating">
-            {{ ui.star_input(item.rating, id_prefix="quick-rating", form_id="quick-form", label_id="rating-label") }}
-            <button type="button" class="star-clear" data-clear-rating="#quick-rating"{% if not item.rating %} hidden{% endif %}>Clear</button>
-          </div>
+          {{ ui.rating_picker(item.rating, "quick-rating", form_id="quick-form") }}
         </div>
         <div>
           <span class="control-label" id="status-label">Status</span>
-          <div class="segmented" role="radiogroup" aria-labelledby="status-label">
-            {% for key, label in STATUSES.items() %}
-            <input type="radio" class="btn-check" name="status" id="status-{{ key }}" value="{{ key }}" form="quick-form" autocomplete="off" {{ 'checked' if item.status == key }}>
-            <label class="segmented-option" for="status-{{ key }}"><i class="bi {{ status_icons[key] }}" aria-hidden="true"></i>{{ label }}</label>
-            {% endfor %}
-          </div>
+          {{ ui.status_picker(item.status, form_id="quick-form") }}
         </div>
         <noscript><button class="btn btn-primary btn-sm" type="submit" form="quick-form">Save rating and status</button></noscript>
       </div>
@@ -164,37 +149,24 @@
   </div>
 </article>
 
-{# Manage collections #}
-<div class="modal fade" id="collectionsModal" tabindex="-1" aria-labelledby="collectionsModalTitle" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-    <form class="modal-content" method="post" action="/items/{{ item.id }}/collections">
-      {{ ui.csrf_field() }}
-      <div class="modal-header">
-        <div>
-          <h2 class="modal-title" id="collectionsModalTitle">Collections</h2>
-          <p class="modal-subtitle">Choose where “{{ item.title }}” belongs.</p>
-        </div>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        {% if collections %}
-        <div class="pick-list">
-          {% for collection in collections %}
-          <label class="pick-row" for="detail-col-{{ collection.id }}">
-            <input class="form-check-input m-0 flex-shrink-0" type="checkbox" name="collection_ids" value="{{ collection.id }}" id="detail-col-{{ collection.id }}" {{ 'checked' if collection.id in member_ids }}>
-            <span class="min-w-0"><span class="d-block fw-semibold text-truncate">{{ collection.name }}</span><span class="small text-muted">{{ collection.item_count }} item{{ 's' if collection.item_count != 1 }}</span></span>
-          </label>
-          {% endfor %}
-        </div>
-        {% else %}
-        <p class="text-muted mb-0">You don’t have any collections yet. <a href="/collections">Create one</a> first.</p>
-        {% endif %}
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-        {% if collections %}<button type="submit" class="btn btn-primary">Save collections</button>{% endif %}
-      </div>
-    </form>
+{% call ui.modal_form("collections", "Collections", "/items/" ~ item.id ~ "/collections", "Choose where “" ~ item.title ~ "” belongs.", size="modal-dialog-scrollable") %}
+<div class="modal-body">
+  {% if collections %}
+  <div class="pick-list">
+    {% for collection in collections %}
+    <label class="pick-row" for="detail-col-{{ collection.id }}">
+      <input class="form-check-input m-0 flex-shrink-0" type="checkbox" name="collection_ids" value="{{ collection.id }}" id="detail-col-{{ collection.id }}" {{ 'checked' if collection.id in member_ids }}>
+      <span class="min-w-0"><span class="d-block fw-semibold text-truncate">{{ collection.name }}</span><span class="small text-muted">{{ ui.plural(collection.item_count) }}</span></span>
+    </label>
+    {% endfor %}
   </div>
+  {% else %}
+  <p class="text-muted mb-0">You don’t have any collections yet. <a href="/collections">Create one</a> first.</p>
+  {% endif %}
 </div>
+<div class="modal-footer">
+  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+  {% if collections %}<button type="submit" class="btn btn-primary">Save collections</button>{% endif %}
+</div>
+{% endcall %}
 {% endblock %}

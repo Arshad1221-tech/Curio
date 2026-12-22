@@ -668,6 +668,7 @@ def _results_context(
     result = get_recommendations(db, user, media_type=selected_type or None, include_online=online and not background)
     query = {"type": selected_type, "online": "1" if online else "0"}
     return {
+        "active": "recommendations",
         "result": result,
         "selected_type": selected_type,
         "online": online,
@@ -685,8 +686,8 @@ def recommendations_page(
 ) -> Response:
     """Show local picks immediately or wait for online results with wait=1."""
     context = _results_context(db, user, media_type, online, background=not wait)
-    context.update(active="recommendations", tmdb_enabled=get_settings().tmdb_enabled)
-    return render(request, "recommendations/index.html", context)
+    context["tmdb_enabled"] = get_settings().tmdb_enabled
+    return render(request, "recommendations.html", context)
 
 
 @router.get("/recommendations/results")
@@ -696,7 +697,7 @@ def recommendations_results(
 ) -> Response:
     """Just the results part of the Recommendations page (fetched in the background)."""
     context = _results_context(db, user, media_type, online)
-    return render(request, "recommendations/_results.html", context, fragment=True)
+    return render(request, "suggestions.html", context, fragment=True)
 
 
 @router.post("/recommendations/save", dependencies=CSRF_PROTECTED)
@@ -775,5 +776,5 @@ def discover_page(
         "lookup_unavailable": unavailable_lookup_types(),
     }
     if suggestions_only:
-        return render(request, "discover/_suggestions.html", context, fragment=True)
-    return render(request, "discover/index.html", context)
+        return render(request, "suggestions.html", context, fragment=True)
+    return render(request, "discover.html", context)

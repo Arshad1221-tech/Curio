@@ -249,7 +249,7 @@ api_router = APIRouter()
 def dashboard_page(request: Request, db: DbSession, user: CurrentUser, suggestions_only: bool = False) -> Response:
     if suggestions_only:
         suggestions = get_recommendations(db, user, limit=4)
-        return render(request, "dashboard/_suggestions.html", {"suggestions": suggestions}, fragment=True)
+        return render(request, "suggestions.html", {"active": "dashboard", "suggestions": suggestions}, fragment=True)
     stats = get_dashboard_stats(db, user)
     context = {
         "active": "dashboard",

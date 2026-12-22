@@ -1,5 +1,6 @@
-{% extends "layouts/public.html" %}
-{% import "partials/_macros.html" as ui with context %}
+{% extends "base.html" %}
+{% import "components.html" as ui with context %}
+{% set layout = "public" %}
 
 {% block title %}{{ collection.name }} by {{ owner_name }} · {{ app_name }}{% endblock %}
 {% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
@@ -14,7 +15,7 @@
       {% if collection.description %}<p class="page-lead">{{ collection.description }}</p>{% endif %}
       <div class="collection-hero-meta">
         <span class="shared-owner"><span class="avatar avatar-sm" aria-hidden="true">{{ collection.owner.initials }}</span>Curated by <strong class="text-strong">{{ owner_name }}</strong></span>
-        <span>{{ items|length }} item{{ 's' if items|length != 1 }}</span>
+        <span>{{ ui.plural(items|length) }}</span>
       </div>
       <div class="page-actions mt-4">
         <a class="btn btn-primary" href="/shared/{{ token }}/export.pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Download PDF</a>
@@ -25,11 +26,10 @@
   {% if items %}
   <h2 class="visually-hidden">Items in this collection</h2>
   <div class="item-grid">
-    {% set readonly = True %}
-    {% for item in items %}{% include "partials/_item_card.html" %}{% endfor %}
+    {% for item in items %}{{ ui.item_card(item, readonly=True) }}{% endfor %}
   </div>
   {% else %}
-    {{ ui.empty_state("bi-folder2-open", "Nothing here yet", "This collection doesn’t have any items yet. Check back soon!", art=True) }}
+  {{ ui.empty_state("bi-folder2-open", "Nothing here yet", "This collection doesn’t have any items yet. Check back soon!", art=True) }}
   {% endif %}
 
   {% if not user %}

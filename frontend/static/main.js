@@ -883,7 +883,7 @@
     });
   }
 
-  window.CurioMotion = { observe: observe, enabled: motion };
+  window.curioReady = true;
 })();
 
 /* ============================================================
@@ -1332,6 +1332,7 @@
 
   document.querySelectorAll("input[data-unique-name]").forEach(function (input) {
     var form = input.form;
+    var names = input.parentElement;
     var feedback = document.querySelector(input.getAttribute("data-unique-name"));
     var current = nameKey(input.getAttribute("data-current-name") || "");
     var taken = null;
@@ -1340,12 +1341,12 @@
     function load() {
       if (taken) { return Promise.resolve(taken); }
       if (!loading) {
-        var inline = input.getAttribute("data-taken-names");
-        var url = input.getAttribute("data-taken-names-url");
-        var names = inline ? Promise.resolve(JSON.parse(inline)) : url
+        var inline = names.getAttribute("data-taken-names");
+        var url = names.getAttribute("data-taken-names-url");
+        var request = inline ? Promise.resolve(JSON.parse(inline)) : url
           ? Curio.getJSON(url).then(function (list) { return list.map(function (c) { return c.name; }); })
           : Promise.resolve([]);
-        loading = names.catch(function () { return []; }).then(function (list) {
+        loading = request.catch(function () { return []; }).then(function (list) {
           taken = {};
           list.forEach(function (name) { taken[nameKey(name)] = name; });
           return taken;
@@ -1414,7 +1415,7 @@
         input.checked = input.value === state[name];
       });
     });
-    var clear = document.querySelector("#quick-rating [data-clear-rating]");
+    var clear = document.querySelector("#quick-rating-group [data-clear-rating]");
     if (clear) { clear.hidden = state.rating === ""; }
   }
 
@@ -1500,7 +1501,7 @@
   var resultsBox = document.getElementById("lookup-results");
   var statusBox = document.getElementById("lookup-status");
   var sourceLabel = document.getElementById("lookup-source");
-  var creatorLabel = document.getElementById("creator-label");
+  var creatorLabel = form.querySelector('label[for="creator"]');
   var preview = document.getElementById("lookup-preview");
   var manualButton = form.querySelector("[data-manual-entry]");
 

@@ -229,7 +229,7 @@ def _error_response(request: Request, status_code: int, message: str) -> Respons
         "error_message": message,
     }
     try:
-        return render(request, "errors/error.html", context, status_code=status_code)
+        return render(request, "error.html", context, status_code=status_code)
     except Exception:  # pragma: no cover - last-resort fallback
         errors_logger.exception("Failed to render error page")
         return Response(f"{status_code} - {message}", status_code=status_code, media_type="text/plain")

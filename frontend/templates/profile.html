@@ -1,5 +1,5 @@
-{% extends "layouts/app.html" %}
-{% import "partials/_macros.html" as ui with context %}
+{% extends "base.html" %}
+{% import "components.html" as ui with context %}
 
 {% block title %}Profile and settings · {{ app_name }}{% endblock %}
 {% block topbar %}{{ ui.breadcrumbs([("Profile and settings", None)]) }}{% endblock %}
@@ -38,27 +38,13 @@
       <form method="post" action="/profile" novalidate class="row g-3">
         {{ ui.csrf_field() }}
         <div class="col-md-6">
-          <label class="form-label" for="username">Username</label>
-          <input class="form-control" id="username" type="text" value="{{ user.username }}" disabled aria-describedby="usernameHelp">
-          <div class="form-text" id="usernameHelp">Usernames can’t be changed.</div>
+          {{ ui.field("username", "Username", user.username, disabled=True, help="Usernames can’t be changed.") }}
         </div>
-        <div class="col-md-6">
-          <label class="form-label" for="display_name">Display name</label>
-          <input class="form-control{{ ui.invalid(profile_errors, 'display_name') }}" id="display_name" name="display_name"
-                 type="text" maxlength="80" value="{{ values.display_name }}" autocomplete="name">
-          {{ ui.field_error(profile_errors, 'display_name') }}
-        </div>
+        <div class="col-md-6">{{ ui.field("display_name", "Display name", values.display_name, profile_errors, maxlength=80, autocomplete="name") }}</div>
+        <div class="col-12">{{ ui.field("email", "Email", values.email, profile_errors, type="email", maxlength=255, required=True, autocomplete="email") }}</div>
         <div class="col-12">
-          <label class="form-label" for="email">Email</label>
-          <input class="form-control{{ ui.invalid(profile_errors, 'email') }}" id="email" name="email" type="email"
-                 maxlength="255" value="{{ values.email }}" required autocomplete="email">
-          {{ ui.field_error(profile_errors, 'email') }}
-        </div>
-        <div class="col-12">
-          <label class="form-label" for="bio">Bio</label>
-          <textarea class="form-control{{ ui.invalid(profile_errors, 'bio') }}" id="bio" name="bio" rows="3" maxlength="500"
-                    placeholder="A few words about what you love to read, watch and listen to.">{{ values.bio }}</textarea>
-          {{ ui.field_error(profile_errors, 'bio') }}
+          {{ ui.field("bio", "Bio", values.bio, profile_errors, type="textarea", rows=3, maxlength=500,
+                      placeholder="A few words about what you love to read, watch and listen to.") }}
         </div>
         <div class="col-12"><button class="btn btn-primary" type="submit">Save changes</button></div>
       </form>
@@ -76,33 +62,9 @@
       {{ ui.form_errors(password_errors) }}
       <form method="post" action="/profile/password" novalidate class="row g-3">
         {{ ui.csrf_field() }}
-        <div class="col-12">
-          <label class="form-label" for="current_password">Current password</label>
-          <div class="password-field">
-            <input class="form-control{{ ui.invalid(password_errors, 'current_password') }}" id="current_password"
-                   name="current_password" type="password" autocomplete="current-password" required>
-            {{ ui.password_toggle('current_password') }}
-          </div>
-          {{ ui.field_error(password_errors, 'current_password') }}
-        </div>
-        <div class="col-md-6">
-          <label class="form-label" for="new_password">New password</label>
-          <div class="password-field">
-            <input class="form-control{{ ui.invalid(password_errors, 'new_password') }}" id="new_password" name="new_password"
-                   type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
-            {{ ui.password_toggle('new_password') }}
-          </div>
-          {{ ui.field_error(password_errors, 'new_password') }}
-        </div>
-        <div class="col-md-6">
-          <label class="form-label" for="confirm_password">Confirm new password</label>
-          <div class="password-field">
-            <input class="form-control{{ ui.invalid(password_errors, 'confirm_password') }}" id="confirm_password"
-                   name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
-            {{ ui.password_toggle('confirm_password') }}
-          </div>
-          {{ ui.field_error(password_errors, 'confirm_password') }}
-        </div>
+        <div class="col-12">{{ ui.field("current_password", "Current password", errors=password_errors, type="password", autocomplete="current-password", required=True) }}</div>
+        <div class="col-md-6">{{ ui.field("new_password", "New password", errors=password_errors, type="password", autocomplete="new-password", minlength=8, maxlength=128, required=True) }}</div>
+        <div class="col-md-6">{{ ui.field("confirm_password", "Confirm new password", errors=password_errors, type="password", autocomplete="new-password", minlength=8, maxlength=128, required=True) }}</div>
         <div class="col-12"><button class="btn btn-primary" type="submit">Update password</button></div>
       </form>
     </div>
@@ -147,12 +109,7 @@
             data-confirm="Delete your {{ app_name }} account and all of its data permanently? This cannot be undone." data-confirm-title="Delete your account?" data-confirm-label="Delete account">
         {{ ui.csrf_field() }}
         <div class="col-sm-8">
-          <label class="form-label" for="delete_password">Confirm with your password</label>
-          <div class="password-field">
-            <input class="form-control{{ ui.invalid(delete_errors, 'delete_password') }}" id="delete_password" name="delete_password"
-                   type="password" autocomplete="current-password" required>
-            {{ ui.password_toggle('delete_password') }}
-          </div>
+          {{ ui.field("delete_password", "Confirm with your password", type="password", invalid=delete_errors.get("delete_password"), autocomplete="current-password", required=True) }}
         </div>
         <div class="col-sm-4"><button class="btn btn-outline-danger w-100" type="submit">Delete account</button></div>
         <div class="col-12">{{ ui.field_error(delete_errors, 'delete_password') }}</div>

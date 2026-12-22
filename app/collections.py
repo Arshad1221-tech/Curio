@@ -271,7 +271,7 @@ def _render_list(request: Request, db: Session, user: User, status_code: int = 2
         "errors": {},
         "open_create": False,
     }
-    return render(request, "collections/list.html", context | extra, status_code)
+    return render(request, "collections.html", context | extra, status_code)
 
 
 def _render_detail(
@@ -293,7 +293,7 @@ def _render_detail(
         "open_edit": False,
         "share_url": share_url if collection.is_shared else None,
     }
-    return render(request, "collections/detail.html", context | extra, status_code)
+    return render(request, "collection.html", context | extra, status_code)
 
 
 @router.get("/collections")
@@ -398,7 +398,7 @@ def shared_collection_page(request: Request, token: str, db: DbSession, _viewer:
         "owner_name": collection.owner.name,
         "token": token,
     }
-    response = render(request, "shared/collection.html", context)
+    response = render(request, "shared.html", context)
     response.headers.update(NO_INDEX)
     return response
 

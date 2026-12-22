@@ -507,7 +507,7 @@ def _render_form(
         "known_tags": tag_names(db, user),
         "lookup_unavailable": unavailable_lookup_types(),
     }
-    return render(request, "items/form.html", context, 400 if errors else 200)
+    return render(request, "item_form.html", context, 400 if errors else 200)
 
 
 # Item pages
@@ -526,7 +526,7 @@ def library_page(
         "tags": tags,
         "genres": genres,
     }
-    return render(request, "items/list.html", context)
+    return render(request, "library.html", context)
 
 
 @router.get("/items/new")
@@ -568,7 +568,7 @@ def item_page(request: Request, item_id: EntityId, db: DbSession, user: CurrentU
         "item_collections": item_collections,
         "member_ids": {c.id for c in item_collections},
     }
-    return render(request, "items/detail.html", context)
+    return render(request, "item.html", context)
 
 
 @router.get("/items/{item_id}/edit")

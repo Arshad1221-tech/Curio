@@ -1,5 +1,5 @@
-{% extends "layouts/app.html" %}
-{% import "partials/_macros.html" as ui with context %}
+{% extends "base.html" %}
+{% import "components.html" as ui with context %}
 
 {% block title %}My Library · {{ app_name }}{% endblock %}
 {% block topbar %}{{ ui.breadcrumbs([("My Library", None)]) }}{% endblock %}
@@ -105,25 +105,29 @@
 
 {% if filters.has_filters %}
 <div class="active-filters" aria-label="Active filters">
-  {% if filters.q %}<a class="chip chip-filter" href="{{ query_string(query, q='') or '/items' }}">“{{ filters.q }}”<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove search</span></a>{% endif %}
-  {% if filters.media_type %}<a class="chip chip-filter" href="{{ query_string(query, type='') or '/items' }}">{{ media_meta(filters.media_type).plural }}<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove type filter</span></a>{% endif %}
-  {% if filters.genre %}<a class="chip chip-filter" href="{{ query_string(query, genre='') or '/items' }}">{{ filters.genre }}<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove genre filter</span></a>{% endif %}
-  {% if filters.tag %}<a class="chip chip-filter" href="{{ query_string(query, tag='') or '/items' }}">#{{ filters.tag }}<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove tag filter</span></a>{% endif %}
-  {% if filters.status %}<a class="chip chip-filter" href="{{ query_string(query, status='') or '/items' }}">{{ STATUSES[filters.status] }}<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove status filter</span></a>{% endif %}
-  {% if filters.min_rating %}<a class="chip chip-filter" href="{{ query_string(query, rating='') or '/items' }}">{{ filters.min_rating }}+ stars<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove rating filter</span></a>{% endif %}
-  {% if filters.favourites_only %}<a class="chip chip-filter" href="{{ query_string(query, favourites='') or '/items' }}">Favourites<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove favourites filter</span></a>{% endif %}
+  {% for name, label, kind in [
+    ("q", "“" ~ filters.q ~ "”" if filters.q, "search"),
+    ("type", media_meta(filters.media_type).plural if filters.media_type, "type filter"),
+    ("genre", filters.genre, "genre filter"),
+    ("tag", "#" ~ filters.tag if filters.tag, "tag filter"),
+    ("status", STATUSES[filters.status] if filters.status, "status filter"),
+    ("rating", filters.min_rating ~ "+ stars" if filters.min_rating, "rating filter"),
+    ("favourites", "Favourites" if filters.favourites_only, "favourites filter"),
+  ] if label %}
+  <a class="chip chip-filter" href="{{ query_string(query, **{name: ''}) or '/items' }}">{{ label }}<i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">Remove {{ kind }}</span></a>
+  {% endfor %}
   <a class="btn btn-link btn-sm" href="/items">Clear all</a>
 </div>
 {% endif %}
 
 <h2 class="visually-hidden">Items</h2>
 <p class="results-meta" aria-live="polite">
-  {% if filters.has_filters %}{{ result.total }} matching item{{ 's' if result.total != 1 }}{% else %}Showing {{ result.items|length }} of {{ result.total }}{% endif %}
+  {% if filters.has_filters %}{{ ui.plural(result.total, "matching item") }}{% else %}Showing {{ result.items|length }} of {{ result.total }}{% endif %}
 </p>
 
 {% if result.items %}
 <div class="item-grid" id="library-items" data-stagger>
-  {% for item in result.items %}{% include "partials/_item_card.html" %}{% endfor %}
+  {% for item in result.items %}{{ ui.item_card(item) }}{% endfor %}
 </div>
 <script>try { if (localStorage.getItem("curio:layout:library") === "list") { document.getElementById("library-items").classList.add("is-list"); } } catch (e) {}</script>
 {{ ui.pagination(result.page, result.pages, query) }}

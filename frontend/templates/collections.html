@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% import "components.html" as ui with context %}
+
+{% block title %}Collections · {{ app_name }}{% endblock %}
+{% block topbar %}{{ ui.breadcrumbs([("Collections", None)]) }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Curated by you</p>
+    <h1 class="page-title">Your <em>collections</em></h1>
+    <p class="page-lead">Reading lists, watchlists and playlists of your favourites — browse them, share them or export them as a PDF.</p>
+  </div>
+  <div class="page-actions">
+    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#createCollectionModal">
+      <i class="bi bi-folder-plus" aria-hidden="true"></i>New collection
+    </button>
+  </div>
+</div>
+
+{% if collections %}
+<div class="collection-grid" data-stagger>
+  {% for collection in collections %}
+  <article class="collection-card">
+    {{ ui.mosaic(collection) }}
+    <div class="min-w-0">
+      <h2 class="collection-name"><a href="/collections/{{ collection.id }}">{{ collection.name }}</a></h2>
+      {% if collection.description %}<p class="collection-desc clamp-2">{{ collection.description }}</p>{% endif %}
+      <div class="collection-meta">
+        <span>{{ ui.plural(collection.item_count) }}</span>
+        <span aria-hidden="true">·</span>
+        <span>Created {{ collection.created_at|datefmt }}</span>
+        {{ ui.visibility_pill(collection) }}
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+  <button type="button" class="collection-new" data-bs-toggle="modal" data-bs-target="#createCollectionModal">
+    <i class="bi bi-plus-lg" aria-hidden="true"></i>New collection
+  </button>
+</div>
+{% else %}
+{% call ui.empty_state(None, "No collections yet",
+   "Create collections like “All-time favourite films”, “To read this summer” or “Workout playlist” to keep your library organised.", art=True) %}
+<button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#createCollectionModal">Create your first collection</button>
+{% endcall %}
+{% endif %}
+
+{% call ui.modal_form("createCollection", "New collection", "/collections", "Give it a name — you can add items straight away.", open=open_create) %}
+<div class="modal-body d-grid gap-3">
+  {{ ui.form_errors(errors) }}
+  <div data-taken-names='{{ taken_names|tojson }}'>
+    {{ ui.field("name", "Name", values.name or "", errors, maxlength=100, required=True, placeholder="e.g. Cosy winter reads",
+                aria_describedby="name-duplicate", data_unique_name="#name-duplicate") }}
+    <div class="invalid-feedback" id="name-duplicate" aria-live="polite"></div>
+  </div>
+  <div>
+    {{ ui.field("description", "Description", values.description or "", errors, type="textarea", optional=True,
+                rows=3, maxlength=1000, placeholder="What ties these together?") }}
+  </div>
+</div>
+<div class="modal-footer">
+  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+  <button type="submit" class="btn btn-primary">Create collection</button>
+</div>
+{% endcall %}
+{% endblock %}

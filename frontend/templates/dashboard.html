@@ -1,25 +1,24 @@
-{% extends "layouts/app.html" %}
-{% import "partials/_macros.html" as ui with context %}
+{% extends "base.html" %}
+{% import "components.html" as ui with context %}
 
 {% block title %}Overview · {{ app_name }}{% endblock %}
 {% block topbar %}{{ ui.breadcrumbs([("Overview", None)]) }}{% endblock %}
 
 {% block content %}
-{% set first_name = (user.name.split() or [user.name])[0] %}
 {% set in_progress_count = stats.status_counts.get('in_progress', 0) %}
 
 <section class="hero-band welcome-band" aria-labelledby="dash-heading">
   <div class="welcome">
     <div class="hero-copy">
       <p class="eyebrow">{{ today }}</p>
-      <h1 id="dash-heading" class="page-title">Welcome back, <em>{{ first_name }}</em></h1>
+      <h1 id="dash-heading" class="page-title">Welcome back, <em>{{ user.name.split()|first or user.name }}</em></h1>
       <p class="welcome-text">
         {% if stats.total_items == 0 %}
           Your library is ready for its first favourite.
         {% elif in_progress_count %}
-          You have {{ in_progress_count }} thing{{ 's' if in_progress_count != 1 }} on the go{% if stats.added_last_30_days %}, and you’ve added {{ stats.added_last_30_days }} item{{ 's' if stats.added_last_30_days != 1 }} in the last 30 days{% endif %}.
+          You have {{ ui.plural(in_progress_count, "thing") }} on the go{% if stats.added_last_30_days %}, and you’ve added {{ ui.plural(stats.added_last_30_days) }} in the last 30 days{% endif %}.
         {% elif stats.added_last_30_days %}
-          You’ve added {{ stats.added_last_30_days }} item{{ 's' if stats.added_last_30_days != 1 }} in the last 30 days.
+          You’ve added {{ ui.plural(stats.added_last_30_days) }} in the last 30 days.
         {% else %}
           Ready for your next favourite? <em>{{ tagline }}</em>
         {% endif %}
@@ -32,33 +31,15 @@
   </div>
 
   {% if stats.total_items %}
-  {# --- Your collection at a glance #}
   <div class="stat-strip" role="group" aria-label="Your collection at a glance">
-    <a class="stat" href="/items">
-      <div class="stat-label"><i class="bi bi-collection" aria-hidden="true"></i>Total items</div>
-      <div class="stat-value"><span data-count-up="{{ stats.total_items }}">{{ stats.total_items }}</span></div>
-      <div class="stat-note">{% if stats.added_this_month %}<span class="up">+{{ stats.added_this_month }}</span> this month{% else %}No new items this month{% endif %}</div>
-    </a>
-    <a class="stat" href="/items?favourites=1">
-      <div class="stat-label"><i class="bi bi-heart" aria-hidden="true"></i>Favourites</div>
-      <div class="stat-value"><span data-count-up="{{ stats.favourites_count }}">{{ stats.favourites_count }}</span></div>
-      <div class="stat-note">{{ stats.favourite_share }}% of your library</div>
-    </a>
-    <a class="stat" href="/collections">
-      <div class="stat-label"><i class="bi bi-folder2-open" aria-hidden="true"></i>Collections</div>
-      <div class="stat-value"><span data-count-up="{{ stats.collections_count }}">{{ stats.collections_count }}</span></div>
-      <div class="stat-note">{{ stats.shared_collections_count }} shared publicly</div>
-    </a>
-    <a class="stat" href="/items?sort=rating">
-      <div class="stat-label"><i class="bi bi-star" aria-hidden="true"></i>Average rating</div>
-      {% if stats.average_rating is not none %}
-      <div class="stat-value"><span data-count-up="{{ '%.1f'|format(stats.average_rating) }}">{{ '%.1f'|format(stats.average_rating) }}</span> <small>/ 5</small></div>
-      <div class="stat-note">From {{ stats.rated_count }} rated item{{ 's' if stats.rated_count != 1 }} ({{ stats.rated_share }}%)</div>
-      {% else %}
-      <div class="stat-value">–</div>
-      <div class="stat-note">No ratings yet</div>
-      {% endif %}
-    </a>
+    {% call ui.stat("/items", "bi-collection", "Total items", stats.total_items) %}
+      {%- if stats.added_this_month %}<span class="up">+{{ stats.added_this_month }}</span> this month{% else %}No new items this month{% endif -%}
+    {% endcall %}
+    {% call ui.stat("/items?favourites=1", "bi-heart", "Favourites", stats.favourites_count) %}{{ stats.favourite_share }}% of your library{% endcall %}
+    {% call ui.stat("/collections", "bi-folder2-open", "Collections", stats.collections_count) %}{{ stats.shared_collections_count }} shared publicly{% endcall %}
+    {% call ui.stat("/items?sort=rating", "bi-star", "Average rating", '%.1f'|format(stats.average_rating) if stats.rated_count else None, "/ 5") %}
+      {%- if stats.rated_count %}From {{ ui.plural(stats.rated_count, "rated item") }} ({{ stats.rated_share }}%){% else %}No ratings yet{% endif -%}
+    {% endcall %}
   </div>
   {% endif %}
 </section>
@@ -82,32 +63,16 @@
 </section>
 {% else %}
 
-{# --- Recently added #}
+{# ---------- Recently added ---------- #}
 <section class="section" aria-labelledby="recent-heading" data-animate>
-  <div class="section-head">
-    <div>
-      <h2 class="section-title" id="recent-heading">Recently added</h2>
-      <p class="section-sub">The latest additions to your library</p>
-    </div>
-    <a class="section-link" href="/items">View library<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-  </div>
-  <div class="scroller" data-scroller>
-    {{ ui.scroller_buttons() }}
-    <div class="scroller-track" data-scroller-track data-stagger>
-      {% for item in recent %}{% include "partials/_item_card.html" %}{% endfor %}
-    </div>
-  </div>
+  {{ ui.section_head("recent-heading", "Recently added", "The latest additions to your library", "/items", "View library") }}
+  {% call ui.scroller() %}{% for item in recent %}{{ ui.item_card(item) }}{% endfor %}{% endcall %}
 </section>
 
-{# --- Continue exploring #}
+{# ---------- Continue exploring ---------- #}
 <section class="section" aria-labelledby="continue-heading" data-animate>
-  <div class="section-head">
-    <div>
-      <h2 class="section-title" id="continue-heading">Continue exploring</h2>
-      <p class="section-sub">What you’re reading, watching and listening to right now</p>
-    </div>
-    {% if in_progress %}<a class="section-link" href="/items?status=in_progress">All in progress<i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
-  </div>
+  {{ ui.section_head("continue-heading", "Continue exploring", "What you’re reading, watching and listening to right now",
+                     "/items?status=in_progress" if in_progress else None, "All in progress") }}
   {% if in_progress %}
   <div class="continue-list" data-stagger>
     {% for item in in_progress %}
@@ -115,8 +80,8 @@
       <div class="thumb">{{ ui.cover(item, mini=True, lookup='item') }}</div>
       <div class="min-w-0">
         <span class="continue-title">{{ item.title }}</span>
-        <span class="continue-meta">{{ item.media_label }}{% if item.creator %} · {{ item.creator }}{% endif %}</span>
-        {{ ui.status_pill(item.status, item.status_label) }}
+        <span class="continue-meta">{{ [item.media_label, item.creator]|select|join(' · ') }}</span>
+        {{ ui.status_pill(item) }}
       </div>
       <i class="bi bi-chevron-right" aria-hidden="true"></i>
     </a>
@@ -127,21 +92,14 @@
   {% endif %}
 </section>
 
-{# --- Recommended for you #}
-{% if suggestions %}
+{# ---------- Recommended for you ---------- #}
 <div data-fragment-src="/dashboard?suggestions_only=1" aria-busy="true">
-  {% include "dashboard/_suggestions.html" %}
+  {% include "suggestions.html" %}
 </div>
-{% endif %}
 
-{# --- Your taste #}
+{# ---------- Your taste ---------- #}
 <section class="section" aria-labelledby="taste-heading" data-animate>
-  <div class="section-head">
-    <div>
-      <h2 class="section-title" id="taste-heading">Your taste</h2>
-      <p class="section-sub">Favourite genres, the mix of your library and how you rate</p>
-    </div>
-  </div>
+  {{ ui.section_head("taste-heading", "Your taste", "Favourite genres, the mix of your library and how you rate") }}
   <div class="taste-grid" data-stagger>
     <section class="panel chart-card" aria-labelledby="genres-title" data-chart>
       {% if stats.top_genres %}
@@ -153,21 +111,15 @@
           {% endfor %}
         </ul>
       </div>
-      <div data-view="table" hidden>
-        <table class="viz-table">
-          <caption class="visually-hidden">Items per genre</caption>
-          <thead><tr><th scope="col">Genre</th><th scope="col" class="num">Items</th></tr></thead>
-          <tbody>{% for name, count in stats.top_genres %}<tr><td>{{ name }}</td><td class="num">{{ count }}</td></tr>{% endfor %}</tbody>
-        </table>
-      </div>
+      {% call(row) ui.chart_table("Items per genre", ["Genre", "Items"], stats.top_genres) %}<td>{{ row[0] }}</td><td class="num">{{ row[1] }}</td>{% endcall %}
       {% else %}
-      {{ ui.chart_head("genres-title", "Favourite genres", None, toggle=False) }}
+      {{ ui.chart_head("genres-title", "Favourite genres", toggle=False) }}
       <p class="chart-empty">Add genres to your items to see your favourite genres here.</p>
       {% endif %}
     </section>
 
     <section class="panel chart-card" aria-labelledby="mix-title" data-chart>
-      {{ ui.chart_head("mix-title", "Library mix", stats.total_items ~ " items across " ~ stats.type_segments|length ~ " type" ~ ('s' if stats.type_segments|length != 1 else '')) }}
+      {{ ui.chart_head("mix-title", "Library mix", stats.total_items ~ " items across " ~ ui.plural(stats.type_segments|length, "type")) }}
       <div data-view="chart">
         <div class="donut-wrap">
           <svg class="donut" viewBox="0 0 120 120" role="group" aria-label="Library split by type">
@@ -175,13 +127,13 @@
             {% set ns = namespace(offset=0) %}
             {% for seg in stats.type_segments %}
             {% set share = 100 * seg.count / stats.total_items %}
-            {% set mid = ns.offset + share / 2 %}
+            {% set gap = 0.8 if stats.type_segments|length > 1 else 0 %}
             <a class="donut-link" href="/items?type={{ seg.key }}" data-series="{{ seg.key }}"
-               data-tip-value="{{ seg.count }} item{{ 's' if seg.count != 1 }} · {{ seg.share }}%" data-tip-label="{{ seg.label }}"
-               data-tip-angle="{{ (mid * 3.6)|round(1) }}"
-               aria-label="{{ seg.label }}: {{ seg.count }} item{{ 's' if seg.count != 1 }}, {{ seg.share }}%">
+               data-tip-value="{{ ui.plural(seg.count) }} · {{ seg.share }}%" data-tip-label="{{ seg.label }}"
+               data-tip-angle="{{ ((ns.offset + share / 2) * 3.6)|round(1) }}"
+               aria-label="{{ seg.label }}: {{ ui.plural(seg.count) }}, {{ seg.share }}%">
               <circle class="donut-seg" cx="60" cy="60" r="46" pathLength="100"
-                      style="--len: {{ [share - (0.8 if stats.type_segments|length > 1 else 0), 0.2]|max|round(3) }}; --off: {{ ns.offset|round(3) }}"></circle>
+                      style="--len: {{ [share - gap, 0.2]|max|round(3) }}; --off: {{ ns.offset|round(3) }}"></circle>
             </a>
             {% set ns.offset = ns.offset + share %}
             {% endfor %}
@@ -197,20 +149,12 @@
           {% endfor %}
         </ul>
       </div>
-      <div data-view="table" hidden>
-        <table class="viz-table">
-          <caption class="visually-hidden">Items by type</caption>
-          <thead><tr><th scope="col">Type</th><th scope="col" class="num">Items</th><th scope="col" class="num">Share</th></tr></thead>
-          <tbody>
-            {% for seg in stats.type_segments %}<tr><td>{{ seg.label }}</td><td class="num">{{ seg.count }}</td><td class="num">{{ seg.share }}%</td></tr>{% endfor %}
-          </tbody>
-        </table>
-      </div>
+      {% call(seg) ui.chart_table("Items by type", ["Type", "Items", "Share"], stats.type_segments) %}<td>{{ seg.label }}</td><td class="num">{{ seg.count }}</td><td class="num">{{ seg.share }}%</td>{% endcall %}
     </section>
 
     <section class="panel chart-card" aria-labelledby="ratings-title" data-chart>
       {% if stats.rated_count %}
-      {{ ui.chart_head("ratings-title", "Rating insights", stats.rated_count ~ " rated item" ~ ('s' if stats.rated_count != 1 else '') ~ " · " ~ stats.rated_share ~ "% of your library") }}
+      {{ ui.chart_head("ratings-title", "Rating insights", ui.plural(stats.rated_count, "rated item") ~ " · " ~ stats.rated_share ~ "% of your library") }}
       <div data-view="chart">
         <div class="rating-summary">
           <strong>{{ '%.1f'|format(stats.average_rating) }}</strong>
@@ -219,28 +163,20 @@
         </div>
         <ul class="hbars" aria-label="Items per star rating">
           {% for star, count in stats.rating_distribution.items() %}
-          {{ ui.hbar_row(star ~ (' stars' if star != 1 else ' star'), count, 100 * count / stats.max_rating_count, series='r' ~ star, tip_label=star ~ '-star ratings') }}
+          {{ ui.hbar_row(ui.plural(star, "star"), count, 100 * count / stats.max_rating_count, series='r' ~ star, tip_label=star ~ '-star ratings') }}
           {% endfor %}
         </ul>
       </div>
-      <div data-view="table" hidden>
-        <table class="viz-table">
-          <caption class="visually-hidden">Items per star rating</caption>
-          <thead><tr><th scope="col">Rating</th><th scope="col" class="num">Items</th></tr></thead>
-          <tbody>
-            {% for star, count in stats.rating_distribution.items() %}<tr><td>{{ star }} star{{ 's' if star != 1 }}</td><td class="num">{{ count }}</td></tr>{% endfor %}
-          </tbody>
-        </table>
-      </div>
+      {% call(row) ui.chart_table("Items per star rating", ["Rating", "Items"], stats.rating_distribution.items()) %}<td>{{ ui.plural(row[0], "star") }}</td><td class="num">{{ row[1] }}</td>{% endcall %}
       {% else %}
-      {{ ui.chart_head("ratings-title", "Rating insights", None, toggle=False) }}
+      {{ ui.chart_head("ratings-title", "Rating insights", toggle=False) }}
       <p class="chart-empty">Rate a few items to see how your ratings are spread. Open any item and give it some stars.</p>
       {% endif %}
     </section>
   </div>
 </section>
 
-{# --- More insights #}
+{# ---------- More insights ---------- #}
 <section class="section" aria-labelledby="insights-heading" data-animate>
   <div class="section-head">
     <div>
@@ -262,8 +198,8 @@
             {% for tick in stats.activity_ticks if tick > 0 %}<div class="colchart-grid" style="--p: {{ (100 * tick / top)|round(2) }}"></div>{% endfor %}
             {% for bucket in stats.activity %}
             <div class="colchart-slot{{ ' is-current' if bucket.is_current }}" tabindex="0" style="--h: {{ (100 * bucket.count / top)|round(2) }}"
-                 data-tip-value="{{ bucket.count }} item{{ 's' if bucket.count != 1 }} added" data-tip-label="{{ bucket.long_label }}"
-                 aria-label="{{ bucket.long_label }}: {{ bucket.count }} item{{ 's' if bucket.count != 1 }} added">
+                 data-tip-value="{{ ui.plural(bucket.count) }} added" data-tip-label="{{ bucket.long_label }}"
+                 aria-label="{{ bucket.long_label }}: {{ ui.plural(bucket.count) }} added">
               <div class="colchart-bar"></div>
               {% if bucket.is_current and bucket.count %}<span class="colchart-value">{{ bucket.count }}</span>{% endif %}
             </div>
@@ -274,15 +210,7 @@
           </div>
         </div>
       </div>
-      <div data-view="table" hidden>
-        <table class="viz-table">
-          <caption class="visually-hidden">Items added per month</caption>
-          <thead><tr><th scope="col">Month</th><th scope="col" class="num">Items added</th></tr></thead>
-          <tbody>
-            {% for bucket in stats.activity %}<tr><td>{{ bucket.long_label }}</td><td class="num">{{ bucket.count }}</td></tr>{% endfor %}
-          </tbody>
-        </table>
-      </div>
+      {% call(bucket) ui.chart_table("Items added per month", ["Month", "Items added"], stats.activity) %}<td>{{ bucket.long_label }}</td><td class="num">{{ bucket.count }}</td>{% endcall %}
     </section>
 
     <section class="panel chart-card span-5" aria-labelledby="progress-title" data-chart>
@@ -292,8 +220,8 @@
         <div class="thinbar" role="group" aria-label="Items by status">
           {% for seg in stats.status_segments %}
           <span data-series="{{ seg.key }}" style="--w: {{ seg.count }}" tabindex="0"
-                data-tip-value="{{ seg.count }} item{{ 's' if seg.count != 1 }} · {{ seg.share }}%" data-tip-label="{{ seg.label }}"
-                aria-label="{{ seg.label }}: {{ seg.count }} item{{ 's' if seg.count != 1 }}, {{ seg.share }}%"></span>
+                data-tip-value="{{ ui.plural(seg.count) }} · {{ seg.share }}%" data-tip-label="{{ seg.label }}"
+                aria-label="{{ seg.label }}: {{ ui.plural(seg.count) }}, {{ seg.share }}%"></span>
           {% endfor %}
         </div>
         <ul class="split-list">
@@ -307,19 +235,11 @@
           {% endfor %}
         </ul>
       </div>
-      <div data-view="table" hidden>
-        <table class="viz-table">
-          <caption class="visually-hidden">Items by status</caption>
-          <thead><tr><th scope="col">Status</th><th scope="col" class="num">Items</th><th scope="col" class="num">Share</th></tr></thead>
-          <tbody>
-            {% for seg in stats.status_rows %}<tr><td>{{ seg.label }}</td><td class="num">{{ seg.count }}</td><td class="num">{{ seg.share }}%</td></tr>{% endfor %}
-          </tbody>
-        </table>
-      </div>
+      {% call(seg) ui.chart_table("Items by status", ["Status", "Items", "Share"], stats.status_rows) %}<td>{{ seg.label }}</td><td class="num">{{ seg.count }}</td><td class="num">{{ seg.share }}%</td>{% endcall %}
     </section>
 
     <section class="panel chart-card span-5" aria-labelledby="top-title">
-      {{ ui.chart_head("top-title", "Top rated", None, toggle=False, link_url="/items?sort=rating", link_label="See more") }}
+      {{ ui.chart_head("top-title", "Top rated", toggle=False, link_url="/items?sort=rating", link_label="See more") }}
       {% if stats.top_rated %}
       <ul class="mini-list">
         {% for item in stats.top_rated %}
@@ -327,7 +247,7 @@
           <div class="mini-cover">{{ ui.cover(item, mini=True, lookup='item') }}</div>
           <div class="min-w-0 flex-grow-1">
             <a class="mini-title" href="/items/{{ item.id }}">{{ item.title }}</a>
-            <div class="small text-muted text-truncate">{{ item.media_label }}{% if item.release_year %} · {{ item.release_year }}{% endif %}</div>
+            <div class="small text-muted text-truncate">{{ [item.media_label, item.release_year]|select|join(' · ') }}</div>
           </div>
           {{ ui.stars(item.rating) }}
         </li>
@@ -348,21 +268,15 @@
           {% endfor %}
         </ul>
       </div>
-      <div data-view="table" hidden>
-        <table class="viz-table">
-          <caption class="visually-hidden">Items per collection</caption>
-          <thead><tr><th scope="col">Collection</th><th scope="col">Shared</th><th scope="col" class="num">Items</th></tr></thead>
-          <tbody>{% for collection, count in stats.collections_overview %}<tr><td>{{ collection.name }}</td><td>{{ 'Yes' if collection.is_shared else 'No' }}</td><td class="num">{{ count }}</td></tr>{% endfor %}</tbody>
-        </table>
-      </div>
+      {% call(row) ui.chart_table("Items per collection", ["Collection", "Shared", "Items"], stats.collections_overview, text_columns=2) %}<td>{{ row[0].name }}</td><td>{{ 'Yes' if row[0].is_shared else 'No' }}</td><td class="num">{{ row[1] }}</td>{% endcall %}
       {% else %}
-      {{ ui.chart_head("collections-title", "Collections", None, toggle=False) }}
+      {{ ui.chart_head("collections-title", "Collections", toggle=False) }}
       <p class="chart-empty">Group your items into collections like “Summer reads”. <a href="/collections">Create your first collection</a>.</p>
       {% endif %}
     </section>
 
     <section class="panel chart-card span-12" style="grid-column: 1 / -1" aria-labelledby="tags-title">
-      {{ ui.chart_head("tags-title", "Your tags", stats.tags_count ~ " personal label" ~ ('s' if stats.tags_count != 1 else ''), toggle=False) }}
+      {{ ui.chart_head("tags-title", "Your tags", ui.plural(stats.tags_count, "personal label"), toggle=False) }}
       {% if stats.top_tags %}
       <div class="tag-cloud">
         {% for name, count in stats.top_tags %}<a class="tag-link" href="/items?tag={{ name|urlencode }}">#{{ name }} <span class="text-muted">{{ count }}</span></a>{% endfor %}

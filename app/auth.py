@@ -325,7 +325,7 @@ def landing(request: Request, _user: OptionalUser) -> Response:
 def register_page(request: Request, user: OptionalUser) -> Response:
     if user:
         return redirect("/dashboard")
-    return render(request, "auth/register.html", {"values": {}, "errors": {}})
+    return render(request, "auth.html", {"mode": "register", "values": {}, "errors": {}})
 
 
 @router.post("/register", dependencies=CSRF_PROTECTED)
@@ -343,7 +343,7 @@ def submit_registration(
     try:
         user = register_user(db, UserCreate(**values, password=password, confirm_password=confirm_password))
     except (ValidationError, ConflictError) as exc:
-        return render(request, "auth/register.html", {"values": values, "errors": form_errors(exc)}, 400)
+        return render(request, "auth.html", {"mode": "register", "values": values, "errors": form_errors(exc)}, 400)
 
     login_user(request, user)
     flash(request, f"Welcome to Curio, {user.name}! Start by adding something you love.")
@@ -354,7 +354,7 @@ def submit_registration(
 def login_page(request: Request, user: OptionalUser, next_url: str | None = Query(None, alias="next")) -> Response:
     if user:
         return redirect(safe_next_url(next_url))
-    return render(request, "auth/login.html", {"values": {}, "errors": {}, "next_url": safe_next_url(next_url)})
+    return render(request, "auth.html", {"mode": "login", "values": {}, "errors": {}, "next_url": safe_next_url(next_url)})
 
 
 @router.post("/login", dependencies=CSRF_PROTECTED)
@@ -369,8 +369,8 @@ def submit_login(
     destination = safe_next_url(next_url)
 
     def failed(message: str, status_code: int = 400) -> Response:
-        context = {"values": {"identifier": identifier}, "next_url": destination, "errors": {"__all__": message}}
-        return render(request, "auth/login.html", context, status_code)
+        context = {"mode": "login", "values": {"identifier": identifier}, "next_url": destination, "errors": {"__all__": message}}
+        return render(request, "auth.html", context, status_code)
 
     if not identifier.strip() or not password:
         return failed("Enter your username or email and your password.")
@@ -408,7 +408,7 @@ def _render_profile(request: Request, db: Session, user: User, status_code: int 
         "delete_errors": {},
         "sources": metadata_sources(),  # shown on the Settings tab
     }
-    return render(request, "profile/profile.html", context | extra, status_code)
+    return render(request, "profile.html", context | extra, status_code)
 
 
 @router.get("/profile")
